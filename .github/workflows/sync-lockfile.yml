@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - fix/sync-package-lock
+      - fix/qa-lockfile-20261129
 
 permissions:
   contents: write
@@ -26,6 +27,9 @@ jobs:
 
       - name: Regenerate package lock
         run: npm install --package-lock-only --ignore-scripts
+
+      - name: Verify clean npm installation
+        run: npm ci --ignore-scripts
 
       - name: Commit updated lockfile
         run: |
