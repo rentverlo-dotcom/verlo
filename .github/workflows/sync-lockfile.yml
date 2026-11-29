@@ -26,7 +26,10 @@ jobs:
           node-version: 20
 
       - name: Regenerate package lock
-        run: npm install --package-lock-only --ignore-scripts
+        run: |
+          rm package-lock.json
+          npm install --package-lock-only --ignore-scripts
+          node -e "const p=require('./package-lock.json').packages; for(const n of ['@next/swc-darwin-x64','@next/swc-linux-arm64-gnu','@next/swc-linux-x64-gnu']) if(!p['node_modules/'+n]) throw Error('Missing lock entry: '+n)"
 
       - name: Verify clean npm installation
         run: npm ci --ignore-scripts
