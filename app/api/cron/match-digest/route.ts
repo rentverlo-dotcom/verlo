@@ -28,7 +28,7 @@ const PRODUCTION_DIGEST_CUTOFF =
   '2026-10-09T13:45:00.000Z'
 
 // Bounded batch size for server safety; no GHL daily quota.
-const MAX_DIGEST_PER_RUN = 50
+const DIGEST_CONCURRENCY = 8
 
 type Role =
   | 'tenant'
@@ -965,21 +965,24 @@ export async function GET(
       return !used.has(hash)
     })
 
-    let processedThisRun = 0
-    for (const [recipient, value] of pending) {
-      if (processedThisRun >= MAX_DIGEST_PER_RUN) break
-      processedThisRun += 1
-      const result = await sendRecipient(recipient, value.role, value.leadId)
-      if (result) sent += 1
-      else failed += 1
+    // Process all eligible recipients. Concurrency protects infrastructure;
+    // unlike the legacy WhatsApp quota, there is no arbitrary daily cap.
+    for (let i = 0; i < pending.length; i += DIGEST_CONCURRENCY) {
+      const batch = pending.slice(i, i + DIGEST_CONCURRENCY)
+      const results = await Promise.all(batch.map(([recipient, value]) =>
+        sendRecipient(recipient, value.role, value.leadId)))
+      for (const ok of results) {
+        if (ok) sent += 1
+        else failed += 1
+      }
     }
 
-    const deferred = Math.max(0, pending.length - processedThisRun)
+    const deferred = 0
 
     // One daily digest, not one notification per new match.
-    // The digest cron collects a maximum of 50 recipients. Enqueueing is
-    // distinct from sending; dispatch up to five atomic batches of ten after
-    // the cron response. No real traffic unless all production gates are ON.
+    // Enqueueing is distinct from sending. Dispatch every accepted recipient
+    // through the protected outbox; recovery cron handles incomplete deliveries.
+    // No real traffic unless all production gates are ON.
     // Live dispatch has its own service-role guard and CRON_SECRET.
     if (sent > 0 &&
         process.env.VERCEL_ENV === "production" &&
@@ -993,21 +996,25 @@ export async function GET(
       after(async () => {
         const secret = process.env.CRON_SECRET
         if (!secret) return
-        const batches = Math.min(5, Math.ceil(sent / 10))
-        // Concurrency-safe: the existing database RPC claims distinct rows.
-        const results = await Promise.allSettled(
-          Array.from({ length: batches }, () =>
-            fetch("https://verlo.lat/api/admin/email-dispatch", {
-              method: "POST",
-              headers: { authorization: `Bearer ${secret}` },
-              cache: "no-store",
-              signal: AbortSignal.timeout(55000),
-            })
+        const batches = Math.ceil(sent / 10)
+        let failures = 0
+        // Bound concurrency, not the total recipient count. Database claims
+        // remain atomic; the recovery cron owns remaining durable outbox rows.
+        for (let i = 0; i < batches; i += 4) {
+          const results = await Promise.allSettled(
+            Array.from({ length: Math.min(4, batches - i) }, () =>
+              fetch("https://verlo.lat/api/admin/email-dispatch", {
+                method: "POST",
+                headers: { authorization: `Bearer ${secret}` },
+                cache: "no-store",
+                signal: AbortSignal.timeout(55000),
+              })
+            )
           )
-        )
-        const failures = results.filter(r =>
-          r.status === "rejected" || (r.status === "fulfilled" && !r.value.ok)
-        ).length
+          failures += results.filter(r =>
+            r.status === "rejected" || (r.status === "fulfilled" && !r.value.ok)
+          ).length
+        }
         if (failures) console.error("VERLO daily digest dispatch incomplete", {
           attempted_batches: batches, failed_batches: failures,
         })
@@ -1034,7 +1041,7 @@ export async function GET(
           recipients.size,
 
         deferred,
-        maxPerRun: MAX_DIGEST_PER_RUN,
+        concurrency: DIGEST_CONCURRENCY,
         sent,
 
         failed,
