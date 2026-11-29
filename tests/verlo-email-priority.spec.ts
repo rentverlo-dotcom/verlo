@@ -52,3 +52,14 @@ test("operational emails trigger a post-response send and retain durable deliver
   expect(schedules.crons.filter((x:{path:string}) => x.path==="/api/cron/match-digest").length).toBe(1)
   expect(schedules.crons.filter((x:{path:string}) => x.path==="/api/cron/verlo-email-recovery").length).toBe(1)
 })
+
+test("daily match digest dispatches its queued messages after the digest, no per-match notifications", () => {
+  const digest = readFileSync("app/api/cron/match-digest/route.ts", "utf8")
+  expect(digest).toContain("match_digest:v3:")
+  expect(digest).toContain('after(async () => {')
+  expect(digest).toContain('VERLO_EMAIL_CUTOVER_APPROVED')
+  expect(digest).toContain('fetch("https://verlo.lat/api/admin/email-dispatch"')
+  expect(digest).toContain('MAX_DIGEST_PER_RUN = 50')
+  const matchRoute = readFileSync("app/api/push/match-created/route.ts", "utf8")
+  expect(matchRoute).not.toContain("notifyLeadOnce")
+})
