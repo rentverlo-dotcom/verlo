@@ -1,6 +1,7 @@
 
 import { createHash, randomBytes } from 'node:crypto'
 import { NextRequest, NextResponse } from 'next/server'
+import { after } from 'next/server'
 import { supabaseAdmin } from '@/lib/supabase/admin'
 import { notifyLeadOnce } from '@/lib/lead-notifications'
 
@@ -974,6 +975,44 @@ export async function GET(
     }
 
     const deferred = Math.max(0, pending.length - processedThisRun)
+
+    // One daily digest, not one notification per new match.
+    // The digest cron collects a maximum of 50 recipients. Enqueueing is
+    // distinct from sending; dispatch up to five atomic batches of ten after
+    // the cron response. No real traffic unless all production gates are ON.
+    // Live dispatch has its own service-role guard and CRON_SECRET.
+    if (sent > 0 &&
+        process.env.VERCEL_ENV === "production" &&
+        process.env.VERCEL_GIT_COMMIT_REF === "main" &&
+        process.env.NEXT_PUBLIC_SUPABASE_URL === "https://bmgrpcqrdvwculrisasi.supabase.co" &&
+        process.env.VERLO_EMAIL_QUEUE_CAPTURE_ENABLED === "true" &&
+        process.env.VERLO_EMAIL_DISPATCH_ENABLED === "true" &&
+        process.env.VERLO_ZEPTO_EMAIL_LIVE === "true" &&
+        process.env.VERLO_EMAIL_CUTOVER_APPROVED === "true" &&
+        process.env.CRON_SECRET) {
+      after(async () => {
+        const secret = process.env.CRON_SECRET
+        if (!secret) return
+        const batches = Math.min(5, Math.ceil(sent / 10))
+        // Concurrency-safe: the existing database RPC claims distinct rows.
+        const results = await Promise.allSettled(
+          Array.from({ length: batches }, () =>
+            fetch("https://verlo.lat/api/admin/email-dispatch", {
+              method: "POST",
+              headers: { authorization: `Bearer ${secret}` },
+              cache: "no-store",
+              signal: AbortSignal.timeout(55000),
+            })
+          )
+        )
+        const failures = results.filter(r =>
+          r.status === "rejected" || (r.status === "fulfilled" && !r.value.ok)
+        ).length
+        if (failures) console.error("VERLO daily digest dispatch incomplete", {
+          attempted_batches: batches, failed_batches: failures,
+        })
+      })
+    }
 
     // ========================================================
     // FINISH
