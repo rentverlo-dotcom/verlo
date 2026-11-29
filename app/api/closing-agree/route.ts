@@ -1,3 +1,4 @@
+import { signaturaEnvironment } from "@/lib/signatura/availability"
 import {
   NextRequest,
   NextResponse,
@@ -485,9 +486,8 @@ export async function POST(
     // Isolated Signatura QA: a guarantor's invitation is NOT owner approval.
     // Do not allow tenant/owner acceptance of a stale or unreviewed contract.
     if (
-      process.env.VERCEL_ENV === "preview" &&
-      process.env.VERCEL_GIT_COMMIT_REF === "feature/signatura-qa-integration" &&
-      process.env.NEXT_PUBLIC_SUPABASE_URL === "https://anptswspguyotnasoacq.supabase.co"
+      signaturaEnvironment() !== null &&
+      (signaturaEnvironment() === "qa" || process.env.VERLO_GUARANTOR_INVITES_LIVE === "true")
     ) {
       const { data: guarantors, error: guarantorError } = await supabase
         .from("contract_guarantors")

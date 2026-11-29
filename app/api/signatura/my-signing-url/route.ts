@@ -1,19 +1,17 @@
 import { NextRequest, NextResponse } from "next/server"
 import { requireSignaturaTenant, getSignaturaBearer } from "@/lib/signatura/tenant-auth"
 import { getSignaturaSigningUrl } from "@/lib/signatura/client"
+import { signaturaEnvironment } from "@/lib/signatura/availability"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
-const QA_URL = "https://anptswspguyotnasoacq.supabase.co"
 
 function reply(value: object, status = 200) {
   return NextResponse.json(value, { status, headers: { "Cache-Control": "no-store" } })
 }
 
 export async function GET(request: NextRequest) {
-  if (process.env.VERCEL_ENV !== "preview" ||
-      process.env.VERCEL_GIT_COMMIT_REF !== "feature/signatura-qa-integration" ||
-      process.env.NEXT_PUBLIC_SUPABASE_URL !== QA_URL) {
+  if (!signaturaEnvironment()) {
     return reply({ ok: false }, 404)
   }
 

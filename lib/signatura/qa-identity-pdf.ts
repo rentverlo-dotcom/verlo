@@ -3,7 +3,26 @@
  * test wording, not a final legal template. No biometrics or IDs included.
  */
 export function createQaIdentityDeclarationPdf(): Buffer {
-  const lines = [
+  return createIdentityDeclarationPdf("qa")
+}
+
+export function createProductionIdentityDeclarationPdf(): Buffer {
+  return createIdentityDeclarationPdf("production")
+}
+
+function createIdentityDeclarationPdf(mode: "qa" | "production"): Buffer {
+  const lines = mode === "production" ? [
+    "VERLO - DECLARACION DE IDENTIDAD",
+    "",
+    "La persona firmante declara actuar en nombre propio",
+    "y solicita validacion de identidad con documento y biometria.",
+    "",
+    "Esta declaracion permite vincular una identidad verificada",
+    "a la cuenta VERLO para gestionar solicitudes de alquiler.",
+    "",
+    "No constituye un contrato de alquiler ni una garantia.",
+    "La firma del contrato sera una operacion independiente.",
+  ] : [
     "VERLO QA - DECLARACION DE IDENTIDAD (PRUEBA)",
     "",
     "Documento de prueba para la activacion de identidad en VERLO.",

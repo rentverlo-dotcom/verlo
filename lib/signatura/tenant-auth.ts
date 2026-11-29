@@ -1,4 +1,5 @@
 import { createClient, type SupabaseClient, type User } from "@supabase/supabase-js"
+import { signaturaEnvironment } from "@/lib/signatura/availability"
 
 // The existing Mi VERLO application is lead-based, not profiles.role-based.
 // Never accept a tenant email or lead ID supplied by the browser.
@@ -10,10 +11,7 @@ export async function requireSignaturaTenant(token: string): Promise<{
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL
   const anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
   const secret = process.env.SUPABASE_SERVICE_ROLE_KEY
-  if (process.env.VERCEL_ENV !== "preview" ||
-      process.env.VERCEL_GIT_COMMIT_REF !== "feature/signatura-qa-integration" ||
-      url !== "https://anptswspguyotnasoacq.supabase.co" ||
-      !anon || !secret || !token) return null
+  if (!signaturaEnvironment() || !url || !anon || !secret || !token) return null
 
   const auth = createClient(url, anon, {
     auth: { autoRefreshToken: false, persistSession: false },

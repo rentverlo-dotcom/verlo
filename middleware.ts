@@ -40,6 +40,25 @@ export async function middleware(request: NextRequest) {
     return NextResponse.next()
   }
 
+  // Explicit Signatura QA allowlist on the consolidated QA branch.
+  // No provider calls from release previews or from any other database.
+  if (verified && process.env.VERCEL_ENV === 'preview' &&
+      process.env.SIGNATURA_QA_ENABLED === 'true') {
+    const allowedMethods: Record<string, string[]> = {
+      '/api/signatura/identity-start': ['POST'],
+      '/api/signatura/identity-status': ['GET'],
+      '/api/signatura/identity-reconcile': ['POST'],
+      '/api/signatura/my-signing-url': ['GET'],
+      '/api/signatura/contract-signing': ['GET','POST'],
+      '/api/signatura/contract-reconcile': ['POST'],
+      '/api/signatura/contract-signed': ['GET'],
+    }
+    if (allowedMethods[path]?.includes(request.method)) return NextResponse.next()
+    if (path === '/api/webhooks/signatura' && request.method === 'POST' &&
+        process.env.SIGNATURA_WEBHOOK_QA_ENABLED === 'true')
+      return NextResponse.next()
+  }
+
   // Signatura QA needs the existing Mi VERLO dashboard to load before the
   // authenticated tenant can start identity verification. This exact GET is
   // independently protected by Supabase Auth inside /api/mi-verlo.

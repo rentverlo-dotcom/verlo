@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { createHash } from "node:crypto"
 import { createClient } from "@supabase/supabase-js"
+import { signaturaEnvironment } from "@/lib/signatura/availability"
 import {
   parseSignaturaNotification,
   verifySignaturaWebhook,
@@ -23,21 +24,13 @@ function response(ok: boolean, status: number, code: string) {
   return NextResponse.json({ ok, code }, { status, headers: { "Cache-Control": "no-store" } })
 }
 
-function qaOnly() {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL || ""
-  let qaDatabase = false
-  try {
-    qaDatabase = new URL(url).hostname === "anptswspguyotnasoacq.supabase.co"
-  } catch {
-    qaDatabase = false
-  }
-  return process.env.VERCEL_ENV === "preview" &&
-    process.env.VERCEL_GIT_COMMIT_REF === "feature/signatura-qa-integration" &&
-    process.env.SIGNATURA_WEBHOOK_QA_ENABLED === "true" && qaDatabase
+function webhookEnabled() {
+  const mode = signaturaEnvironment()
+  return mode === "production" || (mode === "qa" && process.env.SIGNATURA_WEBHOOK_QA_ENABLED === "true")
 }
 
 export async function POST(request: NextRequest) {
-  if (!qaOnly()) return response(false, 404, "not_found")
+  if (!webhookEnabled()) return response(false, 404, "not_found")
 
   // Content-Length is only a hint; verify the actual byte count as well.
   const declaredLength = Number(request.headers.get("content-length") || "0")

@@ -7,23 +7,14 @@ import { getGuarantorActor, canonicalEmail } from "@/lib/guarantors/auth"
 import { loadSignaturaContractParticipants } from "@/lib/signatura/contract-access"
 import { enqueueVerloEmailSafely } from "@/lib/notifications/verlo-email-outbox"
 import { notifyGuarantorPush } from "@/lib/guarantors/send-push"
+import { signaturaEnvironment, signaturaContractCreationAllowed, signaturaReturnUrl as trustedSignaturaReturnUrl } from "@/lib/signatura/availability"
 
 export const runtime="nodejs"
 export const dynamic="force-dynamic"
 export const maxDuration=60
 const reply=(data:object,status=200)=>NextResponse.json(data,{status,headers:{"Cache-Control":"no-store"}})
 const uuid=/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i
-const isContractQa = () => process.env.VERCEL_ENV==="preview" &&
-  process.env.VERCEL_GIT_COMMIT_REF==="feature/signatura-qa-integration" &&
-  process.env.NEXT_PUBLIC_SUPABASE_URL==="https://anptswspguyotnasoacq.supabase.co"
-function signaturaReturnUrl():string {
-  if(!isContractQa()) throw new Error("Contract test is isolated to Signatura QA")
-  // Prefer the stable branch URL. Never trust a user-supplied Host header.
-  const host=process.env.VERCEL_BRANCH_URL || process.env.VERCEL_URL || ""
-  if(!/^([a-z0-9-]+\.)+vercel\.app$/i.test(host))
-    throw new Error("Trusted QA return host unavailable")
-  return "https://"+host+"/mi-verlo"
-}
+function signaturaReturnUrl():string { return trustedSignaturaReturnUrl() }
 
 
 /** Read access to exactly this account's own private signing link. */
@@ -68,10 +59,10 @@ export async function GET(req:NextRequest) {
 
 /** Explicit user action; no retries or provider-created emails/WhatsApp. */
 export async function POST(req:NextRequest) {
-  if(!isContractQa())
-    return reply({ok:false,error:"Contract test is available only in isolated QA"},404)
-  if(process.env.SIGNATURA_CONTRACT_QA_ENABLED!=="true")
-    return reply({ok:false,error:"Contract signing is not yet enabled in QA"},503)
+  if(!signaturaEnvironment())
+    return reply({ok:false,error:"Signatura not enabled in this environment"},404)
+  if(!signaturaContractCreationAllowed())
+    return reply({ok:false,error:"Contract signing is not yet enabled"},503)
   const actor=await getGuarantorActor(req)
   if(!actor)return reply({ok:false,error:"Unauthorized"},401)
   const body=await req.json().catch(()=>null)
@@ -99,7 +90,7 @@ export async function POST(req:NextRequest) {
   // Exact signer-to-URL mapping must be proven in QA before any billable creation.
   let completeUrl:string
   try {completeUrl=signaturaReturnUrl()}
-  catch {return reply({ok:false,error:"QA return URL not certified"},503)}
+  catch {return reply({ok:false,error:"Return URL not available"},503)}
   if(process.env.SIGNATURA_SIGNER_BINDING_CERTIFIED!=="true")
     return reply({ok:false,error:"Signatura signer binding not yet certified"},503)
   const hash=createHash("sha256").update(contract.content,"utf8").digest("hex")
@@ -119,7 +110,8 @@ export async function POST(req:NextRequest) {
       ...(guarantor?[{validations:{BI:null},order:3}]:[]),
     ]
     const created=await createSignaturaDocument({
-      title:"VERLO QA - Contrato sin validez comercial",
+      title:signaturaEnvironment() === "production"
+        ? "VERLO - Contrato de alquiler" : "VERLO QA - Contrato sin validez comercial",
       pdf,signatures,
       complete_url:completeUrl,
     })

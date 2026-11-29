@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server"
 import { createClient } from "@supabase/supabase-js"
+import { signaturaEnvironment } from "@/lib/signatura/availability"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -10,9 +11,7 @@ function json(body: object, status = 200) {
 
 export async function GET(request: NextRequest) {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL
-  if (process.env.VERCEL_ENV !== "preview" ||
-      process.env.VERCEL_GIT_COMMIT_REF !== "feature/signatura-qa-integration" ||
-      url !== "https://anptswspguyotnasoacq.supabase.co") {
+  if (!signaturaEnvironment() || !url) {
     return json({ ok: false }, 404)
   }
 

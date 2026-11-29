@@ -1,3 +1,4 @@
+import { signaturaEnvironment } from "@/lib/signatura/availability"
 import {
   NextRequest,
   NextResponse,
@@ -2214,9 +2215,8 @@ export async function POST(
 
     // Contractual guarantors are kept separate from rental leads.
     // The historical production workflow is unchanged until this QA flow is certified.
-    const guarantorQaEnabled = process.env.VERCEL_ENV === "preview" &&
-      process.env.VERCEL_GIT_COMMIT_REF === "feature/signatura-qa-integration" &&
-      process.env.NEXT_PUBLIC_SUPABASE_URL === "https://anptswspguyotnasoacq.supabase.co"
+    const guarantorQaEnabled = signaturaEnvironment() !== null &&
+      (signaturaEnvironment() === "qa" || process.env.VERLO_GUARANTOR_INVITES_LIVE === "true")
     let guarantorText = ""
     let guarantorSummary = ""
     if (guarantorQaEnabled) {

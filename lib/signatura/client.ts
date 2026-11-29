@@ -1,4 +1,5 @@
 import { createHmac, timingSafeEqual } from "node:crypto"
+import { signaturaEnvironment, signaturaReturnUrl } from "@/lib/signatura/availability"
 
 /**
  * VERLO / Signatura transport adapter.
@@ -109,23 +110,14 @@ export async function createSignaturaIdentityInvitation(args: {
   pdf: Buffer
   complete_url: string
 }): Promise<SignaturaDocument> {
-  if (process.env.VERCEL_ENV !== "preview" ||
-      process.env.VERCEL_GIT_COMMIT_REF !== "feature/signatura-qa-integration" ||
-      process.env.NEXT_PUBLIC_SUPABASE_URL !==
-        "https://anptswspguyotnasoacq.supabase.co") {
-    throw new Error("Signatura identity invitation is only available in isolated QA")
-  }
+  if (!signaturaEnvironment()) throw new Error("Signatura identity unavailable")
 
   const redirect = new URL(args.complete_url)
-  if (redirect.protocol !== "https:" ||
-      redirect.hostname !==
-        "verlopunto0-git-feature-signatu-009bb9-verlos-projects-b9e9c595.vercel.app" ||
-      redirect.username || redirect.password) {
-    throw new Error("Invalid Signatura QA return URL")
-  }
+  if (redirect.toString() !== signaturaReturnUrl())
+    throw new Error("Invalid Signatura return URL")
 
   return createSignaturaDocument({
-    title: "VERLO QA - Activación de identidad",
+    title: signaturaEnvironment() === "production" ? "VERLO - Declaracion de identidad" : "VERLO QA - Activación de identidad",
     pdf: args.pdf,
     signatures: [{ validations: { BI: null } }],
     complete_url: redirect.toString(),
