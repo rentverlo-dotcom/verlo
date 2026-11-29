@@ -18,7 +18,27 @@ export async function middleware(request: NextRequest) {
     process.env.VERCEL_GIT_COMMIT_REF === 'main' &&
     process.env.NEXT_PUBLIC_SUPABASE_URL ===
       'https://bmgrpcqrdvwculrisasi.supabase.co'
-  if (production) return NextResponse.next()
+  if (production) {
+    // QA diagnostics and obsolete swipe routes must never be reachable with
+    // production service-role credentials. Modern VERLO uses lead_matches.
+    if (path.startsWith('/api/qa/')) {
+      return NextResponse.json({ok:false,error:'not_found'}, {status:404})
+    }
+    const legacyPaths = new Set([
+    "/api/likes/create",
+    "/api/property-like",
+    "/api/matches/create",
+    "/api/matches/approve",
+    "/api/matches/propose",
+    "/api/matches/accept-terms",
+    "/api/matches/system-create"
+])
+    if (legacyPaths.has(path) || /^\/api\/matches\/[^/]+\/approve-guarantee$/.test(path)) {
+      return NextResponse.json({ok:false,error:'LEGACY_ENDPOINT_DISABLED'},
+        {status:410,headers:{'Cache-Control':'no-store'}})
+    }
+    return NextResponse.next()
+  }
 
   // Signatura QA needs the existing Mi VERLO dashboard to load before the
   // authenticated tenant can start identity verification. This exact GET is
