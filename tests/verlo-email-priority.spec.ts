@@ -31,3 +31,20 @@ test("all post-match transitions are immediate, including guarantors, signatures
     expect(isOperationalEmail("powermarket", type)).toBe(true)
   }
 })
+
+test("operational emails trigger a post-response send and retain durable delivery state", () => {
+  const capture = readFileSync("lib/notifications/verlo-email-outbox.ts", "utf8")
+  expect(capture).toContain('shouldQueueVerloEmail(input.area, input.eventType)')
+  expect(capture).toContain('isOperationalEmail(input.area, input.eventType)')
+  expect(capture).toContain("after(async () => {")
+  expect(capture).toContain('fetch("https://verlo.lat/api/admin/email-dispatch"')
+  expect(capture).toContain('process.env.VERLO_EMAIL_DISPATCH_ENABLED === "true"')
+  expect(capture).toContain('process.env.VERLO_ZEPTO_EMAIL_LIVE === "true"')
+  const recovery = readFileSync("app/api/cron/verlo-email-recovery/route.ts", "utf8")
+  expect(recovery).toContain('process.env.VERCEL_ENV !== "production"')
+  expect(recovery).toContain('process.env.VERCEL_GIT_COMMIT_REF !== "main"')
+  expect(recovery).toContain('req.headers.get("authorization")')
+  const schedules = JSON.parse(readFileSync("vercel.json", "utf8"))
+  expect(schedules.crons.filter((x:{path:string}) => x.path==="/api/cron/match-digest").length).toBe(1)
+  expect(schedules.crons.filter((x:{path:string}) => x.path==="/api/cron/verlo-email-recovery").length).toBe(1)
+})
