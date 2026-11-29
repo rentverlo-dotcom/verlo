@@ -4536,52 +4536,18 @@ if (
   }
 }
 
-for (
-  const matchId
-  of (isolatedQaIntake ? [] : notificationMatchIds)
-) {
-  try {
-    const result =
-      await postInternal(
-        req,
-        "/api/push/match-created",
-        {
-          match_id:
-            matchId,
-        }
-      )
-
-    pushEvents.matches.push(
-      {
-        match_id:
-          matchId,
-
-        ...result,
-      }
-    )
-  } catch (
-    pushError
-  ) {
-    console.error(
-      "match-created push event error:",
-      {
-        matchId,
-        pushError,
-      }
-    )
-
-    pushEvents.matches.push(
-      {
-        match_id:
-          matchId,
-
-        ok:
-          false,
-      }
-    )
-  }
+// Matches are grouped into one recipient-level daily digest. Do not
+// perform a POST or send Push/Email for each individual match.
+// Non-match business actions retain their immediate notifications.
+if (!isolatedQaIntake) {
+  pushEvents.matches = notificationMatchIds.map(matchId => ({
+    match_id: matchId,
+    ok: true,
+    queued_for_daily_digest: true,
+    immediate_send: false,
+  }))
 }
-    
+
     const matchSummary =
       await getLeadMatchSummary({
         supabaseAdmin,
