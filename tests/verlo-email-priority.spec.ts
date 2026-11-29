@@ -13,6 +13,10 @@ test("match acquisition is a recipient-level digest, not one notification per ma
   const route = readFileSync("app/api/push/match-created/route.ts", "utf8")
   expect(route).not.toContain("notifyLeadOnce")
   expect(route).toContain("queued_for_daily_digest: true")
+  const intake = readFileSync("app/api/lead-intake/route.ts", "utf8")
+  expect(intake).toContain("immediate_send: false")
+  expect(intake).not.toContain('"/api/push/match-created"')
+
 })
 
 test("all post-match transitions are immediate, including guarantors, signatures, and payments", () => {
