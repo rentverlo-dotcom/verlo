@@ -1,4 +1,6 @@
 import { supabaseAdmin } from "@/lib/supabase/admin"
+import { after } from "next/server"
+import { isOperationalEmail, shouldQueueVerloEmail } from "@/lib/notifications/verlo-email-priority"
 import { VERLO_EMAIL_EVENT_TYPES, type VerloEmailArea, type VerloEmailRole } from "@/lib/notifications/verlo-email-templates"
 
 type EnqueueInput = {
@@ -28,6 +30,8 @@ export async function enqueueVerloEmail(input: EnqueueInput): Promise<"disabled"
   if (!qaOnly && (process.env.VERLO_EMAIL_QUEUE_CAPTURE_ENABLED !== "true"
     || process.env.VERLO_EMAIL_CUTOVER_APPROVED !== "true")) return "disabled"
 
+  if (!shouldQueueVerloEmail(input.area, input.eventType)) return "disabled"
+
   const supported = VERLO_EMAIL_EVENT_TYPES[input.area] as readonly string[] | undefined
   const email = (input.recipientEmail || "").trim().toLowerCase()
   if (!supported?.includes(input.eventType)
@@ -49,6 +53,33 @@ export async function enqueueVerloEmail(input: EnqueueInput): Promise<"disabled"
 
   if (error?.code === "23505") return "duplicate"
   if (error) throw new Error("Unable to enqueue VERLO email")
+
+  // Business actions are immediate; matches are grouped by the daily digest.
+  // Keep dispatch within Vercel's supported request-after-response lifecycle.
+  // Provider sends still require all cutover flags and the CRON_SECRET.
+  if (!qaOnly && isOperationalEmail(input.area, input.eventType) &&
+      process.env.VERLO_EMAIL_DISPATCH_ENABLED === "true" &&
+      process.env.VERLO_ZEPTO_EMAIL_LIVE === "true") {
+    after(async () => {
+      try {
+        const secret = process.env.CRON_SECRET
+        if (!secret) return
+        const response = await fetch("https://verlo.lat/api/admin/email-dispatch", {
+          method: "POST",
+          headers: { authorization: `Bearer ${secret}` },
+          cache: "no-store",
+          signal: AbortSignal.timeout(20000),
+        })
+        if (!response.ok) console.error("VERLO email delivery dispatch failed", {
+          area: input.area, eventType: input.eventType, status: response.status,
+        })
+      } catch {
+        console.error("VERLO operational email stays queued for retry", {
+          area: input.area, eventType: input.eventType,
+        })
+      }
+    })
+  }
   return "queued"
 }
 
