@@ -27,7 +27,9 @@ const PRODUCTION_DIGEST_CUTOFF =
   '2026-10-09T13:45:00.000Z'
 
 // Bounded batch size for server safety; no GHL daily quota.
-const MAX_DIGEST_PER_RUN = 50
+// Process the complete eligible recipient set; throttle concurrent work to protect
+// the database and mail/push providers without dropping or deferring recipients.
+const DIGEST_CONCURRENCY = 8
 
 type Role =
   | 'tenant'
@@ -964,16 +966,19 @@ export async function GET(
       return !used.has(hash)
     })
 
-    let processedThisRun = 0
-    for (const [recipient, value] of pending) {
-      if (processedThisRun >= MAX_DIGEST_PER_RUN) break
-      processedThisRun += 1
-      const result = await sendRecipient(recipient, value.role, value.leadId)
-      if (result) sent += 1
-      else failed += 1
+    // No historical WhatsApp/GHL cap: every eligible recipient is considered.
+    // Concurrency is bounded for stability, not as a limit on daily recipients.
+    for (let i = 0; i < pending.length; i += DIGEST_CONCURRENCY) {
+      const batch = pending.slice(i, i + DIGEST_CONCURRENCY)
+      const results = await Promise.all(batch.map(([recipient, value]) =>
+        sendRecipient(recipient, value.role, value.leadId)))
+      for (const ok of results) {
+        if (ok) sent += 1
+        else failed += 1
+      }
     }
 
-    const deferred = Math.max(0, pending.length - processedThisRun)
+    const deferred = 0
 
     // ========================================================
     // FINISH
@@ -995,7 +1000,7 @@ export async function GET(
           recipients.size,
 
         deferred,
-        maxPerRun: MAX_DIGEST_PER_RUN,
+        concurrency: DIGEST_CONCURRENCY,
         sent,
 
         failed,
