@@ -217,6 +217,9 @@ alter table public.signatura_webhook_events enable row level security;
 -- No client (anonymous or authenticated) can read or write internal webhook receipts.
 revoke all on table public.signatura_webhook_events from public, anon, authenticated;
 revoke all on sequence public.signatura_webhook_events_id_seq from public, anon, authenticated;
+-- Explicit service-role grants: never assume project-wide default ACLs.
+grant select, insert, update on public.signatura_webhook_events to service_role;
+grant usage, select on sequence public.signatura_webhook_events_id_seq to service_role;
 
 COMMIT;
 -- Read-only postflight:
