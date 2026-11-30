@@ -202,7 +202,7 @@ async function sendOneShotAdminTest(req: NextRequest, kind: "transport" | "react
     return json(503, { ok: false, error: "Unable to reserve one-time test" })
   }
   const template = kind === "reactivation"
-    ? renderVerloEmail({ area: "tradicionales", role: "tenant", type: "reactivation_match" })
+    ? renderVerloEmail({ area: "tradicionales", role: "tenant", type: "reactivation_match", url: "https://verlo.lat/" })
     : null
   const unsubscribe = template ? matchUnsubscribeUrl(TEST_RECIPIENT) : null
   const footer = unsubscribe
@@ -210,12 +210,12 @@ async function sendOneShotAdminTest(req: NextRequest, kind: "transport" | "react
     : ""
   const sent = await sendWithZeptoMail({
     to: TEST_RECIPIENT,
-    subject: template ? template.subject : "VERLO | Prueba real de envío por API",
+    subject: template ? "[PRUEBA] " + template.subject : "VERLO | Prueba real de envío por API",
     html: template
-      ? template.html.replace("</body>", footer + "</body>")
+      ? template.html.replace("VER MIS COINCIDENCIAS", "VER VERLO (PRUEBA)").replace("<h1 ", '<p style="background:#fff4dd;padding:12px;border-radius:8px;margin:0 0 12px">Este es un correo de prueba administrativa. Esta cuenta no tiene coincidencias asociadas.</p><h1 ').replace("</body>", footer + "</body>")
       : "<p>El sistema VERLO envió este mensaje mediante la API de ZeptoMail.</p><p>Este correo es una prueba administrativa, sin notificaciones a usuarios.</p>",
     text: template
-      ? template.text + "\n\nDejar de recibir avisos de coincidencias: " + unsubscribe
+      ? "PRUEBA ADMINISTRATIVA: esta cuenta no tiene coincidencias asociadas.\n\n" + template.text + "\n\nDejar de recibir avisos de coincidencias: " + unsubscribe
       : "El sistema VERLO envió este mensaje mediante la API de ZeptoMail. Este correo es una prueba administrativa, sin notificaciones a usuarios.",
     eventKey,
   }, { enabled: true })
