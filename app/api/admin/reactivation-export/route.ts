@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { createClient } from "@supabase/supabase-js"
 import { supabaseAdmin } from "@/lib/supabase/admin"
-import { canSendMatchEmail, matchUnsubscribeUrl } from "@/lib/notifications/match-email-preferences"
+import { matchEmailHash, matchUnsubscribeUrl } from "@/lib/notifications/match-email-preferences"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -67,12 +67,17 @@ export async function GET(req: NextRequest) {
         }
       }
     }
-    // Fail closed: never export opted-out contacts (no reinclusion by changing roles).
+    // One service-role lookup for all opted-out recipients. Fail closed if it fails.
     const unique = Array.from(contacts.values()).sort((a, b) => a.email.localeCompare(b.email))
-    const eligible: typeof unique = []
-    for (const person of unique) {
-      if (await canSendMatchEmail(person.email)) eligible.push(person)
-    }
+    const hashes = unique.map(p => matchEmailHash(p.email))
+    const { data: preferences, error: preferenceError } = hashes.length
+      ? await supabaseAdmin.from("verlo_email_preferences")
+          .select("email_hash,match_emails_enabled")
+          .in("email_hash", hashes)
+      : { data: [], error: null }
+    if (preferenceError || !preferences) throw new Error("Cannot verify unsubscribes")
+    const blocked = new Set(preferences.filter(p => p.match_emails_enabled === false).map(p => p.email_hash))
+    const eligible = unique.filter(p => !blocked.has(matchEmailHash(p.email)))
     const rows = [
       ["email", "nombre", "url_mi_verlo", "url_baja", "tipo", "coincidencias"].map(csvCell).join(","),
       ...eligible.map(p => [
