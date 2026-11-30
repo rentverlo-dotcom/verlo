@@ -1,3 +1,4 @@
+import { signaturaEnvironment } from "@/lib/signatura/availability"
 import {
   NextRequest,
   NextResponse,
@@ -482,6 +483,52 @@ export async function POST(
       )
     }
 
+    // Isolated Signatura QA: a guarantor's invitation is NOT owner approval.
+    // Do not allow tenant/owner acceptance of a stale or unreviewed contract.
+    if (
+      signaturaEnvironment() !== null &&
+      (signaturaEnvironment() === "qa" || process.env.VERLO_GUARANTOR_INVITES_LIVE === "true")
+    ) {
+      const { data: guarantors, error: guarantorError } = await supabase
+        .from("contract_guarantors")
+        .select("full_name,dni,guarantee_kind,status,auth_user_id,review_status,document_revision,approved_revision,collateral_address,collateral_registration")
+        .eq("lead_contract_id", contract.id)
+        .limit(2)
+      if (guarantorError || (guarantors || []).length > 1) {
+        return NextResponse.json(
+          { ok: false, error: "No pudimos verificar la garantía del contrato." },
+          { status: 503 }
+        )
+      }
+      const guarantor = guarantors?.[0]
+      if (guarantor) {
+        if (
+          guarantor.status !== "accepted" ||
+          !guarantor.auth_user_id ||
+          guarantor.review_status !== "approved" ||
+          guarantor.approved_revision !== guarantor.document_revision
+        ) {
+          return NextResponse.json(
+            { ok: false, error: "La garantía debe estar aprobada por el propietario antes de aceptar el contrato." },
+            { status: 409 }
+          )
+        }
+        if (
+          !contract.content.includes(guarantor.full_name) ||
+          !contract.content.includes("DNI " + guarantor.dni) ||
+          (guarantor.guarantee_kind === "property" &&
+            (!guarantor.collateral_address || !guarantor.collateral_registration ||
+              !contract.content.includes(guarantor.collateral_address) ||
+              !contract.content.includes(guarantor.collateral_registration)))
+        ) {
+          return NextResponse.json(
+            { ok: false, error: "El contrato no refleja la garantía aprobada; regeneralo antes de aceptar." },
+            { status: 409 }
+          )
+        }
+      }
+    }
+
     // =========================================================
     // 6. REGISTRAR ACEPTACIÓN
     // =========================================================
@@ -700,6 +747,15 @@ export async function POST(
       if (
         rentalId
       ) {
+        // Replay-safe: a closed rental must consume exactly one verified
+        // Verlo payment, never a second unused credit on repeated agreement.
+        const { data: alreadyConsumed, error: consumedLookupError } =
+          await supabase.from("lead_payments").select("id")
+            .eq("consumed_rental_id", rentalId)
+            .eq("tenant_lead_id", contract.tenant_lead_id)
+            .eq("status", "approved").limit(1).maybeSingle()
+        if (consumedLookupError) throw new Error(consumedLookupError.message)
+        if (!alreadyConsumed) {
         const {
           data:
             availablePayment,
@@ -792,6 +848,8 @@ export async function POST(
             consumePaymentError
               .message
           )
+        }
+      
         }
       }
 
@@ -1272,10 +1330,10 @@ export async function POST(
                 contract.id,
 
               title:
-                "🎉 Alquiler confirmado",
+                "Contrato aceptado por ambas partes",
 
               body:
-                "Las dos partes aceptaron el contrato. Gracias por usar Verlo.",
+                "Ambas partes aceptaron las condiciones. Revisá Mi VERLO para continuar con la firma cuando se habilite.",
 
               url:
                 tenantFinalUrl,
@@ -1317,10 +1375,10 @@ export async function POST(
                 contract.id,
 
               title:
-                "🎉 Alquiler confirmado",
+                "Contrato aceptado por ambas partes",
 
               body:
-                "Las dos partes aceptaron el contrato. Gracias por usar Verlo.",
+                "Ambas partes aceptaron las condiciones. Revisá Mi VERLO para continuar con la firma cuando se habilite.",
 
               url:
                 ownerFinalUrl,

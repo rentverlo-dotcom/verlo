@@ -1,6 +1,7 @@
 
 import { createHash, randomBytes } from 'node:crypto'
 import { NextRequest, NextResponse } from 'next/server'
+import { after } from 'next/server'
 import { supabaseAdmin } from '@/lib/supabase/admin'
 import { notifyLeadOnce } from '@/lib/lead-notifications'
 
@@ -26,9 +27,8 @@ const ACTIVE_STATUSES = [
 const PRODUCTION_DIGEST_CUTOFF =
   '2026-10-09T13:45:00.000Z'
 
-// Limites provisionales solo para el digest GHL.
-const MAX_DIGEST_PER_RUN = 50
-const MAX_DIGEST_PER_DAY = 50
+// Bounded batch size for server safety; no GHL daily quota.
+const DIGEST_CONCURRENCY = 8
 
 type Role =
   | 'tenant'
@@ -868,7 +868,7 @@ export async function GET(
               // =================================================
               // IMPORTANTE:
               // POR AHORA DEJAMOS ESTO COMO ESTABA.
-              // OWNER GHL SE ARREGLA DESPUES DEL DIAGNOSTICO.
+              // Canal WhatsApp deshabilitado; notificación nativa VERLO.
               // =================================================
 
               skipWhatsApp:
@@ -946,86 +946,80 @@ export async function GET(
 
     const entries = Array.from(recipients)
 
-    // Reservas y eventos ya generados hoy. Sin cupo no hay envio.
-    const [
-      { data: reservations, error: reservationError },
-      { data: events, error: eventsError },
-    ] = await Promise.all([
-      supabaseAdmin
-        .from('ghl_digest_daily_reservations')
-        .select('recipient_key')
-        .eq('day', today)
-        .limit(100),
-      supabaseAdmin
-        .from('lead_notification_events')
-        .select('event_key')
-        .like('event_key', `match_digest:v3:${today}:%`)
-        .limit(100),
-    ])
-
-    if (reservationError || eventsError || !reservations || !events) {
-      throw new Error('No se pudo consultar el cupo diario GHL')
+    // One logical notification per recipient/day, protected by the unique
+    // lead_notification_events.event_key inside notifyLeadOnce.
+    // No GHL reservation table, daily cap or provider-specific quota.
+    const { data: events, error: eventsError } = await supabaseAdmin
+      .from("lead_notification_events")
+      .select("event_key")
+      .like("event_key", `match_digest:v3:${today}:%`)
+      .limit(5000)
+    if (eventsError || !events) {
+      throw new Error("No se pudieron consultar las notificaciones del día")
     }
 
     const prefix = `match_digest:v3:${today}:`
-    const used = new Set([
-      ...reservations.map((row) => row.recipient_key),
-      ...events.map((row) => row.event_key.slice(prefix.length)),
-    ])
-
-    // Filtrar antes de tomar la tanda: cada cron avanza con pendientes.
+    const used = new Set(events.map(row => String(row.event_key).slice(prefix.length)))
     const pending = entries.filter(([recipient]) => {
-      const hash = createHash('sha256').update(recipient).digest('hex')
+      const hash = createHash("sha256").update(recipient).digest("hex")
       return !used.has(hash)
     })
 
-    let reservedThisRun = 0
-    let quotaBlocked = false
-
-    for (const [recipient, value] of pending) {
-      if (reservedThisRun >= MAX_DIGEST_PER_RUN) break
-
-      const recipientKey = createHash('sha256')
-        .update(recipient)
-        .digest('hex')
-
-      // Reserva atomica en Supabase: tambien controla concurrencia.
-      const { data: granted, error: reserveError } =
-        await supabaseAdmin.rpc('reserve_ghl_digest_slot', {
-          p_day: today,
-          p_recipient_key: recipientKey,
-        })
-
-      if (reserveError) {
-        throw new Error(`Reserva atomica GHL fallida: ${reserveError.message}`)
+    // Process all eligible recipients. Concurrency protects infrastructure;
+    // unlike the legacy WhatsApp quota, there is no arbitrary daily cap.
+    for (let i = 0; i < pending.length; i += DIGEST_CONCURRENCY) {
+      const batch = pending.slice(i, i + DIGEST_CONCURRENCY)
+      const results = await Promise.all(batch.map(([recipient, value]) =>
+        sendRecipient(recipient, value.role, value.leadId)))
+      for (const ok of results) {
+        if (ok) sent += 1
+        else failed += 1
       }
-
-      if (granted !== true) {
-        // Otra ejecucion pudo reservar esta persona, o el cupo se agoto.
-        const { count, error: countError } = await supabaseAdmin
-          .from('ghl_digest_daily_reservations')
-          .select('recipient_key', { count: 'exact', head: true })
-          .eq('day', today)
-
-        if (countError || count === null) {
-          throw new Error('No se pudo verificar el cupo GHL')
-        }
-
-        if (count >= MAX_DIGEST_PER_DAY) {
-          quotaBlocked = true
-          break
-        }
-        continue
-      }
-
-      reservedThisRun += 1
-      const result = await sendRecipient(recipient, value.role, value.leadId)
-      if (result) sent += 1
-      else failed += 1
     }
 
-    const deferred = Math.max(0, pending.length - reservedThisRun)
-    const reservedToday = reservations.length + reservedThisRun
+    const deferred = 0
+
+    // One daily digest, not one notification per new match.
+    // Enqueueing is distinct from sending. Dispatch every accepted recipient
+    // through the protected outbox; recovery cron handles incomplete deliveries.
+    // No real traffic unless all production gates are ON.
+    // Live dispatch has its own service-role guard and CRON_SECRET.
+    if (sent > 0 &&
+        process.env.VERCEL_ENV === "production" &&
+        process.env.VERCEL_GIT_COMMIT_REF === "main" &&
+        process.env.NEXT_PUBLIC_SUPABASE_URL === "https://bmgrpcqrdvwculrisasi.supabase.co" &&
+        process.env.VERLO_EMAIL_QUEUE_CAPTURE_ENABLED === "true" &&
+        process.env.VERLO_EMAIL_DISPATCH_ENABLED === "true" &&
+        process.env.VERLO_ZEPTO_EMAIL_LIVE === "true" &&
+        process.env.VERLO_EMAIL_CUTOVER_APPROVED === "true" &&
+        process.env.CRON_SECRET) {
+      after(async () => {
+        const secret = process.env.CRON_SECRET
+        if (!secret) return
+        const batches = Math.ceil(sent / 10)
+        let failures = 0
+        // Bound concurrency, not the total recipient count. Database claims
+        // remain atomic; the recovery cron owns remaining durable outbox rows.
+        for (let i = 0; i < batches; i += 4) {
+          const results = await Promise.allSettled(
+            Array.from({ length: Math.min(4, batches - i) }, () =>
+              fetch("https://verlo.lat/api/admin/email-dispatch", {
+                method: "POST",
+                headers: { authorization: `Bearer ${secret}` },
+                cache: "no-store",
+                signal: AbortSignal.timeout(55000),
+              })
+            )
+          )
+          failures += results.filter(r =>
+            r.status === "rejected" || (r.status === "fulfilled" && !r.value.ok)
+          ).length
+        }
+        if (failures) console.error("VERLO daily digest dispatch incomplete", {
+          attempted_batches: batches, failed_batches: failures,
+        })
+      })
+    }
 
     // ========================================================
     // FINISH
@@ -1047,10 +1041,7 @@ export async function GET(
           recipients.size,
 
         deferred,
-        quotaBlocked,
-        reservedToday,
-        maxPerRun: MAX_DIGEST_PER_RUN,
-        maxPerDay: MAX_DIGEST_PER_DAY,
+        concurrency: DIGEST_CONCURRENCY,
         sent,
 
         failed,

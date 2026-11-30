@@ -15,6 +15,10 @@
     {
       "path": "/api/cron/powermarket-push",
       "schedule": "0 23 * * *"
+    },
+    {
+      "path": "/api/cron/verlo-email-recovery",
+      "schedule": "0 20 * * *"
     }
   ]
 }

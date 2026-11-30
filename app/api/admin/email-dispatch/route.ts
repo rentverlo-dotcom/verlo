@@ -36,6 +36,7 @@ async function handle(request: NextRequest, requestedLive: boolean) {
   // Fail closed: even with a key, no emails can leave unless both switches
   // are intentionally enabled after Zoho sender verification and cutover.
   const live = requestedLive
+    && process.env.VERCEL_ENV === "production"
     && process.env.VERLO_EMAIL_DISPATCH_ENABLED === "true"
     && process.env.VERLO_ZEPTO_EMAIL_LIVE === "true"
     && process.env.VERLO_EMAIL_CUTOVER_APPROVED === "true"
@@ -76,7 +77,7 @@ async function handle(request: NextRequest, requestedLive: boolean) {
     try {
       const supported = VERLO_EMAIL_EVENT_TYPES[item.area] as readonly string[] | undefined
       if (!supported?.includes(item.event_type) ||
-        !["tenant", "owner"].includes(item.recipient_role)) {
+        !["tenant", "owner", "guarantor"].includes(item.recipient_role)) {
         state = "cancelled"
         reason = "Unsupported area/role/event type"
       } else {
