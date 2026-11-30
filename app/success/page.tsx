@@ -508,7 +508,6 @@ const styles = `
       16px;
   }
 
-  .push-wrap button,
   .action-button {
     width:
       100%;
@@ -553,7 +552,6 @@ const styles = `
       box-shadow 160ms ease;
   }
 
-  .push-wrap button:not(:disabled):hover,
   .action-button:not(:disabled):hover {
     transform:
       translateY(-2px);
@@ -568,7 +566,6 @@ const styles = `
       );
   }
 
-  .push-wrap button:disabled,
   .action-button:disabled {
     opacity:
       0.48;
@@ -762,8 +759,7 @@ const styles = `
         12px;
     }
 
-    .push-wrap button,
-    .action-button {
+      .action-button {
       min-height:
         52px;
 
