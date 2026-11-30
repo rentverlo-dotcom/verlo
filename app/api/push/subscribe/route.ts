@@ -8,7 +8,6 @@ import {
 
 import {
   notifyLeadOnce,
-  retryFailedLeadNotifications,
 } from "@/lib/lead-notifications"
 
 export const runtime =
@@ -321,37 +320,13 @@ export async function POST(
     }
 
     // =========================================================
-    // 4. REINTENTAR SOLO EVENTOS FAILED YA EXISTENTES
+    // 4. SIN REPLAY HISTÓRICO
     //
-    // IMPORTANTE:
-    // Suscribirse NO crea:
-    // - intake confirmation
-    // - match
-    // - interés
-    // - doble OK
-    // - contrato
-    //
-    // Solo puede reintentar eventos de negocio
-    // que ya existían y habían fallado.
+    // Habilitar Push confirma el canal con UNA bienvenida.
+    // Nunca reenvía notificaciones de eventos pasados:
+    // los avisos antiguos podrían ser irrelevantes o duplicados.
+    // Los nuevos hitos se notifican cuando ocurren.
     // =========================================================
-
-    let retryResult:
-      unknown =
-      null
-
-    try {
-      retryResult =
-        await retryFailedLeadNotifications(
-          leadId
-        )
-    } catch (
-      retryError
-    ) {
-      console.error(
-        "push failed-event retry error:",
-        retryError
-      )
-    }
 
     // =========================================================
     // 5. RESPONSE
@@ -374,8 +349,7 @@ export async function POST(
       welcome:
         welcomeResult,
 
-      retries:
-        retryResult,
+      historical_notifications_replayed: false,
 
     })
   } catch (
