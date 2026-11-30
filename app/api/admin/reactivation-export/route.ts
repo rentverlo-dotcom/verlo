@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server"
 import { createClient } from "@supabase/supabase-js"
 import { supabaseAdmin } from "@/lib/supabase/admin"
 import { matchEmailHash, matchUnsubscribeUrl } from "@/lib/notifications/match-email-preferences"
+import { personalizedMatchAccessUrl } from "@/lib/notifications/personalized-match-access"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -81,7 +82,7 @@ export async function GET(req: NextRequest) {
     const rows = [
       ["email", "nombre", "url_mi_verlo", "url_baja", "tipo", "coincidencias"].map(csvCell).join(","),
       ...eligible.map(p => [
-        p.email, p.name, "https://verlo.lat/mi-verlo",
+        p.email, p.name, personalizedMatchAccessUrl(p.email),
         matchUnsubscribeUrl(p.email), [...p.roles].join("+"), String(p.matches),
       ].map(csvCell).join(",")),
     ]
