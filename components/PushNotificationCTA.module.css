@@ -9,7 +9,7 @@
   padding: 11px 16px 11px 12px;
   border: 2px solid #050002;
   border-radius: 18px;
-  background: #ec4899;
+  background: #f2a8a9;
   color: #050002;
   font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   text-align: left;
@@ -20,7 +20,7 @@
 }
 
 .cta:not(:disabled):hover {
-  background: #db2777;
+  background: #c37986;
   transform: translateY(-2px);
   box-shadow: 0 7px 0 #050002, 0 16px 25px rgba(5, 0, 2, 0.18);
 }
