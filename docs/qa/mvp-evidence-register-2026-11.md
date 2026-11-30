@@ -1,3 +1,38 @@
+# CORTE OPERATIVO ACTUALIZADO - 30/11/2026 | VERLO YA EN PRODUCCION
+
+> Esta entrada reemplaza los estados previos de "no migrado a main" y los bloqueos de proveedor de correo que quedaron desactualizados en el historial de QA. La evidencia anterior se conserva debajo como historico; NO interpretarla como estado actual.
+
+## Entorno productivo y fuente de verdad
+- Produccion: https://verlo.lat; Vercel equipo `verlos-projects-b9e9c595`, proyecto `verlo_punto_0`, GitHub `rentverlo-dotcom/verlo` rama `main`; Supabase produccion ref `bmgrpcqrdvwculrisasi`. QA separado `anptswspguyotnasoacq`.
+- Antes del corte de variables, produccion Vercel READY en `87beb381a34db8ae313efc8a4a5272b42cb2ae75`. Node 24.x / Next 15.5.29.
+- Branding: `components/VerloBrand.tsx` y recursos dentro del mismo repositorio. NO existe repo independiente VerloBrand.
+- Alcance comercial congelado: no agregar funciones; certificar Email + Push reales, firma Signatura con biometria, PowerMarket, pagos y regresion comercial. No gastar creditos ni disparar cobros, firmas o campanas sin prueba controlada.
+
+## Email transaccional - proveedor listo y activacion de configuracion
+- Entrega real verificada el 30/11 en bandeja Zoho Mail del titular: correo "VERLO | Prueba real de envio por API" y correo de template "VERLO | Tenes coincidencias de alquiler disponibles" (evidencia visual aportada). No repetir pruebas para demostrar transporte API.
+- `lib/notifications/zeptomail.ts`: emisor `notificaciones@verlo.lat`, remitente VERLO, Reply-To `hola@verlo.lat`; Zoho CPaaS API, NO GHL. La aceptacion del proveedor NO equivale por si sola a recepcion; en estos dos casos el titular mostro recepcion real.
+- Antes de habilitar: cuatro flags de produccion estaban en `false`: `VERLO_EMAIL_QUEUE_CAPTURE_ENABLED`, `VERLO_EMAIL_CUTOVER_APPROVED`, `VERLO_EMAIL_DISPATCH_ENABLED`, `VERLO_ZEPTO_EMAIL_LIVE`.
+- **30/11**: los cuatro flags se editaron a `true` exclusivamente en Vercel Produccion y se volvieron a leer individualmente con valor `true`. Requieren un deployment de produccion que incorpore la nueva configuracion para que el runtime quede efectivo. No declarar correos automaticos E2E certificados hasta verificar deployment READY, variables en el runtime y un evento operacional real controlado.
+- Supabase produccion `verlo_email_outbox`, lectura sin cambios: 2 registros `accepted` de pruebas administrativas (`match_digest_tenant`, `reactivation_match`); 0 registros `pending`/`failed` elegibles; 0 reactivaciones pendientes. Funciones `verlo_email_claim` y `verlo_email_finish` existentes. Al habilitar no hay un backlog listo para enviar.
+- Separacion comercial: los **268 contactos historicos** tienen un template de reactivacion en **Zoho Campaigns**, importacion confirmada, envio masivo NO autorizado; se esperara a 1-2 operaciones reales exitosas y aprobacion del titular. NO usar ZeptoMail transaccional ni cron de backfill para esa campana. El dispatch transaccional cancela `reactivation_match`.
+- Notificaciones: matches NUEVOS -> digest por destinatario una vez por dia, cron `0 17 * * *` (14:00 Argentina); no avisos individuales por match. Eventos POST MATCH -> Email+Push inmediatos a cada participante pertinente; correo no depende del permiso Push. Los correos operacionales se encolan con event key unica y se intentan despachar con `after()` en `lib/notifications/verlo-email-outbox.ts`; cron `0 20 * * *` (17:00 Argentina) recupera correos pendientes. La cron NO debe reemplazar el despacho inmediato.
+- Los 799 matches existentes corresponden al piloto (0 posteriores al corte de `2026-10-09T13:45:00Z` en lectura del 30/11); no re-notificar historicos ni interpretar fallos antiguos como fallos del relanzamiento.
+
+## Push y auditabilidad
+- Usuario habilito Push en Android y confirmo recepcion real de bienvenida en produccion. NO significa que todas las plantillas ni circuitos esten certificados.
+- Supabase produccion: 17 suscripciones de Tradicionales no revocadas, 90 `push_delivery_receipts` con acuse `delivered_at` y `displayed_at`; Temporarios y Garantes 0 suscripciones al 30/11; colas especificas de caucion y Temporarios sin entregas. El historico `lead_notification_events` (514 marcados failed) incluye etapas anteriores y no debe reintentarse masivamente.
+- En `vercel.json`: cron match digest 17:00 UTC; temporarios 18:00 UTC (15:00 ART); recuperacion email 20:00 UTC (17:00 ART); caucion Push 23:00 UTC (20:00 ART), backfill historico 16:00 UTC (13:00 ART) condicionado. IMPORTANTE: Push diferidas de Temporarios/PowerMarket NO satisfacen por si solas la inmediatez operativa acordada; revisar antes de marcar verde.
+- `TEMPORARY_NOTIFICATION_DELIVERY_ENABLED` sigue en false en produccion; NO activado con el corte de Email. Caución requiere `POWERMARKET_PUSH_ENABLED` y `POWERMARKET_PUSH_LIVE_ENABLED` efectivos; su valor no fue verificado por este registro.
+- CTA Push redisenado en rama aislada `fix/verlobrand-push-cta-20261130`, PR #42, preview READY; no merge a main. Compartir identidad visual de VerloBrand y revisar en movil/desktop.
+
+## Evidencia automatizada / limites
+- GitHub Actions #46538508860 PASS: test Playwright de chequeos locales sobre prioridad Email, gates, deduplicacion, templates y crons, PR draft #43 rama `qa/notifications-launch-gate-20261130`. Es validacion de logica, NO prueba de entregas reales ni E2E integral.
+- Nunca ejecutar indiscriminadamente `tests/e2e-real.spec.ts` contra `verlo.lat`: contiene POST que crean leads y pueden disparar Push reales. Primero pruebas aisladas/mocks, despues pocos casos controlados.
+- Seguimiento inmediato: (1) deployment productivo READY con flags Email true; (2) comprobar runtime y cola sin enviar a historicos; (3) validar un evento comercial real de Email+Push en ambos roles; (4) verificar reglas de Temporarios/PowerMarket, Signatura, pagos y cierre MVP; (5) solo despues autorizar reactivacion Campaigns y ads.
+- Politica de cambios: antes de modificar GitHub/Vercel/Supabase, declarar acciones y efecto en produccion. No modificar datos productivos ni disparar comunicacion masiva de forma implicita.
+
+---
+
 # ACTUALIZACION MAESTRA — 25/11/2026 | Cierre MVP VERLO, hilo 4
 
 ## DECISIÓN DE CIERRE — 27/11/2026 | SIETE HITOS HASTA META ADS, SIN NUEVO DESARROLLO
