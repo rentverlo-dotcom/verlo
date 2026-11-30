@@ -128,8 +128,8 @@ export default function AdminVerloPage() {
     }
   }, [mode, router])
 
-  const sendMailTest = async () => {
-    if (!window.confirm("Enviar un único correo de prueba a hola@verlo.lat desde la API de VERLO. No se enviará a clientes. ¿Continuar?")) return
+  const sendMailTest = async (kind: "api" | "reactivation" = "api") => {
+    if (!window.confirm(kind === "reactivation" ? "Enviar una sola plantilla real de reactivación a hola@verlo.lat, con enlace de baja personalizado. No se enviará a clientes. ¿Continuar?" : "Enviar un único correo de prueba a hola@verlo.lat desde la API de VERLO. No se enviará a clientes. ¿Continuar?")) return
     setMailTestPending(true)
     setMailTestResult("")
     try {
@@ -140,13 +140,13 @@ export default function AdminVerloPage() {
         method: "POST",
         headers: {
           Authorization: `Bearer ${token}`,
-          "x-verlo-admin-test": "one-shot-zeptomail-20261130",
+          "x-verlo-admin-test": kind === "reactivation" ? "one-shot-reactivation-optout-20261130" : "one-shot-zeptomail-20261130",
         },
         cache: "no-store",
       })
       const result = await res.json()
       if (!res.ok || !result.ok) throw new Error(result.error || result.reason || "No se confirmó el envío")
-      setMailTestResult("ZeptoMail aceptó el correo. Revisá hola@verlo.lat para confirmar recepción.")
+      setMailTestResult(kind === "reactivation" ? "ZeptoMail aceptó la plantilla. Revisá hola@verlo.lat y probá el enlace de baja." : "ZeptoMail aceptó el correo. Revisá hola@verlo.lat para confirmar recepción.")
       await load()
     } catch (e) {
       setMailTestResult(e instanceof Error ? e.message : "No se completó la prueba")
@@ -317,9 +317,10 @@ export default function AdminVerloPage() {
               <section className="panel" aria-label="Estado de preparación de correo ZeptoMail">
                 <h2>ZeptoMail · preparado para operar</h2>
                 <div style={{marginTop:12,display:"flex",flexWrap:"wrap",alignItems:"center",gap:12}}>
-                  <button disabled={mailTestPending} onClick={sendMailTest}>
+                  <button disabled={mailTestPending} onClick={() => sendMailTest("api")}>
                     {mailTestPending ? "ENVIANDO PRUEBA..." : "PROBAR CORREO POR API (UNA VEZ)"}
                   </button>
+                  <button disabled={mailTestPending} onClick={() => sendMailTest("reactivation")}>PROBAR PLANTILLA + BAJA (UNA VEZ)</button>
                   <span className="muted">Solo hola@verlo.lat; no activa envíos a clientes.</span>
                 </div>
                 {mailTestResult && <p role="status" className="muted" style={{marginTop:12}}>{mailTestResult}</p>}
