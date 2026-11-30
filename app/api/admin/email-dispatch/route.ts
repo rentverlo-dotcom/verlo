@@ -1,3 +1,4 @@
+import { createClient } from "@supabase/supabase-js"
 import { NextRequest, NextResponse } from "next/server"
 import { supabaseAdmin } from "@/lib/supabase/admin"
 import { renderVerloEmail, VERLO_EMAIL_EVENT_TYPES, type VerloEmailArea, type VerloEmailRole } from "@/lib/notifications/verlo-email-templates"
@@ -136,5 +137,88 @@ async function handle(request: NextRequest, requestedLive: boolean) {
   })
 }
 
+
+const TEST_EVENT_KEY = "release:zeptomail:api-inbox-check:20261130"
+const TEST_RECIPIENT = "hola@verlo.lat"
+
+/**
+ * One-shot production API smoke. Independent of customer dispatch switches.
+ * Requires a real admin Supabase Auth session, always sends to VERLO's inbox,
+ * reserves a unique outbox key before contacting provider, and never retries.
+ */
+async function sendOneShotAdminTest(req: NextRequest) {
+  if (process.env.VERCEL_ENV !== "production" ||
+      process.env.VERCEL_GIT_COMMIT_REF !== "main" ||
+      process.env.NEXT_PUBLIC_SUPABASE_URL !== "https://bmgrpcqrdvwculrisasi.supabase.co") {
+    return json(404, { ok: false, error: "Not available" })
+  }
+  const bearer = req.headers.get("authorization") || ""
+  if (!bearer.startsWith("Bearer ")) return json(401, { ok: false, error: "Unauthorized" })
+  const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL
+  if (!url || !anonKey) return json(503, { ok: false, error: "Auth unavailable" })
+  const auth = createClient(url, anonKey, { auth: { persistSession: false, autoRefreshToken: false } })
+  const { data, error } = await auth.auth.getUser(bearer.slice(7).trim())
+  const adminEmail = (data?.user?.email || "").toLowerCase()
+  if (error || !data?.user) return json(401, { ok: false, error: "Unauthorized" })
+  if (!["juanoddone29@gmail.com", "juanmanueloddone74@gmail.com"].includes(adminEmail)) {
+    return json(403, { ok: false, error: "Forbidden" })
+  }
+  if (!process.env.ZOHO_CPAAS_EMAIL_API_KEY) {
+    return json(503, { ok: false, error: "ZeptoMail API not configured" })
+  }
+  const { data: reserved, error: reserveError } = await supabaseAdmin
+    .from("verlo_email_outbox")
+    .insert({
+      event_key: TEST_EVENT_KEY, area: "tradicionales",
+      event_type: "match_digest_tenant", recipient_email: TEST_RECIPIENT,
+      recipient_role: "tenant", status: "processing",
+    })
+    .select("id")
+    .single()
+  if (reserveError?.code === "23505") {
+    return json(409, { ok: false, error: "One-time test already attempted. Check inbox and dashboard." })
+  }
+  if (reserveError || !reserved) {
+    return json(503, { ok: false, error: "Unable to reserve one-time test" })
+  }
+  const sent = await sendWithZeptoMail({
+    to: TEST_RECIPIENT,
+    subject: "VERLO | Prueba real de envío por API",
+    html: "<p>El sistema VERLO envió este mensaje mediante la API de ZeptoMail.</p><p>Este correo es una prueba administrativa, sin notificaciones a usuarios.</p>",
+    text: "El sistema VERLO envió este mensaje mediante la API de ZeptoMail. Este correo es una prueba administrativa, sin notificaciones a usuarios.",
+    eventKey: TEST_EVENT_KEY,
+  }, { enabled: true })
+  const status = sent.accepted ? "accepted" : "unknown"
+  const { error: writeError } = await supabaseAdmin
+    .from("verlo_email_outbox")
+    .update({
+      status,
+      attempts: 1,
+      provider: "zeptomail",
+      provider_id: sent.providerId,
+      accepted_at: sent.accepted ? new Date().toISOString() : null,
+      last_error: sent.accepted ? null : (sent.reason || "unconfirmed"),
+      updated_at: new Date().toISOString(),
+    })
+    .eq("id", reserved.id)
+    .eq("status", "processing")
+  if (writeError) return json(503, { ok: false, error: "Provider response recorded incompletely; do not retry", accepted_by_provider: sent.accepted })
+  return json(sent.accepted ? 200 : 502, {
+    ok: sent.accepted,
+    accepted_by_provider: sent.accepted,
+    delivered_to_inbox: false,
+    recipient: TEST_RECIPIENT,
+    provider_status: sent.status,
+    reason: sent.accepted ? null : sent.reason,
+    no_other_recipients: true,
+  })
+}
+
 export async function GET(req: NextRequest) { return handle(req, false) }
-export async function POST(req: NextRequest) { return handle(req, true) }
+export async function POST(req: NextRequest) {
+  // Dedicated exact test switch; the usual dispatch endpoint is unchanged.
+  const mode = req.headers.get("x-verlo-admin-test")
+  if (mode === "one-shot-zeptomail-20261130") return sendOneShotAdminTest(req)
+  return handle(req, true)
+}
