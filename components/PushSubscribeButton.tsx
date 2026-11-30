@@ -1,5 +1,7 @@
 'use client'
 
+import PushNotificationCTA from './PushNotificationCTA'
+
 import {
   useEffect,
   useState,
@@ -513,57 +515,10 @@ export default function PushSubscribeButton({
     ]
   )
 
-  if (
-    status ===
-    'success'
-  ) {
-    return (
-      <button
-        type="button"
-        disabled
-      >
-        Notificaciones activadas
-      </button>
-    )
-  }
-
   return (
-    <button
-      type="button"
-
-      onClick={
-        activatePush
-      }
-
-      disabled={
-        status ===
-          'loading' ||
-        status ===
-          'checking' ||
-        status ===
-          'install_required' ||
-        status ===
-          'unsupported'
-      }
-    >
-      {
-        status ===
-        'checking'
-          ? 'Comprobando notificaciones...'
-          : status ===
-              'loading'
-            ? 'Activando...'
-            : status ===
-                'install_required'
-              ? 'Instalá Verlo para activar notificaciones'
-              : status ===
-                  'unsupported'
-                ? 'Notificaciones no compatibles'
-                : status ===
-                    'error'
-                  ? 'Reintentar notificaciones'
-                  : 'Activar notificaciones'
-      }
-    </button>
+    <PushNotificationCTA
+      status={status}
+      onActivate={activatePush}
+    />
   )
 }
