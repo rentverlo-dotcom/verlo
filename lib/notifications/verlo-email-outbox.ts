@@ -1,4 +1,6 @@
 import { supabaseAdmin } from "@/lib/supabase/admin"
+import { canSendMatchEmail } from "@/lib/notifications/match-email-preferences"
+import { isDigestEmail } from "@/lib/notifications/verlo-email-priority"
 import { after } from "next/server"
 import { isOperationalEmail, shouldQueueVerloEmail } from "@/lib/notifications/verlo-email-priority"
 import { VERLO_EMAIL_EVENT_TYPES, type VerloEmailArea, type VerloEmailRole } from "@/lib/notifications/verlo-email-templates"
@@ -38,6 +40,11 @@ export async function enqueueVerloEmail(input: EnqueueInput): Promise<"disabled"
     || !input.eventKey.trim()
     || !["owner", "tenant", "guarantor"].includes(input.recipientRole)
     || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return "invalid"
+
+  // Opt-out applies to all match summaries and reactivations, not payment/signature mail.
+  if (!qaOnly && isDigestEmail(input.area, input.eventType)) {
+    if (!(await canSendMatchEmail(email))) return "disabled"
+  }
 
   const { error } = await supabaseAdmin.from("verlo_email_outbox").insert({
     event_key: input.eventKey,

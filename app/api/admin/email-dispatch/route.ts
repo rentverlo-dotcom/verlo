@@ -3,6 +3,8 @@ import { NextRequest, NextResponse } from "next/server"
 import { supabaseAdmin } from "@/lib/supabase/admin"
 import { renderVerloEmail, VERLO_EMAIL_EVENT_TYPES, type VerloEmailArea, type VerloEmailRole } from "@/lib/notifications/verlo-email-templates"
 import { sendWithZeptoMail } from "@/lib/notifications/zeptomail"
+import { isDigestEmail } from "@/lib/notifications/verlo-email-priority"
+import { canSendMatchEmail, matchUnsubscribeUrl } from "@/lib/notifications/match-email-preferences"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -81,6 +83,9 @@ async function handle(request: NextRequest, requestedLive: boolean) {
         !["tenant", "owner", "guarantor"].includes(item.recipient_role)) {
         state = "cancelled"
         reason = "Unsupported area/role/event type"
+      } else if (isDigestEmail(item.area, item.event_type) && !(await canSendMatchEmail(item.recipient_email))) {
+        state = "cancelled"
+        reason = "recipient_unsubscribed"
       } else {
         const rendered = renderVerloEmail({
           area: item.area, role: item.recipient_role, type: item.event_type,
@@ -88,9 +93,17 @@ async function handle(request: NextRequest, requestedLive: boolean) {
           title: item.notification_title || undefined,
           body: item.notification_body || undefined,
         })
+        const unsubscribe = isDigestEmail(item.area, item.event_type)
+          ? matchUnsubscribeUrl(item.recipient_email)
+          : null
+        const footer = unsubscribe
+          ? '<p style="margin:22px 0 0;font-size:12px;color:#777">Recibís este correo porque tenés coincidencias en VERLO. Agregá notificaciones@verlo.lat a tus contactos para no perderte nuestras novedades.</p><p style="font-size:12px"><a href="' + unsubscribe + '" style="color:#555;text-decoration:underline">Dejar de recibir avisos de coincidencias</a></p>'
+          : ""
         const result = await sendWithZeptoMail({
           to: item.recipient_email, subject: rendered.subject,
-          html: rendered.html, text: rendered.text, eventKey: item.event_key,
+          html: unsubscribe ? rendered.html.replace("</body>", footer + "</body>") : rendered.html,
+          text: unsubscribe ? rendered.text + "\n\nDejar de recibir avisos de coincidencias: " + unsubscribe : rendered.text,
+          eventKey: item.event_key,
         })
         providerId = result.providerId
         if (result.accepted) state = "accepted"
@@ -146,7 +159,7 @@ const TEST_RECIPIENT = "hola@verlo.lat"
  * Requires a real admin Supabase Auth session, always sends to VERLO's inbox,
  * reserves a unique outbox key before contacting provider, and never retries.
  */
-async function sendOneShotAdminTest(req: NextRequest) {
+async function sendOneShotAdminTest(req: NextRequest, kind: "transport" | "reactivation" = "transport") {
   if (process.env.VERCEL_ENV !== "production" ||
       process.env.VERCEL_GIT_COMMIT_REF !== "main" ||
       process.env.NEXT_PUBLIC_SUPABASE_URL !== "https://bmgrpcqrdvwculrisasi.supabase.co") {
@@ -167,11 +180,12 @@ async function sendOneShotAdminTest(req: NextRequest) {
   if (!process.env.ZOHO_CPAAS_EMAIL_API_KEY) {
     return json(503, { ok: false, error: "ZeptoMail API not configured" })
   }
+  const eventKey = kind === "reactivation" ? "release:zeptomail:reactivation-optout-test:20261130" : TEST_EVENT_KEY
   const { data: reserved, error: reserveError } = await supabaseAdmin
     .from("verlo_email_outbox")
     .insert({
-      event_key: TEST_EVENT_KEY, area: "tradicionales",
-      event_type: "match_digest_tenant", recipient_email: TEST_RECIPIENT,
+      event_key: eventKey, area: "tradicionales",
+      event_type: kind === "reactivation" ? "reactivation_match" : "match_digest_tenant", recipient_email: TEST_RECIPIENT,
       recipient_role: "tenant", status: "processing",
     })
     .select("id")
@@ -182,12 +196,23 @@ async function sendOneShotAdminTest(req: NextRequest) {
   if (reserveError || !reserved) {
     return json(503, { ok: false, error: "Unable to reserve one-time test" })
   }
+  const template = kind === "reactivation"
+    ? renderVerloEmail({ area: "tradicionales", role: "tenant", type: "reactivation_match" })
+    : null
+  const unsubscribe = template ? matchUnsubscribeUrl(TEST_RECIPIENT) : null
+  const footer = unsubscribe
+    ? '<p style="font-size:12px"><a href="' + unsubscribe + '">Dejar de recibir avisos de coincidencias</a></p>'
+    : ""
   const sent = await sendWithZeptoMail({
     to: TEST_RECIPIENT,
-    subject: "VERLO | Prueba real de envío por API",
-    html: "<p>El sistema VERLO envió este mensaje mediante la API de ZeptoMail.</p><p>Este correo es una prueba administrativa, sin notificaciones a usuarios.</p>",
-    text: "El sistema VERLO envió este mensaje mediante la API de ZeptoMail. Este correo es una prueba administrativa, sin notificaciones a usuarios.",
-    eventKey: TEST_EVENT_KEY,
+    subject: template ? template.subject : "VERLO | Prueba real de envío por API",
+    html: template
+      ? template.html.replace("</body>", footer + "</body>")
+      : "<p>El sistema VERLO envió este mensaje mediante la API de ZeptoMail.</p><p>Este correo es una prueba administrativa, sin notificaciones a usuarios.</p>",
+    text: template
+      ? template.text + "\n\nDejar de recibir avisos de coincidencias: " + unsubscribe
+      : "El sistema VERLO envió este mensaje mediante la API de ZeptoMail. Este correo es una prueba administrativa, sin notificaciones a usuarios.",
+    eventKey,
   }, { enabled: true })
   const status = sent.accepted ? "accepted" : "unknown"
   const { error: writeError } = await supabaseAdmin
@@ -220,5 +245,6 @@ export async function POST(req: NextRequest) {
   // Dedicated exact test switch; the usual dispatch endpoint is unchanged.
   const mode = req.headers.get("x-verlo-admin-test")
   if (mode === "one-shot-zeptomail-20261130") return sendOneShotAdminTest(req)
+  if (mode === "one-shot-reactivation-optout-20261130") return sendOneShotAdminTest(req, "reactivation")
   return handle(req, true)
 }

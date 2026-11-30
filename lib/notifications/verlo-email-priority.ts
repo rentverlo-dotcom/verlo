@@ -1,7 +1,7 @@
 import type { VerloEmailArea } from "@/lib/notifications/verlo-email-templates"
 
 /** One match is not one email. Send recipient-level summaries on the daily digest job. */
-const DIGEST_EVENTS = new Set(["owner_match_digest", "match_digest_tenant"])
+const DIGEST_EVENTS = new Set(["owner_match_digest", "match_digest_tenant", "reactivation_match"])
 
 export function isDigestEmail(area: VerloEmailArea, eventType: string): boolean {
   return area === "tradicionales" && DIGEST_EVENTS.has(eventType)
