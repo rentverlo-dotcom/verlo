@@ -137,11 +137,16 @@ export function renderVerloEmail(event: VerloEmailEvent): VerloEmailTemplate {
   const safeTitle = htmlEscape(subject)
   const safeBody = htmlEscape(body).replace(/\r?\n/g, "<br />")
   const reactivation = event.type === "reactivation_match"
+  // Single recipient-level reactivation, regardless of the number of matches.
+  const reactivationBody = "Hace un tiempo te registraste en VERLO para buscar un alquiler o publicar una propiedad. Sabemos que quizás ya encontraste lo que buscabas o alquilaste tu propiedad. Si todavía estás buscando, tenés coincidencias disponibles para revisar en Mi VERLO."
+  const effectiveBody = reactivation ? reactivationBody : body
+  const effectiveSafeBody = htmlEscape(effectiveBody).replace(/\r?\n/g, "<br />")
+
 
   return {
     subject,
     url: destination,
-    text: `${subject}\n\n${body}\n\nAbrir VERLO: ${destination}\n\n${reactivation ? "Si ya resolviste tu alquiler, podés ignorar este mensaje. Agregá notificaciones@verlo.lat a tus contactos para recibir nuestras novedades." : "Si no esperabas este correo, podés ignorarlo."}`,
+    text: `${subject}\n\n${effectiveBody}\n\nAbrir VERLO: ${destination}\n\n${reactivation ? "Si ya resolviste tu alquiler, podés ignorar este mensaje. Agregá notificaciones@verlo.lat a tus contactos para recibir nuestras novedades." : "Si no esperabas este correo, podés ignorarlo."}`,
     html: `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"></head>
 <body style="margin:0;background:#f6f5f4;font-family:Arial,Helvetica,sans-serif;color:#050002">
 <table role="presentation" cellpadding="0" cellspacing="0" style="width:100%;max-width:600px;margin:30px auto;background:#fff;border-radius:18px">
@@ -151,7 +156,7 @@ export function renderVerloEmail(event: VerloEmailEvent): VerloEmailTemplate {
 </td></tr>
 <tr><td style="padding:16px 32px 32px">
 <h1 style="font-size:23px;line-height:1.3;margin:0 0 16px">${safeTitle}</h1>
-<p style="font-size:16px;line-height:1.65;margin:0 0 28px">${safeBody}</p>
+<p style="font-size:16px;line-height:1.65;margin:0 0 28px">${effectiveSafeBody}</p>
 <a href="${safeDestination}" style="display:inline-block;border-radius:28px;padding:14px 24px;background:#050002;color:white;text-decoration:none;font-weight:bold">${reactivation ? "VER MIS COINCIDENCIAS" : "Ver novedad en VERLO"}</a>
 <p style="font-size:12px;color:#777;margin:30px 0 0;line-height:1.5">Este correo es una notificación de VERLO. Si no la esperabas, podés ignorarla.</p>
 </td></tr></table></body></html>`,
