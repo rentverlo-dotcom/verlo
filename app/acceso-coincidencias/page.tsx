@@ -40,7 +40,7 @@ function AccessContent() {
       {state === "sent" ? <>
         <h2 style={{fontSize:24}}>Revisá tu correo</h2>
         <p style={{fontSize:16,lineHeight:1.65,color:"#454045"}}>{message}</p>
-        <p style={{fontSize:14,lineHeight:1.65,color:"#656065"}}Abrí el enlace que te enviamos para entrar a Mi VERLO. Si no aparece, revisá Correo no deseado.</p>
+        <p style={{fontSize:14,lineHeight:1.65,color:"#656065"}}>Abrí el enlace que te enviamos para entrar a Mi VERLO. Si no aparece, revisá Correo no deseado.</p>
       </> : <>
         <p style={{fontSize:16,lineHeight:1.65,color:"#454045"}}>
           Si todavía estás buscando un alquiler o querés revisar los candidatos a tu propiedad,
