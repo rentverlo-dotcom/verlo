@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import PushNotificationCTA from './PushNotificationCTA'
 import { trackPostHog } from '@/lib/posthog-client'
 
 type Props = {
@@ -166,21 +167,9 @@ export default function PushSubscribeByTokenButton({
   }
 
   return (
-    <button
-      type="button"
-      onClick={activatePush}
-      disabled={
-        status === 'loading' ||
-        status === 'success'
-      }
-    >
-      {status === 'loading'
-        ? 'Activando...'
-        : status === 'success'
-          ? 'Notificaciones activadas'
-          : status === 'error'
-            ? 'Reintentar notificaciones'
-            : 'Activar notificaciones'}
-    </button>
+    <PushNotificationCTA
+      status={status}
+      onActivate={activatePush}
+    />
   )
 }
