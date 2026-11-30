@@ -79,7 +79,12 @@ async function handle(request: NextRequest, requestedLive: boolean) {
 
     try {
       const supported = VERLO_EMAIL_EVENT_TYPES[item.area] as readonly string[] | undefined
-      if (!supported?.includes(item.event_type) ||
+      if (item.event_type === "reactivation_match") {
+        // CPaaS terms prohibit bulk/re-engagement campaigns. Use a compliant
+        // campaign provider for the historical batch; do not mix with transactional IPs.
+        state = "cancelled"
+        reason = "campaign_provider_required"
+      } else if (!supported?.includes(item.event_type) ||
         !["tenant", "owner", "guarantor"].includes(item.recipient_role)) {
         state = "cancelled"
         reason = "Unsupported area/role/event type"
