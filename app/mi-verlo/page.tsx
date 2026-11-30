@@ -368,6 +368,15 @@ const styles = `
       10px;
   }
 
+  .mv-push-cta {
+    flex: 0 1 320px;
+    min-width: 0;
+  }
+
+  .mv-push-cta > button {
+    width: 100%;
+  }
+
   .mv-user {
     max-width:
       220px;
@@ -1765,6 +1774,35 @@ const styles = `
         none;
     }
 
+    .mv-nav-inner {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 10px 12px;
+      padding: 12px 0 16px;
+    }
+
+    .mv-nav-inner > a {
+      grid-column: 1;
+      grid-row: 1;
+      justify-self: start;
+    }
+
+    .mv-nav-actions {
+      grid-column: 2;
+      grid-row: 1;
+    }
+
+    .mv-push-cta {
+      grid-column: 1 / -1;
+      grid-row: 2;
+      width: 100%;
+      min-width: 0;
+    }
+
+    .mv-push-cta > button {
+      max-width: none;
+    }
+
     .mv-main {
       padding:
         36px 0 64px;
@@ -2611,15 +2649,7 @@ export default function MiVerloPage() {
   <div className="mv-container mv-nav-inner">
     <VerloBrand />
 
-    <div className="mv-nav-actions">
-      <span className="mv-user">
-        {
-          data
-            .user
-            .email
-        }
-      </span>
-
+    <div className="mv-push-cta">
       <PushSubscribeButton
         leadId={data.user.lead_id}
         role={
@@ -2628,6 +2658,16 @@ export default function MiVerloPage() {
             : "tenant"
         }
       />
+    </div>
+
+    <div className="mv-nav-actions">
+      <span className="mv-user">
+        {
+          data
+            .user
+            .email
+        }
+      </span>
 
       <button
         type="button"
