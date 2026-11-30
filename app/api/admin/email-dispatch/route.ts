@@ -3,6 +3,8 @@ import { NextRequest, NextResponse } from "next/server"
 import { supabaseAdmin } from "@/lib/supabase/admin"
 import { renderVerloEmail, VERLO_EMAIL_EVENT_TYPES, type VerloEmailArea, type VerloEmailRole } from "@/lib/notifications/verlo-email-templates"
 import { sendWithZeptoMail } from "@/lib/notifications/zeptomail"
+import { isDigestEmail } from "@/lib/notifications/verlo-email-priority"
+import { canSendMatchEmail, matchUnsubscribeUrl } from "@/lib/notifications/match-email-preferences"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -81,6 +83,9 @@ async function handle(request: NextRequest, requestedLive: boolean) {
         !["tenant", "owner", "guarantor"].includes(item.recipient_role)) {
         state = "cancelled"
         reason = "Unsupported area/role/event type"
+      } else if (isDigestEmail(item.area, item.event_type) && !(await canSendMatchEmail(item.recipient_email))) {
+        state = "cancelled"
+        reason = "recipient_unsubscribed"
       } else {
         const rendered = renderVerloEmail({
           area: item.area, role: item.recipient_role, type: item.event_type,
@@ -88,9 +93,17 @@ async function handle(request: NextRequest, requestedLive: boolean) {
           title: item.notification_title || undefined,
           body: item.notification_body || undefined,
         })
+        const unsubscribe = isDigestEmail(item.area, item.event_type)
+          ? matchUnsubscribeUrl(item.recipient_email)
+          : null
+        const footer = unsubscribe
+          ? '<p style="margin:22px 0 0;font-size:12px;color:#777">Recibís este correo porque tenés coincidencias en VERLO. Agregá notificaciones@verlo.lat a tus contactos para no perderte nuestras novedades.</p><p style="font-size:12px"><a href="' + unsubscribe + '" style="color:#555;text-decoration:underline">Dejar de recibir avisos de coincidencias</a></p>'
+          : ""
         const result = await sendWithZeptoMail({
           to: item.recipient_email, subject: rendered.subject,
-          html: rendered.html, text: rendered.text, eventKey: item.event_key,
+          html: unsubscribe ? rendered.html.replace("</body>", footer + "</body>") : rendered.html,
+          text: unsubscribe ? rendered.text + "\n\nDejar de recibir avisos de coincidencias: " + unsubscribe : rendered.text,
+          eventKey: item.event_key,
         })
         providerId = result.providerId
         if (result.accepted) state = "accepted"
