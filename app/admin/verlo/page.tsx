@@ -91,6 +91,8 @@ export default function AdminVerloPage() {
   const [data, setData] = useState<Data | null>(null)
   const [error, setError] = useState("")
   const [loading, setLoading] = useState(true)
+  const [mailTestPending, setMailTestPending] = useState(false)
+  const [mailTestResult, setMailTestResult] = useState("")
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -125,6 +127,33 @@ export default function AdminVerloPage() {
       setLoading(false)
     }
   }, [mode, router])
+
+  const sendMailTest = async () => {
+    if (!window.confirm("Enviar un único correo de prueba a hola@verlo.lat desde la API de VERLO. No se enviará a clientes. ¿Continuar?")) return
+    setMailTestPending(true)
+    setMailTestResult("")
+    try {
+      const { data: sessionData } = await supabase.auth.getSession()
+      const token = sessionData.session?.access_token
+      if (!token) throw new Error("Volvé a iniciar sesión")
+      const res = await fetch("/api/admin/email-dispatch", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "x-verlo-admin-test": "one-shot-zeptomail-20261130",
+        },
+        cache: "no-store",
+      })
+      const result = await res.json()
+      if (!res.ok || !result.ok) throw new Error(result.error || result.reason || "No se confirmó el envío")
+      setMailTestResult("ZeptoMail aceptó el correo. Revisá hola@verlo.lat para confirmar recepción.")
+      await load()
+    } catch (e) {
+      setMailTestResult(e instanceof Error ? e.message : "No se completó la prueba")
+    } finally {
+      setMailTestPending(false)
+    }
+  }
 
   useEffect(() => {
     load()
@@ -287,6 +316,14 @@ export default function AdminVerloPage() {
 
               <section className="panel" aria-label="Estado de preparación de correo ZeptoMail">
                 <h2>ZeptoMail · preparado para operar</h2>
+                <div style={{marginTop:12,display:"flex",flexWrap:"wrap",alignItems:"center",gap:12}}>
+                  <button disabled={mailTestPending} onClick={sendMailTest}>
+                    {mailTestPending ? "ENVIANDO PRUEBA..." : "PROBAR CORREO POR API (UNA VEZ)"}
+                  </button>
+                  <span className="muted">Solo hola@verlo.lat; no activa envíos a clientes.</span>
+                </div>
+                {mailTestResult && <p role="status" className="muted" style={{marginTop:12}}>{mailTestResult}</p>}
+
                 <p className="muted" style={{lineHeight:1.7}}>
                   Remitente: {data.zeptomail?.sender || "Sin información"} ·
                   Respuestas: {data.zeptomail?.reply_to || "Sin información"}
