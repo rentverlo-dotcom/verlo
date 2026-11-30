@@ -92,6 +92,8 @@ export default function AdminVerloPage() {
   const [error, setError] = useState("")
   const [loading, setLoading] = useState(true)
   const [mailTestPending, setMailTestPending] = useState(false)
+  const [campaignExportPending, setCampaignExportPending] = useState(false)
+  const [campaignExportError, setCampaignExportError] = useState("")
   const [mailTestResult, setMailTestResult] = useState("")
 
   const load = useCallback(async () => {
@@ -127,6 +129,37 @@ export default function AdminVerloPage() {
       setLoading(false)
     }
   }, [mode, router])
+
+  const exportHistoricalCampaign = async () => {
+    if (!window.confirm("Preparar un archivo privado con un destinatario por correo, nombre y enlace de baja. NO se enviarán correos. ¿Continuar?")) return
+    setCampaignExportPending(true)
+    setCampaignExportError("")
+    try {
+      const { data: sessionData } = await supabase.auth.getSession()
+      if (!sessionData.session?.access_token) throw new Error("Iniciá sesión como administrador")
+      const response = await fetch("/api/admin/reactivation-export", {
+        headers: { Authorization: `Bearer ${sessionData.session.access_token}` },
+        cache: "no-store",
+      })
+      if (!response.ok) {
+        const detail = await response.json().catch(() => ({}))
+        throw new Error(detail.error || "No se pudo preparar la exportación")
+      }
+      const csv = await response.blob()
+      const url = URL.createObjectURL(csv)
+      const link = document.createElement("a")
+      link.href = url
+      link.download = "verlo-reactivacion-destinatarios.csv"
+      document.body.appendChild(link)
+      link.click()
+      link.remove()
+      URL.revokeObjectURL(url)
+    } catch (error) {
+      setCampaignExportError(error instanceof Error ? error.message : "Falló la exportación")
+    } finally {
+      setCampaignExportPending(false)
+    }
+  }
 
   const sendMailTest = async (kind: "api" | "reactivation" = "api") => {
     if (!window.confirm(kind === "reactivation" ? "Enviar una sola plantilla real de reactivación a hola@verlo.lat, con enlace de baja personalizado. No se enviará a clientes. ¿Continuar?" : "Enviar un único correo de prueba a hola@verlo.lat desde la API de VERLO. No se enviará a clientes. ¿Continuar?")) return
@@ -316,6 +349,15 @@ export default function AdminVerloPage() {
 
               <section className="panel" aria-label="Estado de preparación de correo ZeptoMail">
                 <h2>ZeptoMail · preparado para operar</h2>
+                <div style={{ marginTop:16, padding:16, border:"1px solid #ddd", borderRadius:14 }}>
+                  <h3>Reactivación histórica · destinatarios únicos</h3>
+                  <p className="muted">Descargá los datos personalizados para un servicio de campañas: nombre, acceso a Mi VERLO y enlace individual de baja. No envía ningún correo.</p>
+                  <button disabled={campaignExportPending} onClick={exportHistoricalCampaign}>
+                    {campaignExportPending ? "PREPARANDO ARCHIVO..." : "DESCARGAR CONTACTOS Y ENLACES PERSONALIZADOS"}
+                  </button>
+                  {campaignExportError && <p role="alert" className="muted">{campaignExportError}</p>}
+                </div>
+
                 <div style={{marginTop:12,display:"flex",flexWrap:"wrap",alignItems:"center",gap:12}}>
                   <button disabled={mailTestPending} onClick={() => sendMailTest("api")}>
                     {mailTestPending ? "ENVIANDO PRUEBA..." : "PROBAR CORREO POR API (UNA VEZ)"}
