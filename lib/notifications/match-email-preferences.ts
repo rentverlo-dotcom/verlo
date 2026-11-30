@@ -1,4 +1,4 @@
-import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto"
+import { createCipheriv, createDecipheriv, createHmac, randomBytes } from "node:crypto"
 import { supabaseAdmin } from "@/lib/supabase/admin"
 
 const BASE = "https://verlo.lat"
@@ -15,7 +15,7 @@ export function normalizeMatchEmail(value: string): string {
 }
 
 export function matchEmailHash(email: string): string {
-  return createHash("sha256").update(normalizeMatchEmail(email), "utf8").digest("hex")
+  return createHmac("sha256", key()).update(normalizeMatchEmail(email), "utf8").digest("hex")
 }
 
 /**
