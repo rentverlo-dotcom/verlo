@@ -1,0 +1,97 @@
+import { test, expect } from "@playwright/test"
+import { readFileSync } from "node:fs"
+import {
+  normalizeArgentineDni, expectedSigners, bindSignaturaIds, biometricDniMatches,
+} from "../../lib/signatura/contract-identity"
+const source=(p:string)=>readFileSync(p,"utf8")
+const owner="00000000-0000-4000-8000-000000000001"
+const tenant="00000000-0000-4000-8000-000000000002"
+const guarantor="00000000-0000-4000-8000-000000000003"
+
+test("a payer's contract must contain distinct, valid legal identity fields",()=>{
+  expect(normalizeArgentineDni("DNI 12.345.678")).toBe("12345678")
+  expect(normalizeArgentineDni("01")).toBeNull()
+  expect(expectedSigners("owner@verlo.lat","tenant@verlo.lat",{owner_dni:"12.345.678",tenant_dni:"23.456.789"}))
+    .toEqual([{role:"owner",email:"owner@verlo.lat",dni:"12345678"},{role:"tenant",email:"tenant@verlo.lat",dni:"23456789"}])
+  expect(expectedSigners("owner@verlo.lat","tenant@verlo.lat",{owner_tax_id:"20123456789",tenant_dni:"23.456.789"})).toBeNull()
+  expect(expectedSigners("owner@verlo.lat","tenant@verlo.lat",{owner_dni:"12.345.678",tenant_dni:"12.345.678"})).toBeNull()
+})
+
+test("unordered provider signatures bind by exact biometric DNI, not array position",()=>{
+  const spec=expectedSigners("owner@verlo.lat","tenant@verlo.lat",{owner_dni:"12345678",tenant_dni:"23456789"})!
+  expect(bindSignaturaIds([
+    {id:tenant,validations:{BI:{value:"AR:23456789"},EM:{value:"tenant@verlo.lat"}}},
+    {id:owner,validations:{BI:{value:"AR:12345678"},EM:{value:"owner@verlo.lat"}}},
+  ],spec)).toEqual([owner,tenant])
+  expect(bindSignaturaIds([
+    {id:tenant,validations:{BI:{value:"AR:23456789"}}},
+    {id:owner,validations:{BI:{value:"AR:99999999"}}},
+  ],spec)).toBeNull()
+  expect(bindSignaturaIds([{id:owner,validations:{BI:{value:"AR:12345678"}}}],spec)).toBeNull()
+})
+
+test("three-party guarantor identity is separate from both rental participants",()=>{
+  const spec=expectedSigners("owner@verlo.lat","tenant@verlo.lat",{owner_dni:"12345678",tenant_dni:"23456789"},{
+    email:"garante@verlo.lat",dni:"34567890",
+  })!
+  expect(spec).toHaveLength(3)
+  expect(bindSignaturaIds([
+    {id:guarantor,validations:{BI:{value:"AR:34567890"}}},
+    {id:owner,validations:{BI:{value:"AR:12345678"}}},
+    {id:tenant,validations:{BI:{value:"AR:23456789"}}},
+  ],spec)).toEqual([owner,tenant,guarantor])
+})
+
+test("biometric response must explicitly match agreed DNI",()=>{
+  expect(biometricDniMatches({document_number:"12.345.678"},"12345678")).toBe(true)
+  expect(biometricDniMatches({document_number:"99999999"},"12345678")).toBe(false)
+  expect(biometricDniMatches({full_name:"Test"}, "12345678")).toBe(false)
+  expect(biometricDniMatches({document_number:12345678}, "12345678")).toBe(false)
+})
+
+test("contract signers are not gated by unrelated guarantor signup switches",()=>{
+  const auth=source("lib/signatura/contract-auth.ts")
+  for(const path of [
+    "app/api/signatura/contract-signing/route.ts",
+    "app/api/signatura/contract-reconcile/route.ts",
+    "app/api/signatura/contract-signed/route.ts",
+  ]){
+    const s=source(path)
+    expect(s).toContain("requireSignaturaContractActor(req)")
+    expect(s).toContain("loadSignaturaContractParticipants")
+  }
+  expect(auth).toContain("auth.auth.getUser(bearer)")
+  expect(auth).toContain("email_confirmed_at")
+  expect(auth).toContain("signaturaEnvironment()")
+  expect(auth).not.toContain("VERLO_GUARANTOR_ACCOUNTS_LIVE")
+})
+
+test("commercial payment/caucion controls still run before billable document creation",()=>{
+  const preflight=source("lib/identik/traditional-signing-preflight.ts")
+  const route=source("app/api/signatura/contract-signing/route.ts")
+  for(const guard of ['.eq("status", "approved")',"consumed_rental_id","checkPowerMarketSigningApproval",
+    "guarantor_owner_review_pending"])expect(preflight).toContain(guard)
+  expect(route.indexOf('checkTraditionalSigningReadiness(actor.db,id,"signatura")'))
+    .toBeLessThan(route.indexOf("createSignaturaDocument({"))
+  expect(route).toContain("SIGNATURA_SIGNER_BINDING_CERTIFIED")
+  expect(route).toContain("signerSpecs.map")
+  expect(route).toContain('BI:"AR:"+signer.dni')
+  expect(route).not.toContain("order:1")
+  expect(route).not.toContain("invite_channel")
+})
+
+test("completion keeps full immutable archive and privacy of all proofs",()=>{
+  const s=source("app/api/signatura/contract-reconcile/route.ts")
+  expect(s).toContain("getSignaturaBiometrics(signatureId)")
+  expect(s).toContain("biometricDniMatches")
+  for(const kind of ['"document"','"pdf-certificate"','"zipfile"'])expect(s).toContain(kind)
+  expect(s).toContain("upsert:false")
+  expect(s).toContain('storage.from("private-documents")')
+  expect(s.indexOf("for(const item of artifacts)")).toBeLessThan(s.indexOf('status:"completed"'))
+  expect(s).toContain("signatura_signature_id:record.guarantor_signature_id")
+  const download=source("app/api/signatura/contract-signed/route.ts")
+  expect(download).toContain("loadSignaturaContractParticipants")
+  expect(download).toContain("createSignedUrl(target,60)")
+  expect(download).toContain('"pdf-certificate"')
+  expect(download).toContain('"zipfile"')
+})
