@@ -13,7 +13,7 @@ export async function GET(req: NextRequest) {
   const matchId = req.nextUrl.searchParams.get("matchId") || ""
   if (!uuid.test(matchId)) return fail(400, "Coincidencia inválida")
   const auth = await authorizeTemporaryWrite(req, "tenant")
-  if (!auth.ok) return fail(auth.status, auth.error)
+  if ("error" in auth) return fail(auth.status, auth.error)
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL, key = process.env.SUPABASE_SERVICE_ROLE_KEY
   if (!url || !key) return fail(503, "Servicio no disponible")
   const db = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } })
