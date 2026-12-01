@@ -2,9 +2,10 @@ import { NextRequest, NextResponse } from "next/server"
 import { createHash } from "node:crypto"
 import { createClient } from "@supabase/supabase-js"
 import { authorizeTemporaryWrite } from "@/lib/temporarios/write-auth"
-import { signaturaEnvironment, signaturaContractCreationAllowed, signaturaReturnUrl } from "@/lib/signatura/availability"
+import { signaturaEnvironment, signaturaContractCreationAllowed, temporarySignaturaReturnUrl } from "@/lib/signatura/availability"
 import { createSignaturaDocument, getSignaturaDocument, getSignaturaSigningUrl } from "@/lib/signatura/client"
 import { expectedSigners, resolveSignaturaSignerIds } from "@/lib/signatura/contract-identity"
+import { enqueueVerloEmailSafely } from "@/lib/notifications/verlo-email-outbox"
 import { createTemporaryContractPdf, verifyTemporaryContractText } from "@/lib/temporarios/contract-pdf"
 
 export const runtime = "nodejs"
@@ -60,10 +61,13 @@ export async function GET(req: NextRequest) {
   const c = await context(req, req.nextUrl.searchParams.get("matchId") || "")
   if ("error" in c) return c.error
   const { data: signing, error } = await c.db.from("signatura_temporary_contract_signings")
-    .select("status,document_id,document_sha256,owner_signature_id,tenant_signature_id")
+    .select("status,document_id,document_sha256,owner_signature_id,tenant_signature_id,owner_email,tenant_email")
     .eq("temporary_contract_id", c.contract.id).maybeSingle()
   if (error) return reply({ ok: false, error: "Firma no disponible" }, 503)
   if (!signing) return reply({ ok: true, status: signingReady(c) && signaturaEnvironment() && signaturaContractCreationAllowed() && process.env.SIGNATURA_TEMPORARY_CONTRACT_ENABLED === "true" ? "ready" : "blocked", role: c.role })
+  const expectedEmail = c.role === "owner" ? signing.owner_email : signing.tenant_email
+  if (c.auth.email !== expectedEmail)
+    return reply({ ok: true, status: "blocked", role: c.role })
   if (!signingReady(c) || signing.document_sha256 !== c.contract.document_sha256)
     return reply({ ok: true, status: "blocked", role: c.role })
   if (signing.status === "completed") return reply({ ok: true, status: "completed", role: c.role })
@@ -117,7 +121,7 @@ export async function POST(req: NextRequest) {
         ? "VERLO - Contrato de estadía temporaria" : "VERLO QA - Contrato de estadía temporaria",
       pdf,
       signatures: specs.map(s => ({ validations: { BI: "AR:" + s.dni, EM: s.email } })),
-      complete_url: signaturaReturnUrl(),
+      complete_url: temporarySignaturaReturnUrl(),
     })
     if (!uuid.test(created.id || "")) return reply({ ok: false, error: "Documento externo pendiente de recuperación manual" }, 503)
     const { data: linked, error: linkError } = await c.db.from("signatura_temporary_contract_signings")
@@ -137,6 +141,18 @@ export async function POST(req: NextRequest) {
       .eq("id", reserved.id).eq("status", "reserved").eq("document_id", created.id)
       .select("id").maybeSingle()
     if (saveError || !saved) return reply({ ok: false, error: "Documento emitido; requiere recuperación manual" }, 503)
+    // These are post-match transactional notifications, never one email per match.
+    // The native queue is idempotent and fail-safe; no provider send is requested in QA.
+    for (const [role, email] of [["owner", emails.ownerEmail], ["tenant", emails.tenantEmail]] as const) {
+      await enqueueVerloEmailSafely({
+        area: "temporarios",
+        eventType: "signature_ready",
+        eventKey: "signatura_temporary:" + c.contract.id + ":" + role,
+        recipientEmail: email,
+        recipientRole: role,
+        url: "https://verlo.lat/temporarios/mi-verlo",
+      })
+    }
     return reply({ ok: true, status: "pending" }, 201)
   } catch {
     return reply({ ok: false, error: "Resultado del proveedor incierto; no repetir el cargo" }, 503)
