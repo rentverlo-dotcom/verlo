@@ -1,5 +1,6 @@
 import { createClient } from "@supabase/supabase-js"
-import { NextRequest, NextResponse } from "next/server"
+import { NextRequest, NextResponse, after } from "next/server"
+import { recordOperationalIncident } from "@/lib/monitoring/operational-incidents"
 import { supabaseAdmin } from "@/lib/supabase/admin"
 import { renderVerloEmail, VERLO_EMAIL_EVENT_TYPES, type VerloEmailArea, type VerloEmailRole } from "@/lib/notifications/verlo-email-templates"
 import { sendWithZeptoMail } from "@/lib/notifications/zeptomail"
@@ -24,8 +25,10 @@ type QueueItem = {
   notification_body: string | null
 }
 
-const json = (status: number, data: Record<string, unknown>) =>
-  NextResponse.json(data, { status, headers: { "Cache-Control": "no-store" } })
+const json = (status: number, data: Record<string, unknown>) => {
+  if (status >= 500) after(() => recordOperationalIncident("email_dispatch_failure"))
+  return NextResponse.json(data, { status, headers: { "Cache-Control": "no-store" } })
+}
 
 function authenticated(req: NextRequest) {
   const secret = process.env.CRON_SECRET
