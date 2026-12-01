@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server"
 import { createHash } from "node:crypto"
 import { createClient } from "@supabase/supabase-js"
 import { authorizeTemporaryWrite } from "@/lib/temporarios/write-auth"
-import { signaturaEnvironment, signaturaContractCreationAllowed } from "@/lib/signatura/availability"
+import { signaturaEnvironment, signaturaContractCreationAllowed, signaturaReturnUrl } from "@/lib/signatura/availability"
 import { createSignaturaDocument, getSignaturaDocument, getSignaturaSigningUrl } from "@/lib/signatura/client"
 import { expectedSigners, resolveSignaturaSignerIds } from "@/lib/signatura/contract-identity"
 import { createTemporaryContractPdf, verifyTemporaryContractText } from "@/lib/temporarios/contract-pdf"
@@ -44,7 +44,7 @@ async function context(req: NextRequest, matchId: string) {
   return { db, auth, role, ownerId, tenantId, reservation, contract, terms }
 }
 
-function signingReady(c: Extract<Awaited<ReturnType<typeof context>>, { contract: unknown }>) {
+function signingReady(c: { contract: { status: string; owner_agreed_at: string | null; tenant_agreed_at: string | null; document_text: string | null; document_sha256: string | null }; reservation: { status: string; agreed_terms_owner_at: string | null; agreed_terms_tenant_at: string | null } }) {
   const { contract, reservation } = c
   return contract.status === "agreed" && !!contract.owner_agreed_at &&
     !!contract.tenant_agreed_at && !!reservation.agreed_terms_owner_at &&
@@ -73,7 +73,7 @@ export async function GET(req: NextRequest) {
     .select("status,document_id,document_sha256,owner_signature_id,tenant_signature_id")
     .eq("temporary_contract_id", c.contract.id).maybeSingle()
   if (error) return reply({ ok: false, error: "Firma no disponible" }, 503)
-  if (!signing) return reply({ ok: true, status: signingReady(c) ? "ready" : "blocked", role: c.role })
+  if (!signing) return reply({ ok: true, status: signingReady(c) && signaturaEnvironment() && signaturaContractCreationAllowed() && process.env.SIGNATURA_TEMPORARY_CONTRACT_ENABLED === "true" ? "ready" : "blocked", role: c.role })
   if (!signingReady(c) || signing.document_sha256 !== c.contract.document_sha256)
     return reply({ ok: true, status: "blocked", role: c.role })
   if (signing.status === "completed") return reply({ ok: true, status: "completed", role: c.role })
@@ -122,9 +122,7 @@ export async function POST(req: NextRequest) {
         ? "VERLO - Contrato de estadía temporaria" : "VERLO QA - Contrato de estadía temporaria",
       pdf,
       signatures: specs.map(s => ({ validations: { BI: "AR:" + s.dni, EM: s.email } })),
-      complete_url: signaturaEnvironment() === "production"
-        ? "https://verlo.lat/temporarios/mi-verlo"
-        : "https://" + (process.env.VERCEL_BRANCH_URL || process.env.VERCEL_URL) + "/temporarios/mi-verlo",
+      complete_url: signaturaReturnUrl(),
     })
     if (!uuid.test(created.id || "")) return reply({ ok: false, error: "Documento externo pendiente de recuperación manual" }, 503)
     const { data: linked, error: linkError } = await c.db.from("signatura_temporary_contract_signings")
