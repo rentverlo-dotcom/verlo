@@ -66,7 +66,7 @@ export default function ContractScreen(){
  {contract&&<div style={{marginTop:26,display:"grid",gap:16}}>
  <h2>Documento · Versión 1</h2>
  <div style={{whiteSpace:"pre-wrap",background:"#fff",padding:24,borderRadius:18,border:"1px solid #ecdee2",fontSize:14,lineHeight:1.65}}>{contract.document_text}</div>
- <button style={button} disabled={busy} onClick={()=>void downloadPdf()}>{busy?"Preparando PDF...":"Descargar contrato PDF (sin firma digital)"}</button>\n <p style={{fontSize:12,color:"#6e646a",overflowWrap:"anywhere"}}>Huella de integridad SHA-256: {contract.document_sha256}</p>
+ <button style={button} disabled={busy} onClick={()=>void downloadPdf()}>{busy?"Preparando PDF...":"Descargar contrato PDF (sin firma digital)"}</button>\n 
  <p><strong>Propietario:</strong> {contract.owner_agreed_at?"Aceptado":"Pendiente"} · <strong>Inquilino:</strong> {contract.tenant_agreed_at?"Aceptado":"Pendiente"}</p>
  {contract.status!=="agreed"&&!(data?.role==="owner"?contract.owner_agreed_at:contract.tenant_agreed_at)&&<button style={button} disabled={busy} onClick={()=>void submit("accept")}>{busy?"Guardando...":"Leí y acepto este contrato"}</button>}
  {contract.status==="agreed"&&<strong>Ambas partes aceptaron el documento. El bloqueo de fechas sigue siendo una operación separada.</strong>}
