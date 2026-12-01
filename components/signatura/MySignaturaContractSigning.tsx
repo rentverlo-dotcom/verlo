@@ -29,7 +29,7 @@ export default function MySignaturaContractSigning({contracts,canPrepare=true}:{
     void Promise.all(ids.map(async id=>{
       try{return {id,...(await requestContract(id))} as Status}
       catch{return {id,status:"unavailable"} as Status}
-    })).then(results=>{if(live)setItems(results.filter(r=>r.status!=="unavailable"&&r.status!=="blocked"))})
+    })).then(results=>{if(live)setItems(results.filter(r=>r.status!=="unavailable"))})
     return ()=>{live=false}
   },[ids.join(",")])
   async function prepare(id:string){
@@ -76,6 +76,18 @@ export default function MySignaturaContractSigning({contracts,canPrepare=true}:{
       setError(e instanceof Error?e.message:"No se pudo descargar")
     }
   }
+  const blockedReasons: Record<string,string> = {
+    both_parties_not_agreed:"Falta aceptar el contrato por ambas partes.",
+    match_not_eligible:"Falta completar las decisiones posteriores a la visita.",
+    rental_payment_link_unavailable:"Falta vincular el contrato con la operación de alquiler.",
+    verlo_payment_not_verified:"Falta confirmar el pago del servicio VERLO.",
+    caucion_payment_not_confirmed:"PowerMarket todavía no confirmó el pago de la caución.",
+    guarantor_acceptance_pending:"Falta la aceptación del garante.",
+    guarantor_owner_review_pending:"Falta la aprobación de la documentación del garante.",
+    guarantor_signature_flow_pending:"Falta preparar la firma con garante.",
+    caucion_expired:"La precalificación de caución venció.",
+    ambiguous_caucion:"El expediente de caución necesita revisión.",
+  }
   if(!items.length)return null
   return <section style={{padding:20,border:"1px solid #e8dfe1",borderRadius:16,background:"white",margin:"18px 0",color:"#050002"}}>
     <h2>Firmas de contratos · Signatura</h2>
@@ -86,7 +98,8 @@ export default function MySignaturaContractSigning({contracts,canPrepare=true}:{
     </div>
     <p>La validación de identidad y firma se realiza en el sitio seguro de Signatura. Al terminar, regresá a Mi VERLO.</p>
     {items.map(item=><div key={item.id} style={{margin:"12px 0",padding:"12px 0",borderTop:"1px solid #eee"}}>
-      <p>Tu contrato: {item.status==="completed"?"firmado":item.status==="ready"?"listo para preparar":item.status==="pending"?"pendiente de firmas":"requiere revisión"}</p>
+      <p>Tu contrato: {item.status==="completed"?"firmado":item.status==="ready"?"listo para preparar":item.status==="pending"?"pendiente de firmas":item.status==="blocked"?"pendiente de requisitos":"requiere revisión"}</p>
+      {item.status==="blocked"&&<p role="status">{blockedReasons[item.reason||""]||"Faltan requisitos comerciales o de validación para habilitar la firma."}</p>}
       {item.signingUrl&&<a href={item.signingUrl} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer"
         style={{display:"inline-block",background:"#050002",color:"white",padding:"12px 18px",borderRadius:22,textDecoration:"none"}}>Validar identidad y firmar</a>}
       {item.status==="pending"&&<button type="button" onClick={()=>void reconcile(item.id)} disabled={busy===item.id}
