@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { createHash } from "node:crypto"
 import { createCaucionContractPdf } from "@/lib/powermarket/contract-pdf"
-import { createSignaturaDocument, getSignaturaSigningUrl } from "@/lib/signatura/client"
+import { createSignaturaDocument, getSignaturaDocument, getSignaturaSigningUrl } from "@/lib/signatura/client"
 import { checkTraditionalSigningReadiness } from "@/lib/identik/traditional-signing-preflight"
 import { requireSignaturaContractActor } from "@/lib/signatura/contract-auth"
 import { bindSignaturaIds, expectedSigners } from "@/lib/signatura/contract-identity"
@@ -133,7 +133,11 @@ export async function POST(req:NextRequest) {
       .is("document_id",null).select("id").maybeSingle()
     if(linkError||!linked)
       return reply({ok:false,error:"Provider document created; manual recovery required"},503)
-    const ids=bindSignaturaIds(created.signatures||[],signerSpecs)
+    // A missing validation map in the create response is not a reason to
+    // re-create a paid document: retrieve its existing details once.
+    const detailed=created.signatures?.length===signerSpecs.length
+      ? created : await getSignaturaDocument(created.id)
+    const ids=bindSignaturaIds(detailed.signatures||[],signerSpecs)
     if(!ids){
       await actor.db.from("signatura_contract_signings")
         .update({status:"reconciliation_required",updated_at:new Date().toISOString()})
