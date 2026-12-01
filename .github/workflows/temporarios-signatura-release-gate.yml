@@ -1,0 +1,32 @@
+name: VERLO Temporarios Signatura isolated release gate
+on:
+  push:
+    branches:
+      - fix/temporarios-signatura-contracts
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  offline-contract-gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    env:
+      SIGNATURA_PRODUCTION_ENABLED: "false"
+      SIGNATURA_CONTRACT_PRODUCTION_ENABLED: "false"
+      SIGNATURA_TEMPORARY_CONTRACT_ENABLED: "false"
+      SIGNATURA_IDENTITY_PRODUCTION_ENABLED: "false"
+      VERLO_EMAIL_DISPATCH_ENABLED: "false"
+      VERLO_ZEPTO_EMAIL_LIVE: "false"
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "24"
+          cache: npm
+      - run: npm ci
+      - name: Typecheck all VERLO
+        run: npx tsc --noEmit
+      - name: Temporarios and traditional signing regression, zero provider requests
+        run: npx playwright test tests/qa/temporarios-signatura-finalization.spec.ts tests/qa/signatura-contract-finalization.spec.ts tests/qa/signatura-adapter.spec.ts tests/signatura-presentation.spec.ts --reporter=line
