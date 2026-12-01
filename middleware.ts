@@ -56,6 +56,8 @@ export async function middleware(request: NextRequest) {
       '/api/temporarios/signatura/signed-pdf': ['GET'],
     }
     if (temporaryQaMethods[path]?.includes(request.method)) return NextResponse.next()
+    if (path === '/api/webhooks/signatura' && request.method === 'POST' &&
+        process.env.SIGNATURA_WEBHOOK_QA_ENABLED === 'true') return NextResponse.next()
   }
 
   // Explicit Signatura QA allowlist on the consolidated QA branch.
