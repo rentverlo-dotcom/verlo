@@ -18,7 +18,7 @@ const reply = (data: object, status = 200) =>
 async function context(req: NextRequest, matchId: string) {
   if (!uuid.test(matchId)) return { error: reply({ ok: false, error: "Coincidencia inválida" }, 400) }
   const auth = await authorizeTemporaryWrite(req, "tenant")
-  if (!auth.ok) return { error: reply({ ok: false, error: auth.error }, auth.status) }
+  if ("error" in auth) return { error: reply({ ok: false, error: auth.error }, auth.status) }
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL, key = process.env.SUPABASE_SERVICE_ROLE_KEY
   if (!url || !key) return { error: reply({ ok: false, error: "Servicio no disponible" }, 503) }
   const db = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } })
