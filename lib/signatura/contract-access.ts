@@ -5,7 +5,7 @@ export async function loadSignaturaContractParticipants(
   db:any, id:string, email:string, userId:string,
 ) {
   const {data:contract,error}=await db.from("lead_contracts")
-    .select("id,content,status,owner_lead_id,tenant_lead_id,owner_agreed_at,tenant_agreed_at")
+    .select("id,content,status,terms_json,owner_lead_id,tenant_lead_id,owner_agreed_at,tenant_agreed_at")
     .eq("id",id).maybeSingle()
   if(error||!contract)return null
   const {data:leads,error:leadError}=await db.from("lead_intake")
