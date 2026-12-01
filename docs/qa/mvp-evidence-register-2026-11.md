@@ -1,3 +1,19 @@
+# ACTA DE LIBERACION — MONITOREO DE OPERACIONES — 01/12/2026
+
+**Despliegue verificado:** GitHub PR #46 fusionada a `main`, commit `526a64c5b956e6399aabe1f41e07a94542836341`. Vercel producción `dpl_D2EzHfWdAA4DQxeQ8UGrFWZj1Jes` READY y el dominio `verlo.lat` apunta exactamente a ese deployment. GitHub Actions #46644088869 SUCCESS y Preview del mismo cambio READY.
+
+- Soporte `SupportEmailBubble`: formulario visual y correo recibido en Zoho confirmados por capturas reales del usuario el 01/12; NO está roto.
+- PostHog: proyecto 624428 coincide con el token instalado en Vercel; desde esta versión `capture_exceptions: true`, con fallbacks de error en Next.js. La conexión PostHog conserva **cero** destinos de alerta configurados y no incluye permiso `hog_function:write` para crearlos. No afirmar que PostHog envíe mails de nuevas excepciones sin configurar un destino real.
+- Incidentes críticos de servidor: fallos internos de webhooks Mercado Pago/Signatura, conciliación de documento/firma, despacho/recuperación ZeptoMail generan intento automático de correo a `hola@verlo.lat` y registro persistente con deduplicación por categoría/hora. El registro evita datos privados; el aviso usa el ZeptoMail que ya estaba aprobado y habilitado. No altera el resultado de las operaciones.
+- Control periódico `/api/cron/operations-health`: 14:00 UTC (=11:00 ART), una vez al día en Vercel Hobby. Detecta mails y notificaciones temporarias atascadas (más de 45 min) y `reconciliation_required` en firma. Es de lectura sobre transacciones; no reprocesa cobros, firmas ni mensajes a clientes.
+- Tabla `public.verlo_operational_incidents` creada por migración `20261201090000` y verificada en Supabase PRODUCCION: RLS=true, anon/auth sin SELECT, 0 incidentes al liberar. El backend usa service role sin revelar datos de clientes.
+- Vercel después de release: consulta de últimos 30 minutos sin clusters de runtime errors ni logs error/fatal. Esto no prueba que todas las operaciones comerciales funcionen; la primera prueba integral se mantiene.
+- **No probado aún:** recepción de una alerta sintética de monitoreo y captura de un error real por PostHog. La lógica de alertas tiene 8/8 tests aislados, con DB y proveedor simulados. La captura de un error desde una página real y el destino de alertas de PostHog deberán verificarse aparte.
+- Créditos ZeptoMail: USD 2,50 por 10.000 envíos según tarifa publicada; compra prepaga, no tarifa mensual fija. La cantidad comprada no garantiza recepción ni evita rebotes. El usuario gestiona recarga/créditos en su cuenta Zoho.
+- **No se cambiaron las flags de Signatura, no se cobraron operaciones, no se consumieron créditos de firma y no se envió la campaña de 268 contactos.**
+
+---
+
 # Monitoreo de incidentes comerciales — 01/12/2026
 
 ## Objetivo y evidencia
