@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { createHash } from "node:crypto"
+import { after } from "next/server"
+import { recordOperationalIncident } from "@/lib/monitoring/operational-incidents"
 import { requireSignaturaContractActor } from "@/lib/signatura/contract-auth"
 import { expectedSigners, biometricDniMatches } from "@/lib/signatura/contract-identity"
 import { loadSignaturaContractParticipants } from "@/lib/signatura/contract-access"
@@ -8,7 +10,10 @@ import { getSignaturaDocument, getSignaturaBiometrics, downloadSignaturaEvidence
 export const runtime="nodejs"
 export const dynamic="force-dynamic"
 export const maxDuration=60
-const reply=(data:object,status=200)=>NextResponse.json(data,{status,headers:{"Cache-Control":"no-store"}})
+const reply=(data:object,status=200)=>{
+  if(status>=500)after(()=>recordOperationalIncident("signatura_reconcile_failure"))
+  return NextResponse.json(data,{status,headers:{"Cache-Control":"no-store"}})
+}
 const uuid=/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i
 
 /** Authenticated, explicit reconciliation. Webhook alone cannot mark a contract signed. */
