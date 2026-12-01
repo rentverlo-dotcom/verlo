@@ -48,7 +48,7 @@ test("subscription requests are only initiated on user activation", () => {
   ]
   for(const path of components) {
     const c=source(path)
-    expect(c).toContain("Notification.requestPermission()")
+    expect(c).toMatch(/Notification\s*\.requestPermission\s*\(\)/)
     expect(c).toContain("onActivate=")
   }
 })
