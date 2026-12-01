@@ -64,7 +64,15 @@ export async function GET(req: NextRequest) {
     .select("status,document_id,document_sha256,owner_signature_id,tenant_signature_id,owner_email,tenant_email")
     .eq("temporary_contract_id", c.contract.id).maybeSingle()
   if (error) return reply({ ok: false, error: "Firma no disponible" }, 503)
-  if (!signing) return reply({ ok: true, status: signingReady(c) && signaturaEnvironment() && signaturaContractCreationAllowed() && process.env.SIGNATURA_TEMPORARY_CONTRACT_ENABLED === "true" ? "ready" : "blocked", role: c.role })
+  if (!signing) {
+    const eligible = signingReady(c)
+    const enabled = Boolean(signaturaEnvironment()) && signaturaContractCreationAllowed() &&
+      process.env.SIGNATURA_TEMPORARY_CONTRACT_ENABLED === "true" &&
+      process.env.SIGNATURA_SIGNER_BINDING_CERTIFIED === "true" &&
+      process.env.SIGNATURA_CONTRACT_IDENTITY_BINDING_CERTIFIED === "true"
+    return reply({ ok: true, status: eligible && enabled ? "ready" : "blocked",
+      reason: !eligible ? "contract_or_payment_pending" : !enabled ? "signature_not_enabled" : null, role: c.role })
+  }
   const expectedEmail = c.role === "owner" ? signing.owner_email : signing.tenant_email
   if (c.auth.email !== expectedEmail)
     return reply({ ok: true, status: "blocked", role: c.role })
@@ -106,7 +114,14 @@ export async function POST(req: NextRequest) {
   const immutableText = c.contract.document_text
   if (typeof immutableText !== "string" || typeof c.contract.document_sha256 !== "string")
     return reply({ ok: false, error: "Documento contractual inválido" }, 409)
+  // Validate external return URL BEFORE reserving the unique paid-document slot.
+  // Otherwise invalid Preview configuration permanently traps a free attempt.
+  let returnUrl: string
+  try { returnUrl = temporarySignaturaReturnUrl() }
+  catch { return reply({ ok: false, error: "Retorno de Signatura no configurado" }, 503) }
   const hash = createHash("sha256").update(immutableText, "utf8").digest("hex")
+  if (hash !== c.contract.document_sha256)
+    return reply({ ok: false, error: "Documento contractual modificado" }, 409)
   const { data: reserved, error: reserveError } = await c.db.from("signatura_temporary_contract_signings")
     .insert({ temporary_contract_id: c.contract.id, document_sha256: hash,
       owner_email: emails.ownerEmail, tenant_email: emails.tenantEmail,
@@ -121,7 +136,7 @@ export async function POST(req: NextRequest) {
         ? "VERLO - Contrato de estadía temporaria" : "VERLO QA - Contrato de estadía temporaria",
       pdf,
       signatures: specs.map(s => ({ validations: { BI: "AR:" + s.dni, EM: s.email } })),
-      complete_url: temporarySignaturaReturnUrl(),
+      complete_url: returnUrl,
     })
     if (!uuid.test(created.id || "")) return reply({ ok: false, error: "Documento externo pendiente de recuperación manual" }, 503)
     const { data: linked, error: linkError } = await c.db.from("signatura_temporary_contract_signings")
