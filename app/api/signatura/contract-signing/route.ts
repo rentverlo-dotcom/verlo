@@ -3,7 +3,8 @@ import { createHash } from "node:crypto"
 import { createCaucionContractPdf } from "@/lib/powermarket/contract-pdf"
 import { createSignaturaDocument, getSignaturaSigningUrl } from "@/lib/signatura/client"
 import { checkTraditionalSigningReadiness } from "@/lib/identik/traditional-signing-preflight"
-import { getGuarantorActor, canonicalEmail } from "@/lib/guarantors/auth"
+import { requireSignaturaContractActor } from "@/lib/signatura/contract-auth"
+import { bindSignaturaIds, expectedSigners } from "@/lib/signatura/contract-identity"
 import { loadSignaturaContractParticipants } from "@/lib/signatura/contract-access"
 import { enqueueVerloEmailSafely } from "@/lib/notifications/verlo-email-outbox"
 import { notifyGuarantorPush } from "@/lib/guarantors/send-push"
@@ -19,7 +20,7 @@ function signaturaReturnUrl():string { return trustedSignaturaReturnUrl() }
 
 /** Read access to exactly this account's own private signing link. */
 export async function GET(req:NextRequest) {
-  const actor=await getGuarantorActor(req)
+  const actor=await requireSignaturaContractActor(req)
   if(!actor)return reply({ok:false,error:"Unauthorized"},401)
   const id=req.nextUrl.searchParams.get("contractId")||""
   if(!uuid.test(id))return reply({ok:false,error:"Invalid contract"},400)
@@ -63,7 +64,7 @@ export async function POST(req:NextRequest) {
     return reply({ok:false,error:"Signatura not enabled in this environment"},404)
   if(!signaturaContractCreationAllowed())
     return reply({ok:false,error:"Contract signing is not yet enabled"},503)
-  const actor=await getGuarantorActor(req)
+  const actor=await requireSignaturaContractActor(req)
   if(!actor)return reply({ok:false,error:"Unauthorized"},401)
   const body=await req.json().catch(()=>null)
   const id=String(body?.contractId||"")
@@ -93,6 +94,8 @@ export async function POST(req:NextRequest) {
   catch {return reply({ok:false,error:"Return URL not available"},503)}
   if(process.env.SIGNATURA_SIGNER_BINDING_CERTIFIED!=="true")
     return reply({ok:false,error:"Signatura signer binding not yet certified"},503)
+  const signerSpecs=expectedSigners(ownerEmail,tenantEmail,contract.terms_json,guarantor)
+  if(!signerSpecs)return reply({ok:false,error:"DNI o identidad de firmantes incompletos o duplicados; revisá los datos legales del contrato"},409)
   const hash=createHash("sha256").update(contract.content,"utf8").digest("hex")
   // Unique DB reservation precedes all external requests, preventing double charges.
   const {data:reservation,error:reserveError}=await actor.db.from("signatura_contract_signings")
@@ -104,31 +107,24 @@ export async function POST(req:NextRequest) {
   try {
     const pdf=createCaucionContractPdf({documentText:contract.content,
       version:1,sha256:hash,contractId:id})
-    const signatures=[
-      {validations:{BI:null},order:1},
-      {validations:{BI:null},order:2},
-      ...(guarantor?[{validations:{BI:null},order:3}]:[]),
-    ]
+    // All participants can sign in parallel on the prepaid-credit plan.
+    // EM binds the invitation to the verified account email; BI is pinned to
+    // the DNI already present in the agreed contract.
+    const signatures=signerSpecs.map(signer=>({
+      validations:{BI:"AR:"+signer.dni,EM:signer.email},
+    }))
     const created=await createSignaturaDocument({
       title:signaturaEnvironment() === "production"
         ? "VERLO - Contrato de alquiler" : "VERLO QA - Contrato sin validez comercial",
       pdf,signatures,
       complete_url:completeUrl,
     })
-    // Never infer personal signing links from an undocumented array position.
-    // Signatura must return explicit signer order; missing/duplicate orders are
-    // quarantined after provider creation, NOT automatically retried.
-    const returned=(created.signatures||[]) as Array<{id:string;order?:number}>
-    const orders=returned.map(s=>s.order)
-    if(!uuid.test(created.id||"") || returned.length!==signatures.length ||
-       returned.some(s=>!uuid.test(s.id)) ||
-       orders.some(order=>typeof order!=="number") ||
-       new Set(orders).size!==signatures.length) {
-      return reply({ok:false,error:"Signer mapping unverified; manual reconciliation required"},503)
-    }
-    const ids=Array.from({length:signatures.length},(_,i)=>returned.find(s=>s.order===i+1)?.id||"")
-    if(ids.some(id=>!uuid.test(id)))
-      return reply({ok:false,error:"Signer order invalid; manual reconciliation required"},503)
+    // Never assign owner/tenant/guarantor by positional array order.
+    // If Signatura omits document-linked biometric identity fields, the
+    // session remains reserved for manual recovery instead of billing twice.
+    const ids=bindSignaturaIds(created.signatures||[],signerSpecs)
+    if(!uuid.test(created.id||"") || !ids)
+      return reply({ok:false,error:"Signer identity mapping unverified; manual reconciliation required"},503)
     const {data:saved,error:saveError}=await actor.db.from("signatura_contract_signings")
       .update({document_id:created.id,owner_signature_id:ids[0],tenant_signature_id:ids[1],
         guarantor_signature_id:guarantor?ids[2]:null,status:"pending",
@@ -138,7 +134,7 @@ export async function POST(req:NextRequest) {
       return reply({ok:false,error:"Provider document created; manual recovery required"},503)
     for(const [role,email] of [
       ["owner",ownerEmail],["tenant",tenantEmail],
-      ...(guarantor?[["guarantor",canonicalEmail(guarantor.email)]]:[]),
+      ...(guarantor?[["guarantor",guarantor.email.trim().toLowerCase()]]:[]),
     ]){
       await enqueueVerloEmailSafely({
         area:"tradicionales",eventType:role==="guarantor"?"guarantor_signature_ready":"signature_ready",
