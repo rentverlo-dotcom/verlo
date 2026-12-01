@@ -20,6 +20,15 @@ export function signaturaContractCreationAllowed(): boolean {
     (env === "production" && process.env.SIGNATURA_CONTRACT_PRODUCTION_ENABLED === "true")
 }
 
+/** Temporarios returns to its own Mi VERLO, without changing traditional links. */
+export function temporarySignaturaReturnUrl(): string {
+  const url = new URL(signaturaReturnUrl())
+  url.pathname = "/temporarios/mi-verlo"
+  url.search = ""
+  url.hash = ""
+  return url.toString()
+}
+
 export function signaturaReturnUrl(): string {
   const env = signaturaEnvironment()
   if (env === "production") return "https://verlo.lat/mi-verlo"
