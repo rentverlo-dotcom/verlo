@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server"
 import { createHash } from "node:crypto"
 import { createClient } from "@supabase/supabase-js"
+import { after } from "next/server"
+import { recordOperationalIncident } from "@/lib/monitoring/operational-incidents"
 import { signaturaEnvironment } from "@/lib/signatura/availability"
 import {
   parseSignaturaNotification,
@@ -81,6 +83,7 @@ export async function POST(request: NextRequest) {
 
   if (error) {
     // Return retriable 503. Do not acknowledge messages lost before durable storage.
+    after(() => recordOperationalIncident("signatura_webhook_storage_failure"))
     console.error("Signatura QA webhook persistence failed", { code: error.code || "unknown" })
     return response(false, 503, "storage_unavailable")
   }
