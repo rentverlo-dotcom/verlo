@@ -1,4 +1,5 @@
-import { NextRequest, NextResponse } from "next/server"
+import { NextRequest, NextResponse, after } from "next/server"
+import { recordOperationalIncident } from "@/lib/monitoring/operational-incidents"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -28,12 +29,14 @@ export async function GET(req: NextRequest) {
       cache: "no-store",
       signal: AbortSignal.timeout(30000),
     })
+    if (!response.ok) after(() => recordOperationalIncident("email_recovery_failure"))
     if (!response.ok) return NextResponse.json(
       { ok:false, error:"Email recovery dispatch failed" }, { status:503 }
     )
     // No recipient details or provider tokens in cron output.
     return NextResponse.json({ ok:true, enabled:true })
   } catch {
+    after(() => recordOperationalIncident("email_recovery_failure"))
     return NextResponse.json({ ok:false, error:"Email recovery network failure" }, { status:503 })
   }
 }
