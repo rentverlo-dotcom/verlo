@@ -139,7 +139,7 @@ test("Push for guarantor is opt-in and never piggybacks a tenant lead",()=>{
   expect(api).toContain("body?.acknowledged!==true")
   expect(api).toContain("Subscription belongs")
   expect(form).toContain("Notification.requestPermission()")
-  expect(form).toContain("onClick={()=>void activate()}")
+  expect(form).toContain("onActivate={() => void activate()}")
   expect(push).toContain('process.env.VERCEL_ENV!=="production"')
   expect(push).toContain('VERLO_GUARANTOR_PUSH_LIVE')
   expect(push).toContain('SIGNATURA_CONTRACT_PRODUCTION_APPROVED')

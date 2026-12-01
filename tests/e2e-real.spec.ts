@@ -201,16 +201,14 @@ test(
     // sin click del usuario este lead no debe figurar activo.
     await expect(
       pushButton
-    ).toHaveText(
-      "Activar notificaciones"
+    ).toContainText("Activar notificaciones"
     )
 
     await pushButton.click()
 
     await expect(
       pushButton
-    ).toHaveText(
-      "Notificaciones activadas",
+    ).toContainText("Notificaciones activadas",
       {
         timeout:
           30_000,
@@ -266,8 +264,7 @@ test(
     // este nuevo lead.
     await expect(
       secondPushButton
-    ).toHaveText(
-      "Activar notificaciones"
+    ).toContainText("Activar notificaciones"
     )
 
     const magicResponse =
@@ -302,8 +299,7 @@ test(
 
     await expect(
       secondPushButton
-    ).toHaveText(
-      "Notificaciones activadas",
+    ).toContainText("Notificaciones activadas",
       {
         timeout:
           30_000,
@@ -429,8 +425,7 @@ test(
 
     await expect(
       pushButton
-    ).toHaveText(
-      "Activar notificaciones"
+    ).toContainText("Activar notificaciones"
     )
 
     const subscribePromise =
@@ -486,8 +481,7 @@ test(
 
     await expect(
       pushButton
-    ).toHaveText(
-      "Notificaciones activadas",
+    ).toContainText("Notificaciones activadas",
       {
         timeout:
           30_000,
@@ -1104,16 +1098,14 @@ test(
 
     await expect(
       ownerPushButton
-    ).toHaveText(
-      "Activar notificaciones"
+    ).toContainText("Activar notificaciones"
     )
 
     await ownerPushButton.click()
 
     await expect(
       ownerPushButton
-    ).toHaveText(
-      "Notificaciones activadas",
+    ).toContainText("Notificaciones activadas",
       {
         timeout:
           30_000,
@@ -1233,16 +1225,14 @@ test(
 
     await expect(
       tenantPushButton
-    ).toHaveText(
-      "Activar notificaciones"
+    ).toContainText("Activar notificaciones"
     )
 
     await tenantPushButton.click()
 
     await expect(
       tenantPushButton
-    ).toHaveText(
-      "Notificaciones activadas",
+    ).toContainText("Notificaciones activadas",
       {
         timeout:
           30_000,

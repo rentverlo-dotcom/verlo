@@ -1,6 +1,7 @@
 "use client"
 import { useEffect, useState } from "react"
 import { supabase } from "@/lib/supabase/client"
+import PushNotificationCTA from "@/components/PushNotificationCTA"
 
 function applicationKey(value:string) {
   const padding="=".repeat((4-value.length%4)%4)
@@ -44,12 +45,9 @@ export default function GuarantorPushSubscribe(){
       setMessage(e instanceof Error?e.message:"Error de notificaciones")
     }
   }
-  return <div style={{margin:"14px 0"}}>
-    <button type="button" disabled={status==="busy"||status==="active"||status==="unsupported"}
-      onClick={()=>void activate()} style={{padding:"10px 16px",borderRadius:22}}>
-      {status==="active"?"Notificaciones activadas":status==="busy"?"Activando…":
-        status==="unsupported"?"Web Push no disponible":"Activar notificaciones"}
-    </button>
-    {message&&<p role="alert">{message}</p>}
+  const ctaStatus = status === "busy" ? "loading" : status === "active" ? "success" : status
+  return <div style={{ margin: "14px 0" }}>
+    <PushNotificationCTA status={ctaStatus} onActivate={() => void activate()} />
+    {message && <p role="alert">{message}</p>}
   </div>
 }
