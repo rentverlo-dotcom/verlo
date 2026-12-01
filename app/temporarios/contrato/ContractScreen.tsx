@@ -8,7 +8,8 @@ import {supabase} from "@/lib/supabase/client"
 import {shell,container,panel,field,fieldLabel,button} from "@/app/temporarios/brand"
 type Party={fullName:string;document:string;address:string}
 type Contract={id:string;status:string;document_text:string|null;document_sha256:string|null;owner_agreed_at:string|null;tenant_agreed_at:string|null;legal_data?:{owner?:Party;tenant?:Party;houseRules?:string}}
-type SignaturaData={ok?:boolean;error?:string;status?:string;role?:string;signingUrl?:string|null}\ntype Data={ok?:boolean;error?:string;role?:"owner"|"tenant";contract?:Contract|null;reservationStatus?:string}
+type SignaturaData={ok?:boolean;error?:string;status?:string;role?:string;signingUrl?:string|null}
+type Data={ok?:boolean;error?:string;role?:"owner"|"tenant";contract?:Contract|null;reservationStatus?:string}
 const empty=():Party=>({fullName:"",document:"",address:""})
 export default function ContractScreen(){
  const query=useSearchParams(),matchId=query.get("matchId")||""
@@ -42,7 +43,7 @@ export default function ContractScreen(){
   const outcome=await signaturaCall("POST",true);await load()
   setMessage(outcome.status==="completed"?"Firmas verificadas y contrato archivado.":"Verificación pendiente: "+(outcome.reason||outcome.status))
  }catch(e){setMessage(e instanceof Error?e.message:"Verificación no disponible")}finally{setBusy(false)}}
- async function load(){try{setData(await call("GET"));setSigning(await signaturaCall("GET"))}catch(e){setMessage(e instanceof Error?e.message:"No disponible")}}
+ async function load(){try{setData(await call("GET"));try{setSigning(await signaturaCall("GET"))}catch{setSigning(null)}}catch(e){setMessage(e instanceof Error?e.message:"No disponible")}}
  useEffect(()=>{if(matchId)void load()},[matchId])
  async function submit(action:"generate"|"accept"){setBusy(true);setMessage("");try{
   await call("POST",action==="generate"?{action,owner,tenant,houseRules:rules}:{action})
@@ -96,7 +97,8 @@ export default function ContractScreen(){
  {contract&&<div style={{marginTop:26,display:"grid",gap:16}}>
  <h2>Documento · Versión 1</h2>
  <div style={{whiteSpace:"pre-wrap",background:"#fff",padding:24,borderRadius:18,border:"1px solid #ecdee2",fontSize:14,lineHeight:1.65}}>{contract.document_text}</div>
- <button style={button} disabled={busy} onClick={()=>void downloadPdf()}>{busy?"Preparando PDF...":"Descargar copia del contrato (no es el PDF firmado)"}</button>\n 
+ <button style={button} disabled={busy} onClick={()=>void downloadPdf()}>{busy?"Preparando PDF...":"Descargar copia del contrato (no es el PDF firmado)"}</button>
+ 
  <p><strong>Propietario:</strong> {contract.owner_agreed_at?"Aceptado":"Pendiente"} · <strong>Inquilino:</strong> {contract.tenant_agreed_at?"Aceptado":"Pendiente"}</p>
  {contract.status!=="agreed"&&!(data?.role==="owner"?contract.owner_agreed_at:contract.tenant_agreed_at)&&<button style={button} disabled={busy} onClick={()=>void submit("accept")}>{busy?"Guardando...":"Leí y acepto este contrato"}</button>}
  {contract.status==="agreed"&&<>
@@ -104,7 +106,8 @@ export default function ContractScreen(){
  <p><strong>Signatura:</strong> {signing?.status==="completed"?"Firmado por ambas partes y archivado":signing?.status==="pending"?"Firma en curso":signing?.status==="ready"?"Listo para iniciar firma":signing?.status==="manual_review_required"?"Requiere revisión manual":"Pendiente de habilitación/verificación"}</p>
  {signing?.status==="ready"&&<button style={button} disabled={busy} onClick={()=>void beginSigning()}>{busy?"Preparando...":"Iniciar firma con Signatura"}</button>}
  {signing?.status==="pending"&&signing.signingUrl&&<a href={signing.signingUrl} target="_blank" rel="noopener noreferrer" style={button}>Validar identidad y firmar en Signatura</a>}
- {signing?.status==="completed"&&<button style={button} disabled={busy} onClick={()=>void downloadSignedPdf()}>Descargar contrato firmado por ambas partes</button>}\n {signing?.status==="pending"&&<button style={button} disabled={busy} onClick={()=>void reconcileSigning()}>Comprobar firmas</button>}
+ {signing?.status==="completed"&&<button style={button} disabled={busy} onClick={()=>void downloadSignedPdf()}>Descargar contrato firmado por ambas partes</button>}
+ {signing?.status==="pending"&&<button style={button} disabled={busy} onClick={()=>void reconcileSigning()}>Comprobar firmas</button>}
  <p>El bloqueo de fechas sigue siendo una operación separada.</p>
  </>}
  </div>}
