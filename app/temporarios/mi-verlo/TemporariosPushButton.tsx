@@ -2,6 +2,7 @@
 import {useState} from "react"
 import {supabase} from "@/lib/supabase/client"
 import {trackPostHog} from "@/lib/posthog-client"
+import PushNotificationCTA from "@/components/PushNotificationCTA"
 function decode(base64:string) {
   const normalized = (base64+"=".repeat((4-base64.length%4)%4)).replace(/-/g,"+").replace(/_/g,"/")
   return Uint8Array.from(atob(normalized),ch=>ch.charCodeAt(0))
@@ -29,7 +30,8 @@ export default function TemporariosPushButton() {
       setStatus("error")
     }
   }
-  return <button type="button" disabled={status==="loading"||status==="ok"} onClick={()=>void activate()} style={{padding:"12px 18px",borderRadius:10,background:"#242026",color:"white",border:0,cursor:"pointer"}}>
-    {status==="ok"?"Notificaciones activadas":status==="loading"?"Activando...":status==="error"?"Reintentar notificaciones":"Activar notificaciones push"}
-  </button>
+  return <PushNotificationCTA
+    status={status === "ok" ? "success" : status}
+    onActivate={() => void activate()}
+  />
 }
