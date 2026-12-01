@@ -2,6 +2,7 @@ import { test, expect } from "@playwright/test"
 import { readFileSync } from "node:fs"
 import {
   normalizeArgentineDni, expectedSigners, bindSignaturaIds, biometricDniMatches,
+  resolveSignaturaSignerIds,
 } from "../../lib/signatura/contract-identity"
 const source=(p:string)=>readFileSync(p,"utf8")
 const owner="00000000-0000-4000-8000-000000000001"
@@ -94,4 +95,54 @@ test("completion keeps full immutable archive and privacy of all proofs",()=>{
   expect(download).toContain("createSignedUrl(target,60)")
   expect(download).toContain('"pdf-certificate"')
   expect(download).toContain('"zipfile"')
+})
+
+test("creation payload without BI/EM details recovers only by reading the same paid document",async()=>{
+  const spec=expectedSigners("owner@verlo.lat","tenant@verlo.lat",{owner_dni:"12345678",tenant_dni:"23456789"})!
+  let reads=0
+  const actual=await resolveSignaturaSignerIds({
+    id:"00000000-0000-4000-8000-000000000004",
+    signatures:[{id:owner},{id:tenant}],
+  },spec,async documentId=>{
+    reads++
+    expect(documentId).toBe("00000000-0000-4000-8000-000000000004")
+    return {id:documentId,signatures:[
+      {id:tenant,validations:{BI:{value:"AR:23456789"},EM:{value:"tenant@verlo.lat"}}},
+      {id:owner,validations:{BI:{value:"AR:12345678"},EM:{value:"owner@verlo.lat"}}},
+    ]}
+  })
+  expect(actual).toEqual([owner,tenant])
+  expect(reads).toBe(1)
+})
+
+test("valid initial signer bindings avoid any extra provider call",async()=>{
+  const spec=expectedSigners("owner@verlo.lat","tenant@verlo.lat",{owner_dni:"12345678",tenant_dni:"23456789"})!
+  const actual=await resolveSignaturaSignerIds({
+    id:"00000000-0000-4000-8000-000000000004",
+    signatures:[
+      {id:tenant,validations:{BI:{value:"AR:23456789"}}},
+      {id:owner,validations:{BI:{value:"AR:12345678"}}},
+    ],
+  },spec,async()=>{throw Error("Unnecessary provider request")})
+  expect(actual).toEqual([owner,tenant])
+})
+
+test("metadata recovery refuses mismatched document ID or ambiguous biometric identity",async()=>{
+  const spec=expectedSigners("owner@verlo.lat","tenant@verlo.lat",{owner_dni:"12345678",tenant_dni:"23456789"})!
+  const created={id:"00000000-0000-4000-8000-000000000004",signatures:[{id:owner},{id:tenant}]}
+  expect(await resolveSignaturaSignerIds(created,spec,async()=>({
+    id:"00000000-0000-4000-8000-000000000005",
+    signatures:[{id:owner,validations:{BI:{value:"AR:12345678"}}},{id:tenant,validations:{BI:{value:"AR:23456789"}}}],
+  }))).toBeNull()
+  expect(await resolveSignaturaSignerIds(created,spec,async()=>({
+    id:created.id,
+    signatures:[{id:owner,validations:{BI:{value:"AR:12345678"}}},{id:tenant,validations:{BI:{value:"AR:12345678"}}}],
+  }))).toBeNull()
+})
+
+test("commercial signer binding uses read-only recovery, not charged document recreation",()=>{
+  const s=source("app/api/signatura/contract-signing/route.ts")
+  expect(s).toContain("resolveSignaturaSignerIds(created,signerSpecs,getSignaturaDocument)")
+  expect(s).toContain("created.id")
+  expect(s.indexOf("createSignaturaDocument({")).toBeLessThan(s.indexOf("resolveSignaturaSignerIds("))
 })
