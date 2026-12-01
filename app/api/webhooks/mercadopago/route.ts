@@ -13,6 +13,8 @@ import {
 } from "@/lib/supabase/admin"
 import { decideMpContractPayment } from "@/lib/payments/mercadopago-contract-state"
 import { recordVerifiedCommercialEvent } from "@/lib/posthog-server"
+import { after } from "next/server"
+import { recordOperationalIncident } from "@/lib/monitoring/operational-incidents"
 
 export const runtime =
   "nodejs"
@@ -503,6 +505,7 @@ export async function POST(
   } catch (
     error
   ) {
+    after(() => recordOperationalIncident("mercadopago_webhook_failure"))
     console.error(
       "mercadopago webhook error:",
       error
