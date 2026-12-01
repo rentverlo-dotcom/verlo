@@ -1,0 +1,26 @@
+name: VERLO Signatura presentation safe release
+on:
+  push:
+    branches:
+      - fix/signatura-contract-presentation-20261130
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      SIGNATURA_PRODUCTION_ENABLED: "false"
+      SIGNATURA_CONTRACT_PRODUCTION_ENABLED: "false"
+      VERLO_ZEPTO_EMAIL_LIVE: "false"
+      VERLO_EMAIL_DISPATCH_ENABLED: "false"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+      - run: npm ci
+      - name: Render VERLO contracts and validate Signatura presentation (no external requests)
+        run: npx playwright test tests/powermarket-pdf.spec.ts tests/signatura-presentation.spec.ts --reporter=line
