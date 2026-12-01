@@ -1,0 +1,24 @@
+name: VERLO operational incident monitoring safe tests
+on:
+  push:
+    branches:
+      - fix/operational-incidents-monitoring-20261201
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  qa:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      VERLO_ZEPTO_EMAIL_LIVE: "false"
+      VERLO_EMAIL_DISPATCH_ENABLED: "false"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+      - run: npm ci
+      - name: Safe no-network monitoring regression
+        run: npx playwright test tests/qa/operational-monitoring.spec.ts --reporter=line

@@ -1,3 +1,23 @@
+# Monitoreo de incidentes comerciales — 01/12/2026
+
+## Objetivo y evidencia
+- **Soporte**: probado por el titular con captura real de formulario de VERLO y correo recibido en Zoho Mail. Formulario global `SupportEmailBubble`, endpoint SMTP hacia `soporte@verlo.lat`, casilla con entrega confirmada. NO volver a declararlo roto ni migrarlo sin evidencia.
+- **ZeptoMail**: tarifa pública indicada USD 2,50 por paquete de 10.000 correos, prepagos; la compra de créditos NO garantiza entrega ni recepción. Separar el soporte SMTP existente del envío transaccional API.
+- **PostHog**: proyecto 624428 comparado con token de Vercel producción (coincidencia comprobada), analytics y replay ya configurados; antes del cambio no existían destinos de alertas de error (`error-tracking-alerts-list`: 0). La conexión PostHog no tiene permiso para crear estos destinos, por lo que no se afirma que estén habilitados.
+- **Vercel**: errores de runtime visibles en Logs, pero ausencia de error no certifica una operación ni detecta estados de negocio atascados.
+
+## Implementación controlada
+- `app/layout.tsx` activa `capture_exceptions: true` sobre el PostHog existente, manteniendo redacción de URLs y entradas. Nuevos `app/error.tsx` y `app/global-error.tsx` permiten reintentar, ir a Mi VERLO y contactar soporte, advirtiendo no repetir pagos ni firmas sin comprobar su estado.
+- `lib/monitoring/operational-incidents.ts` registra errores productivos con fingerprint no personal por categoría y hora en `verlo_operational_incidents`, evita el envío repetido del mismo tipo de incidente, avisa al operador por ZeptoMail a `hola@verlo.lat` y deja los fallos del proveedor como pendientes para recuperación controlada, sin reenvíos automáticos en resultados inciertos.
+- Puntos de control de severidad alta: errores inesperados del webhook Mercado Pago, fallo al persistir webhook autenticado Signatura, errores 5xx de conciliación contractual, fallo de despacho ZeptoMail o de su recuperación diaria.
+- Cron de salud `/api/cron/operations-health` a `0 14 * * *` UTC, limitado al entorno `main` y a `CRON_SECRET`. Revisa solo lectura: mails pendientes/error/unknown con más de 45 minutos, notificaciones temporarias atascadas y casos de firma `reconciliation_required`. No cobra, firma, reenvía campañas ni muta las operaciones.
+- Migración `supabase/migrations/20261201090000_verlo_operational_incidents.sql` **aplicada y verificada en producción**: tabla existente, RLS=true, ni anon ni authenticated tienen SELECT, recuento inicial de incidentes 0.
+- **Pruebas:** GitHub Actions #46643252125 concluido SUCCESS; 8 tests locales con provider y DB simulados, sin enviar correos reales. Último Preview de Vercel `e632584` READY.
+- **Límite**: no hay aún verificación de que llegue un correo automático de incidente real a `hola@verlo.lat` ni confirmación de captura de una excepción real en PostHog. La configuración no monitoriza fallos invisibles que no emiten señal ni se reflejan en estados consultados; no promete cobertura 100%.
+- **Liberación**: código en rama `fix/operational-incidents-monitoring-20261201`; NO fusionar hasta verificar CI y Preview. La tabla privada ya existe y no contiene datos de clientes.
+
+---
+
 # Auditoria Signatura + pagos — 01/12/2026 (rama controlada)
 
 > Estado: **codigo corregido y pruebas offline; no confundir con E2E real**. Produccion mantiene los flags Signatura de firma e identidad en false. Sin gastos, solicitudes a Signatura, cobros, correos masivos ni mutaciones de Supabase prod en esta tanda.
