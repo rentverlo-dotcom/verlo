@@ -88,12 +88,35 @@ test("provider confirmation requires two independent signed biometric events and
   expect(reconcile).toContain("upsert: false")
 })
 
-test("temporary signing notices are transactional and idempotently queued", () => {
+test("temporary signing notices use one transactional event for both email and web push", () => {
   const signing = source(base + "route.ts")
-  const templates = source("lib/notifications/verlo-email-templates.ts")
-  expect(templates).toContain('signature_ready: ["Tu contrato temporario')
-  expect(signing).toContain('eventKey: "signatura_temporary:" + c.contract.id + ":" + role')
-  expect(signing).toContain('area: "temporarios"')
-  expect(signing).toContain('url: "https://verlo.lat/temporarios/mi-verlo"')
-  expect(signing.indexOf('status: "pending", updated_at:')).toBeLessThan(signing.indexOf("enqueueVerloEmailSafely"))
+  const notifications = source("app/api/temporarios/notifications/dispatch/route.ts")
+  const push = source("sql/temporarios_push_outbox.sql")
+  expect(signing).toContain('event_type: "temporary_action_required"')
+  expect(signing).toContain('event_key: "temporary:signature_ready:" + c.contract.id + ":" + role')
+  expect(signing).toContain("recipient_user_id: recipient")
+  expect(signing).toContain("reservation_id: c.reservation.id")
+  expect(signing).not.toContain("enqueueVerloEmailSafely")
+  expect(notifications).toContain('"temporary_action_required"')
+  expect(push).toContain("temporary_notification_push_enqueue")
+  expect(push).toContain("after insert on public.temporary_notification_outbox")
+})
+
+test("all costly signing gates appear before creation and invalid return cannot reserve a document", () => {
+  const signing = source(base + "route.ts")
+  const get = signing.slice(signing.indexOf("export async function GET"), signing.indexOf("export async function POST"))
+  expect(get).toContain("SIGNATURA_CONTRACT_IDENTITY_BINDING_CERTIFIED")
+  expect(get).toContain("SIGNATURA_SIGNER_BINDING_CERTIFIED")
+  expect(signing.indexOf("returnUrl = temporarySignaturaReturnUrl()"))
+    .toBeLessThan(signing.indexOf('.insert({ temporary_contract_id:'))
+  expect(signing.indexOf("hash !== c.contract.document_sha256"))
+    .toBeLessThan(signing.indexOf('.insert({ temporary_contract_id:'))
+})
+
+test("Signatura UI does not conceal disabled service and refreshes after external signing", () => {
+  const ui = source("app/temporarios/contrato/ContractScreen.tsx")
+  expect(ui).toContain('status:"unavailable"')
+  expect(ui).toContain('reason==="signature_not_enabled"')
+  expect(ui).toContain('visibilitychange')
+  expect(ui).toContain('window.addEventListener("focus",refresh)')
 })
