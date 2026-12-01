@@ -31,7 +31,10 @@ export async function authorizeTemporaryWrite(
 
   // Isolated E2E: two real Supabase Auth accounts in QA DB, exclusively
   // synthetic example.com emails. This does not enable customer writes.
-  const isQa = process.env.VERCEL_GIT_COMMIT_REF === "qa/verlo-e2e" &&
+  const isQa = process.env.VERCEL_ENV === "preview" &&
+    (process.env.VERCEL_GIT_COMMIT_REF === "qa/verlo-e2e" ||
+      (process.env.VERCEL_GIT_COMMIT_REF === "fix/temporarios-signatura-contracts" &&
+       process.env.SIGNATURA_QA_ENABLED === "true")) &&
     process.env.NEXT_PUBLIC_SUPABASE_URL === "https://anptswspguyotnasoacq.supabase.co"
 
   if (
