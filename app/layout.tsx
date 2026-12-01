@@ -125,6 +125,7 @@ export default function RootLayout({
                           autocapture: true,
                           capture_pageview: true,
                           capture_pageleave: true,
+                          capture_exceptions: true,
                           session_recording: {
                             maskAllInputs: true
                           }
