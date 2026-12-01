@@ -1,0 +1,29 @@
+name: VERLO Signatura signer binding safe regression
+on:
+  push:
+    branches:
+      - fix/signatura-safe-binding-and-return-20261201
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  offline-signing:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      SIGNATURA_PRODUCTION_ENABLED: "false"
+      SIGNATURA_CONTRACT_PRODUCTION_ENABLED: "false"
+      SIGNATURA_IDENTITY_PRODUCTION_ENABLED: "false"
+      VERLO_EMAIL_DISPATCH_ENABLED: "false"
+      VERLO_ZEPTO_EMAIL_LIVE: "false"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+      - run: npm ci
+      - name: TypeScript compatibility
+        run: npx tsc --noEmit
+      - name: Mocked signer binding, payment, biometric and provider regression
+        run: npx playwright test tests/qa/signatura-contract-finalization.spec.ts tests/qa/signatura-adapter.spec.ts tests/qa/identik-traditional-signing-preflight.spec.ts tests/qa/powermarket-signing-gate.spec.ts --reporter=line

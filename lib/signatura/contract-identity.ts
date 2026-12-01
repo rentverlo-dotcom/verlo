@@ -75,3 +75,23 @@ export function biometricDniMatches(result: unknown, expectedDni: string): boole
   const value=(result as Record<string, unknown>).document_number
   return normalizeArgentineDni(value) === expectedDni
 }
+
+
+/** Recover signer metadata from the EXISTING document, never by creating a new one.
+ * Signatura can return signature IDs without their validation values during
+ * creation. Only the authenticated document-detail API may complete the map.
+ * Reject a mismatching document and any incomplete or ambiguous identity.
+ */
+export async function resolveSignaturaSignerIds(
+  created: { id: string; signatures?: ProviderSignature[] },
+  expected: ExpectedSigner[],
+  readDocument: (documentId: string) => Promise<{ id: string; signatures?: ProviderSignature[] }>,
+): Promise<string[] | null> {
+  const initial = bindSignaturaIds(created.signatures || [], expected)
+  if (initial) return initial
+
+  // This is read-only and cannot consume another document-creation credit.
+  const detail = await readDocument(created.id)
+  if (detail.id !== created.id) return null
+  return bindSignaturaIds(detail.signatures || [], expected)
+}
