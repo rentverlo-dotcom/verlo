@@ -18,7 +18,7 @@ const reply = (body: object, status = 200) =>
 export async function POST(req: NextRequest) {
   if (!signaturaEnvironment()) return reply({ ok: false, error: "No disponible" }, 503)
   const auth = await authorizeTemporaryWrite(req, "tenant")
-  if (!auth.ok) return reply({ ok: false, error: auth.error }, auth.status)
+  if ("error" in auth) return reply({ ok: false, error: auth.error }, auth.status)
   const body = await req.json().catch(() => null)
   if (!uuid.test(body?.matchId || "")) return reply({ ok: false, error: "Coincidencia inválida" }, 400)
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL, key = process.env.SUPABASE_SERVICE_ROLE_KEY
