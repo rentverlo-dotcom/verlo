@@ -87,7 +87,7 @@ test("completion keeps full immutable archive and privacy of all proofs",()=>{
   for(const kind of ['"document"','"pdf-certificate"','"zipfile"'])expect(s).toContain(kind)
   expect(s).toContain("upsert:false")
   expect(s).toContain('storage.from("private-documents")')
-  expect(s.indexOf("for(const item of artifacts)")).toBeLessThan(s.indexOf('status:"completed"'))
+  expect(s.indexOf("for(const item of artifacts)")).toBeLessThan(s.indexOf('.update({status:"completed"'))
   expect(s).toContain("signatura_signature_id:record.guarantor_signature_id")
   const download=source("app/api/signatura/contract-signed/route.ts")
   expect(download).toContain("loadSignaturaContractParticipants")
