@@ -1,3 +1,17 @@
+# ESTADO DE INTEGRACIÓN SIGNATURA TEMPORARIOS — 01/12/2026 (PR #48 ABIERTA)
+
+- **Alcance contractual firme:** en Temporarios firman propietario e inquilino mediante Signatura con validación biométrica y archivo del PDF, certificado y ZIP; en Tradicionales firman propietario, inquilino y garante cuando corresponda. Aceptación electrónica no sustituye firma.
+- **Código aislado:** PR #48, rama `fix/temporarios-signatura-contracts`, sin merge a `main` ni alteración de las flags de producción. El build del commit `d0cdfcd` fue READY en Preview, pero este hecho NO valida las firmas reales. Los cambios posteriores exigen CI y Vercel READY sobre el SHA exacto.
+- **Base QA:** aplicada migración `signatura_temporary_contract_signings` en Supabase VERLO-QA `anptswspguyotnasoacq`, con RLS activo, 0 registros, sin SELECT directo para `anon`/`authenticated`. Verificado con consulta SQL de solo lectura. **No aplicada en producción** `bmgrpcqrdvwculrisasi`.
+- **Integración:** inicio autorizado desde cada reserva acreditada con dos aceptaciones, DNI individual por firmante, documento Signatura único por contrato, idempotencia contra cobros repetidos, URL solo del usuario autenticado, conciliación con webhook HMAC DS de ambos, DNI biométrico y PDF/certificado/ZIP privado inmutable; descarga desde pantalla contractual de Mi VERLO Temporarios.
+- **Comunicación:** aviso transaccional `signature_ready` a ambos participantes mediante cola nativa de VERLO, con claves idempotentes; no GHL ni WhatsApp. En QA solo se permite correo sintético y no se envía mediante proveedor.
+- **QA y seguridad de entornos:** el candidato Preview solo admite QA si combina rama exacta, base QA y `SIGNATURA_QA_ENABLED=true`. Se comprobó que las variables específicas de QA existentes pertenecen a otras ramas: sin vínculo seguro de entorno QA para esta rama, no afirmar E2E real. `SIGNATURA_TEMPORARY_CONTRACT_ENABLED` y las certificaciones siguen como habilitación separada.
+- **Suite propia:** workflow `temporarios-signatura-release-gate.yml` con `npx tsc --noEmit` y regresión Playwright de contrato tradicional, temporario, DNI, autorizaciones, doble cargo y descargas sin llamar a Signatura. **Pendiente resultado CI sobre último SHA**; no equiparar tests offline con evidencia real.
+- **PENDIENTE antes de lanzamiento de firma:** 1) CI/Preview READY SHA final; 2) revisión del flujo de emails/push, permisos y compensación de fallos; 3) ambiente QA seguro para prueba integrada; 4) corroborar link de cada firmante, biometría y artefactos con Signatura real, una sola operación controlada y autorización del usuario; 5) migración productiva revisada y verificada; 6) flags productivas habilitadas solo después de certificación y monitoreo; 7) comprobar Tradicionales + Temporarios en Mi VERLO. No iniciar campañas de reactivación antes de eso.
+- **Producción:** permanece `main`; no hubo operaciones reales, créditos Signatura consumidos, envío de campaña ni cambios de flags por esta PR.
+
+---
+
 # AJUSTE DE FIRMA SIGNATURA — 01/12/2026 (PR #47 FUSIONADA A MAIN; ACTIVACION REAL PENDIENTE)
 
 - **Problema concreto confirmado:** en la ruta de alta contractual, el mapeo de IDs de firma dependia de que `POST /documents/create` incluyera valores BI/EM aunque la lista tuviera el largo esperado. Si el proveedor enviaba dos firmas con solo ID, VERLO bloqueaba sin recuperar `GET /documents/{id}` del mismo documento ya facturable.
