@@ -8,7 +8,7 @@ import {supabase} from "@/lib/supabase/client"
 import {shell,container,panel,field,fieldLabel,button} from "@/app/temporarios/brand"
 type Party={fullName:string;document:string;address:string}
 type Contract={id:string;status:string;document_text:string|null;document_sha256:string|null;owner_agreed_at:string|null;tenant_agreed_at:string|null;legal_data?:{owner?:Party;tenant?:Party;houseRules?:string}}
-type SignaturaData={ok?:boolean;error?:string;status?:string;role?:string;signingUrl?:string|null}
+type SignaturaData={ok?:boolean;error?:string;status?:string;reason?:string|null;role?:string;signingUrl?:string|null}
 type Data={ok?:boolean;error?:string;role?:"owner"|"tenant";contract?:Contract|null;reservationStatus?:string}
 const empty=():Party=>({fullName:"",document:"",address:""})
 export default function ContractScreen(){
