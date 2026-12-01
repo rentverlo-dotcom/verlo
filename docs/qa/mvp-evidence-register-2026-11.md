@@ -31,6 +31,22 @@
 - Seguimiento inmediato: (1) deployment productivo READY con flags Email true; (2) comprobar runtime y cola sin enviar a historicos; (3) validar un evento comercial real de Email+Push en ambos roles; (4) verificar reglas de Temporarios/PowerMarket, Signatura, pagos y cierre MVP; (5) solo despues autorizar reactivacion Campaigns y ads.
 - Politica de cambios: antes de modificar GitHub/Vercel/Supabase, declarar acciones y efecto en produccion. No modificar datos productivos ni disparar comunicacion masiva de forma implicita.
 
+## Cierre de presentación contractual Signatura — 30/11/2026 (rama aislada, NO producción)
+
+**Alcance exacto:** corrección de presentación y explicación de consentimiento de firma electrónica, SIN cambiar documentos ya firmados, cláusulas comerciales, lógica de cobro, proveedor, webhooks ni habilitaciones productivas.
+
+- En `lib/powermarket/contract-pdf.ts` se eliminó la página adicional de líneas para firma manuscrita y aclaración y se cambió «Copia previa a la firma» por «Documento contractual». Se conserva el SHA256 como verificación interna y el contenido legal íntegro. La misma generación de PDF la usa Signatura contractual y el PDF de temporarios mediante el adaptador compartido.
+- En `app/contracts/[id]/page.tsx` y `app/temporarios/contrato/ContractScreen.tsx` se ocultó el SHA técnico; continúa almacenado en base para controles internos. En la página de contrato tradicional se corrigió «firmado digitalmente» a «firmado electrónicamente» para no atribuir categoría legal específica sin demostrar certificado de certificador licenciado.
+- `components/signatura/MySignaturaContractSigning.tsx` incorpora el argumento ofrecido por Signatura: el dibujo de una firma es una imagen reutilizable y no registra presión/trazo; la identificación, consentimiento y evidencia técnica se vinculan al documento exacto. Se describe con precisión «certificado de firma electrónica» y no se atribuye por defecto condición legal de firma digital argentina.
+- `app/cierre/[token]/page.tsx` ya no indica imprimir y firmar a mano; remite a Mi VERLO y Signatura. Se conserva funcionalidad de imprimir/guardar copia.
+- Pruebas locales `tests/powermarket-pdf.spec.ts` y `tests/signatura-presentation.spec.ts`: orientadas a PDF generado, textos, marcas, no inclusión de hashes ni espacios de firma, guardas existentes. Workflow aislado `VERLO Signatura presentation safe release` sin envíos, claves externas, alta de clientes, llamadas al proveedor ni costos.
+- Signatura YA probada anteriormente: identidad inicial de tenant en QA con biometría, declaración, webhooks DS y conciliación de identidad verificada el 25/11. No volver a consumir créditos por esa prueba.
+- Signatura contractual EN PRODUCCIÓN todavía no habilitable de manera responsable: Vercel verificado el 30/11 con `SIGNATURA_PRODUCTION_ENABLED=false`, `SIGNATURA_IDENTITY_PRODUCTION_ENABLED=false`, `SIGNATURA_CONTRACT_PRODUCTION_ENABLED=false`, `SIGNATURA_SIGNER_BINDING_CERTIFIED=false`, `SIGNATURA_GUARANTOR_CLAUSE_APPROVED=false`; `SIGNATURA_CONTRACT_IDENTITY_BINDING_CERTIFIED` no configurada. Los controles de backend requieren pruebas de asignación firma-persona y biometría por cada participante. No alterar esas variables sin evidencia, ni crear documentos facturables para fingir E2E.
+- Supabase PRODUCCIÓN (solo lectura 30/11): `signatura_contract_signings=0`, `signatura_tenant_identity_bindings=0`, `signatura_webhook_events=0`, `contract_guarantors=0`. Las tablas están presentes, pero no hay un contrato/identidad real para certificar una firma de punta a punta. Acceso MCP a Supabase QA devolvió error de permisos; no suplantar esta evidencia.
+- Código de conciliación archiva PDF firmado con URL privada renovable; el ZIP y certificado adicional del proveedor se descargan por API en el adaptador pero no están archivados como objetos independientes en `contract-reconcile`. No afirmar «certificado archivado» sin verificación real.
+- **No está concluido el E2E contractual real** hasta que haya evidencia real por rol, mapeo Signatura validado, cobro VERLO aprobado y, cuando corresponda, confirmación de caución. Los problemas de branding y copy NO exigen repetir la primera biometría que ya aprobó el usuario.
+
+
 ---
 
 # ACTUALIZACION MAESTRA — 25/11/2026 | Cierre MVP VERLO, hilo 4
