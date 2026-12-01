@@ -1,0 +1,36 @@
+name: VERLO Push CTA safe release
+on:
+  push:
+    branches:
+      - fix/verlobrand-push-cta-20261130
+    paths:
+      - 'components/PushNotificationCTA.tsx'
+      - 'components/PushNotificationCTA.module.css'
+      - 'components/PushSubscribeButton.tsx'
+      - 'components/PushSubscribeByTokenButton.tsx'
+      - 'components/guarantors/GuarantorPushSubscribe.tsx'
+      - 'app/temporarios/mi-verlo/TemporariosPushButton.tsx'
+      - 'app/mi-verlo/page.tsx'
+      - 'tests/push-cta-release.spec.ts'
+      - '.github/workflows/push-cta-safe-release.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify-no-send:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      VERLO_EMAIL_DISPATCH_ENABLED: "false"
+      VERLO_ZEPTO_EMAIL_LIVE: "false"
+      POWERMARKET_PUSH_LIVE_ENABLED: "false"
+      TEMPORARY_NOTIFICATION_DELIVERY_ENABLED: "false"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+      - run: npm ci
+      - name: Local-only CTA regression
+        run: npx playwright test tests/push-cta-release.spec.ts --reporter=line
