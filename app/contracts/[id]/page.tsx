@@ -88,7 +88,7 @@ export default function ContractPage() {
         {contract.status === 'signed' && (
           <div className="border border-green-700 p-6 rounded-xl bg-green-50 text-center space-y-3">
             <div className="text-green-700 font-semibold text-lg">
-              ✔ CONTRATO FIRMADO DIGITALMENTE
+              ✔ CONTRATO FIRMADO ELECTRÓNICAMENTE
             </div>
 
             {contract.signed_at && (
@@ -97,10 +97,7 @@ export default function ContractPage() {
               </div>
             )}
 
-            {contract.contract_hash && (
-              <div className="text-xs text-neutral-600 break-all">
-                Hash de integridad: {contract.contract_hash}
-              </div>
+          </div>
             )}
           </div>
         )}
