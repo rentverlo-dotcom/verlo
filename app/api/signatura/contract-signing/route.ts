@@ -122,9 +122,24 @@ export async function POST(req:NextRequest) {
     // Never assign owner/tenant/guarantor by positional array order.
     // If Signatura omits document-linked biometric identity fields, the
     // session remains reserved for manual recovery instead of billing twice.
+    // Persist the provider document ID before interpreting signer fields.
+    // A charged document without a certified mapping must be recoverable,
+    // without creating a second billable document.
+    if(!uuid.test(created.id||""))
+      return reply({ok:false,error:"Provider document ID unverified; manual reconciliation required"},503)
+    const {data:linked,error:linkError}=await actor.db.from("signatura_contract_signings")
+      .update({document_id:created.id,updated_at:new Date().toISOString()})
+      .eq("id",reservation.id).eq("status","reserved")
+      .is("document_id",null).select("id").maybeSingle()
+    if(linkError||!linked)
+      return reply({ok:false,error:"Provider document created; manual recovery required"},503)
     const ids=bindSignaturaIds(created.signatures||[],signerSpecs)
-    if(!uuid.test(created.id||"") || !ids)
+    if(!ids){
+      await actor.db.from("signatura_contract_signings")
+        .update({status:"reconciliation_required",updated_at:new Date().toISOString()})
+        .eq("id",reservation.id).eq("status","reserved").eq("document_id",created.id)
       return reply({ok:false,error:"Signer identity mapping unverified; manual reconciliation required"},503)
+    }
     const {data:saved,error:saveError}=await actor.db.from("signatura_contract_signings")
       .update({document_id:created.id,owner_signature_id:ids[0],tenant_signature_id:ids[1],
         guarantor_signature_id:guarantor?ids[2]:null,status:"pending",
