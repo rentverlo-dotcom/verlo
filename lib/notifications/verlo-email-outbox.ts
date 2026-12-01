@@ -23,7 +23,7 @@ type EnqueueInput = {
  */
 export async function enqueueVerloEmail(input: EnqueueInput): Promise<"disabled" | "queued" | "duplicate" | "invalid"> {
   const qaOnly = process.env.VERCEL_ENV === "preview"
-    && ["qa/verlo-e2e", "feature/signatura-qa-integration"].includes(process.env.VERCEL_GIT_COMMIT_REF || "")
+    && ["qa/verlo-e2e", "feature/signatura-qa-integration", "fix/temporarios-signatura-contracts"].includes(process.env.VERCEL_GIT_COMMIT_REF || "")
     && process.env.NEXT_PUBLIC_SUPABASE_URL === "https://anptswspguyotnasoacq.supabase.co"
   // Other nonproduction environments may not capture or dispatch mail.
   if (process.env.VERCEL_ENV !== "production" && !qaOnly) return "disabled"
