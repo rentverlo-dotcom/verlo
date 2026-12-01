@@ -5,7 +5,6 @@ import { authorizeTemporaryWrite } from "@/lib/temporarios/write-auth"
 import { signaturaEnvironment, signaturaContractCreationAllowed, temporarySignaturaReturnUrl } from "@/lib/signatura/availability"
 import { createSignaturaDocument, getSignaturaDocument, getSignaturaSigningUrl } from "@/lib/signatura/client"
 import { expectedSigners, resolveSignaturaSignerIds } from "@/lib/signatura/contract-identity"
-import { enqueueVerloEmailSafely } from "@/lib/notifications/verlo-email-outbox"
 import { createTemporaryContractPdf, verifyTemporaryContractText } from "@/lib/temporarios/contract-pdf"
 
 export const runtime = "nodejs"
@@ -156,17 +155,27 @@ export async function POST(req: NextRequest) {
       .eq("id", reserved.id).eq("status", "reserved").eq("document_id", created.id)
       .select("id").maybeSingle()
     if (saveError || !saved) return reply({ ok: false, error: "Documento emitido; requiere recuperación manual" }, 503)
-    // These are post-match transactional notifications, never one email per match.
-    // The native queue is idempotent and fail-safe; no provider send is requested in QA.
-    for (const [role, email] of [["owner", emails.ownerEmail], ["tenant", emails.tenantEmail]] as const) {
-      await enqueueVerloEmailSafely({
-        area: "temporarios",
-        eventType: "signature_ready",
-        eventKey: "signatura_temporary:" + c.contract.id + ":" + role,
-        recipientEmail: email,
-        recipientRole: role,
-        url: "https://verlo.lat/temporarios/mi-verlo",
+    // One existing Temporarios event feeds BOTH email and the push outbox.
+    // Reservation/match identity is checked again by the delivery worker.
+    // Unique keys avoid repeated alerts when the paid document is revisited.
+    for (const [role, recipient] of [["owner", c.ownerId], ["tenant", c.tenantId]] as const) {
+      const { error: notificationError } = await c.db.from("temporary_notification_outbox").insert({
+        event_key: "temporary:signature_ready:" + c.contract.id + ":" + role,
+        event_type: "temporary_action_required",
+        reservation_id: c.reservation.id,
+        recipient_user_id: recipient,
+        recipient_role: role,
+        payload: {
+          match_id: body.matchId,
+          action_text: "Validá tu identidad y firmá el contrato de estadía temporaria en Signatura",
+        },
       })
+      if (notificationError && notificationError.code !== "23505") {
+        // The document is already billable; never re-create it because of an alert failure.
+        console.error("Temporary signature notification enqueue failed", {
+          role, code: notificationError.code || "unknown",
+        })
+      }
     }
     return reply({ ok: true, status: "pending" }, 201)
   } catch {
