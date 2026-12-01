@@ -80,8 +80,6 @@ export default function ContractPage() {
               <div className="text-neutral-500">
                 Pendiente firma propietario
               </div>
-            )}
-          </div>
         )}
 
         {/* Contrato firmado */}

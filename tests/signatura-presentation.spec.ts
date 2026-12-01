@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test"
 import { readFileSync } from "node:fs"
+import ts from "typescript"
 
 const source = (path: string) => readFileSync(path, "utf8")
 
@@ -39,4 +40,16 @@ test("closed contract does not direct users to print and hand-sign", () => {
   const actual = source("app/api/signatura/contract-signing/route.ts")
   expect(actual).toContain("SIGNATURA_SIGNER_BINDING_CERTIFIED")
   expect(actual).toContain("checkTraditionalSigningReadiness")
+})
+
+test("contract and signing TSX must parse before preview deployment", () => {
+  for (const path of [
+    "app/contracts/[id]/page.tsx",
+    "app/temporarios/contrato/ContractScreen.tsx",
+    "components/signatura/MySignaturaContractSigning.tsx",
+    "app/cierre/[token]/page.tsx",
+  ]) {
+    const parsed = ts.createSourceFile(path, source(path), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX)
+    expect(parsed.parseDiagnostics.map(d => ts.flattenDiagnosticMessageText(d.messageText, "\n")), path).toEqual([])
+  }
 })
