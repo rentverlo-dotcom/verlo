@@ -55,7 +55,7 @@ test("expired/ambiguous caucion, guarantor not accepted and database errors fail
   .toEqual({allowed:false,reason:"caucion_expired"})
  expect(await verify({applications:[application,{...application,id:"application-B"}]}))
   .toEqual({allowed:false,reason:"ambiguous_caucion"})
- expect(await verify({guarantors:[{id:"g",status:"invited",auth_user_id:null}]}))
+ expect(await verify({guarantors:[{id:"g",lead_contract_id:"contract-A",status:"invited",auth_user_id:null}]}))
   .toEqual({allowed:false,reason:"guarantor_signature_flow_pending"})
  for(const table of ["lead_contracts","lead_matches","rentals","lead_payments","contract_guarantors","caucion_applications"]){
   expect((await verify({fail:table})).allowed,table).toBe(false)
