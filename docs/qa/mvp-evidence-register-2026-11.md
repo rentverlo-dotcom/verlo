@@ -1,3 +1,34 @@
+# Auditoria Signatura + pagos — 01/12/2026 (rama controlada)
+
+> Estado: **codigo corregido y pruebas offline; no confundir con E2E real**. Produccion mantiene los flags Signatura de firma e identidad en false. Sin gastos, solicitudes a Signatura, cobros, correos masivos ni mutaciones de Supabase prod en esta tanda.
+
+## Hechos productivos verificados (Supabase VERLO / Vercel)
+- Supabase produccion `bmgrpcqrdvwculrisasi`: existen `signatura_contract_signings`, `signatura_tenant_identity_bindings`, `signatura_webhook_events`, `contract_guarantors`, `guarantor_documents`, `lead_contracts`, `lead_payments`, `rentals` y `caucion_policies`. Las tablas sensibles tienen RLS habilitado y sin SELECT directo para anon ni authenticated; bucket `private-documents` existente y privado.
+- Conteos operativos verificados el 01/12: `signatura_contract_signings=0`, `signatura_tenant_identity_bindings=0`, `signatura_webhook_events=0`, `contract_guarantors=0`, `lead_payments approved=0`, `rentals=0`, `lead_contracts agreed/signed=0`, `caucion_policies payment_confirmed/issued=0`. Coincide con la etapa pre-relanzamiento; NO es prueba de cobro ni firma completa.
+- La conexion a Supabase QA devolvio permiso denegado en esta auditoria. Se conserva evidencia de la primera validacion biometrica y declaracion ya terminada el 25/11 en QA, sin volver a consumir creditos.
+- Vercel produccion: `SIGNATURA_PRODUCTION_ENABLED=false`, `SIGNATURA_IDENTITY_PRODUCTION_ENABLED=false`, `SIGNATURA_CONTRACT_PRODUCTION_ENABLED=false`, `SIGNATURA_SIGNER_BINDING_CERTIFIED=false` y `SIGNATURA_GUARANTOR_CLAUSE_APPROVED=false`; `SIGNATURA_CONTRACT_IDENTITY_BINDING_CERTIFIED` sin configuracion constatada. No habilitar a ciegas.
+
+## Guardas de dinero confirmadas por lectura del codigo vigente
+- `lib/identik/traditional-signing-preflight.ts` exige contrato aceptado por ambos, coincidencia de tenant/owner y decisiones tras visita, `rentals` vinculada, `lead_payments.status='approved'` correspondiente al alquiler o credito consumido por ese alquiler, y aprobacion de garante si corresponde. Ningun pago de prueba se genero.
+- `lib/powermarket/signing-approval.ts` permite contrato SIN caucion, pero con caucion exige aplicacion vigente y una poliza del contrato exacto con `payment_confirmed_at` y operador; la mera precalificacion no alcanza. No confundir con validacion de revision de texto ya sustituida. Tests heredados estaban desactualizados y se reemplazaron por contratos de prueba que reflejan este gate actual.
+- La reserva unica por `lead_contract_id` en `signatura_contract_signings` precede a toda creacion facturable Signatura.
+
+## Cambios aislados en `fix/signatura-payment-finalization-20261201` (NO en produccion)
+1. `lib/signatura/contract-auth.ts` autoriza propietario/inquilino firmantes reales con Auth confirmada y validacion de participacion puntual; las flags de ALTA DE GARANTES no bloquean firmas ordinarias. Las flags de activacion Signatura y RLS se mantienen.
+2. `lib/signatura/contract-identity.ts`: DNI legal unico por firmante y email, y vinculo explicito de cada signature ID a `validations.BI.value` del proveedor, sin inferir posiciones. La API publica de Signatura confirma ese formato (`AR:NNNNNNNN`) y `GET /signatures/{id}/biometrics` entrega `document_number`. Ante ausencia de datos, SE BLOQUEA; no certificar la asignacion con tests sinteticos como si fuera un E2E.
+3. `app/api/signatura/contract-signing/route.ts`: validaciones BI + EM concretas por firmante; elimina orden secuencial (no asumir que el plan de creditos prepagos lo soporte); recupera por GET un documento ya creado, registra `document_id` inmediatamente para recuperacion manual, sin autorizar segundo documento facturable ante datos incompletos.
+4. `app/api/signatura/contract-reconcile/route.ts`: valida DS webhook HMAC guardado, documento `CO`, firma `CO`, BI validada por cada firmante y coincidencia de DNI con contrato; guarda PDF, certificado PDF y ZIP de evidencia completos, privados e inmutables, con reintentos idempotentes solo si bytes coinciden. Sin evidencia completa, no marca el registro `completed`. Sin exponer biometria/photos a UI/logs.
+5. `app/api/signatura/contract-signed/route.ts` y `components/signatura/MySignaturaContractSigning.tsx`: enlaces privados renovables de 60 s para cada firmante autorizado, contrato, certificado y ZIP. Los documentos archivados no vencen a los 60 s.
+6. Playwright sin llamadas externas: bateria enfocada en identidad, caucion, pago y garante; correccion de fixtures de tests viejos que exigian revision contractual pasada en lugar de confirmacion de pago vigente. Pruebas offline no equivalen a firma contractual real.
+
+## Gate residual NO subsanable por editar un flag
+- Confirmar mediante un documento real controlado o evidencia oficial puntual del proveedor la asignacion exacta de las firmas BI/EM, invitacion y URL personal por dos/tres participantes. Se comprobo declaracion inicial del tenant, no ese flujo contractual completo. El generador falla cerrado si faltan campos de identidad.
+- Revision juridica de fianza personal antes de aprobar `SIGNATURA_GUARANTOR_CLAUSE_APPROVED`.
+- Prueba real y acotada posterior al primer pago genuino: dos usuarios / 3 si hay garante, pago VERLO, caucion cuando exista, firma y webhooks, archivado ZIP/certificado, descargas y Email+Push. No fabricar datos, gastos ni firmas.
+- **El modulo no puede declararse 100% probado en produccion** mientras esta prueba no exista; la ausencia de eventos reales es una limitacion verificable, no una tarea de UI adicional.
+
+---
+
 # CORTE OPERATIVO ACTUALIZADO - 30/11/2026 | VERLO YA EN PRODUCCION
 
 > Esta entrada reemplaza los estados previos de "no migrado a main" y los bloqueos de proveedor de correo que quedaron desactualizados en el historial de QA. La evidencia anterior se conserva debajo como historico; NO interpretarla como estado actual.
