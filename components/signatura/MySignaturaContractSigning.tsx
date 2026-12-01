@@ -59,12 +59,12 @@ export default function MySignaturaContractSigning({contracts,canPrepare=true}:{
     }catch(e){setError(e instanceof Error?e.message:"No se pudo actualizar")}
     finally{setBusy("")}
   }
-  async function download(id:string){
+  async function download(id:string,kind:"document"|"pdf-certificate"|"zipfile"="document"){
     const popup=window.open("","_blank")
     try{
       const {data}=await supabase.auth.getSession()
       if(!data.session)throw new Error("Iniciá sesión")
-      const response=await fetch("/api/signatura/contract-signed?contractId="+encodeURIComponent(id),{
+      const response=await fetch("/api/signatura/contract-signed?contractId="+encodeURIComponent(id)+"&kind="+encodeURIComponent(kind),{
         headers:{Authorization:`Bearer ${data.session.access_token}`},cache:"no-store",
       })
       const body=await response.json().catch(()=>({}))
@@ -93,6 +93,10 @@ export default function MySignaturaContractSigning({contracts,canPrepare=true}:{
         style={{padding:"11px 18px",borderRadius:22,marginLeft:8}}>Actualizar firmas</button>}
       {item.status==="completed"&&<button type="button" onClick={()=>void download(item.id)}
         style={{padding:"11px 18px",borderRadius:22}}>Descargar contrato firmado</button>}
+      {item.status==="completed"&&<button type="button" onClick={()=>void download(item.id,"pdf-certificate")}
+        style={{padding:"11px 18px",borderRadius:22}}>Descargar certificado de auditoría</button>}
+      {item.status==="completed"&&<button type="button" onClick={()=>void download(item.id,"zipfile")}
+        style={{padding:"11px 18px",borderRadius:22}}>Descargar evidencias de firma</button>}
       {canPrepare&&item.status==="ready"&&<button type="button" disabled={busy===item.id} onClick={()=>void prepare(item.id)}
         style={{background:"#050002",color:"white",padding:"12px 18px",borderRadius:22,cursor:"pointer"}}>
         {busy===item.id?"Preparando…":"Preparar firma"}
