@@ -97,7 +97,7 @@ function isClauseTitle(line: string): boolean {
     /^(DATOS PRINCIPALES DEL CONTRATO|INMUEBLE:|LOCADOR:|LOCATARIO:|PLAZO:|ALQUILER MENSUAL INICIAL:|DEPÓSITO:|ACTUALIZACIÓN:|AMOBLAMIENTO:)$/.test(line)
 }
 type PDFLine = { text: string; x: number; y: number; font: "F1" | "F2" | "F3"; size: number }
-type Page = { lines: PDFLine[]; signature?: true }
+type Page = { lines: PDFLine[] }
 
 function layout(documentText: string): Page[] {
   const pages: Page[] = [{ lines: [] }]
@@ -127,7 +127,6 @@ function layout(documentText: string): Page[] {
     }
     if (heading) y -= 3
   }
-  pages.push({ lines: [], signature: true })
   return pages
 }
 
@@ -241,21 +240,9 @@ export function createCaucionContractPdf(args: {
     cmd.push("q 27 0 0 27 52 772 cm /Logo Do Q")
     drawText(88, 780, "F3", 27, "verlo")
     drawText(LEFT, 753, "F2", 12.5, contractTitle)
-    drawText(LEFT, 737, "F1", 8.4, "Versión " + args.version + " · Copia previa a la firma", MUTED)
+    drawText(LEFT, 737, "F1", 8.4, "Versión " + args.version + " · Documento contractual", MUTED)
     cmd.push(PINK + " RG 1.35 w " + LEFT + " 727 m " + RIGHT + " 727 l S")
-    if (page.signature) {
-      drawText(LEFT, 695, "F2", 12, "ESPACIOS RESERVADOS PARA FIRMA")
-      drawText(LEFT, 670, "F1", 10, "Documento previo a la firma electrónica.")
-      // Stable A4 coordinates for each signer, no page annotations/AcroForm.
-      drawText(LEFT, 610, "F2", 11, "PROPIETARIO/A")
-      cmd.push("0.55 0.55 0.55 RG 0.8 w 52 548 m 310 548 l S")
-      drawText(LEFT, 530, "F1", 9, "Firma y aclaración", MUTED)
-      drawText(LEFT, 455, "F2", 11, "INQUILINO/A")
-      cmd.push("0.55 0.55 0.55 RG 0.8 w 52 393 m 310 393 l S")
-      drawText(LEFT, 375, "F1", 9, "Firma y aclaración", MUTED)
-    } else {
-      for (const line of page.lines) drawText(line.x, line.y, line.font, line.size, line.text)
-    }
+    for (const line of page.lines) drawText(line.x, line.y, line.font, line.size, line.text)
     cmd.push("0.82 0.80 0.82 RG 0.5 w " + LEFT + " 68 m " + RIGHT + " 68 l S")
     drawText(LEFT, 53, "F3", 11, "verlo", BLACK)
     drawText(104, 53, "F1", 8, "Contrato VERLO · Documento privado", MUTED)

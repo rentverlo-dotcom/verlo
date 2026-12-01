@@ -79,7 +79,12 @@ export default function MySignaturaContractSigning({contracts,canPrepare=true}:{
   if(!items.length)return null
   return <section style={{padding:20,border:"1px solid #e8dfe1",borderRadius:16,background:"white",margin:"18px 0",color:"#050002"}}>
     <h2>Firmas de contratos · Signatura</h2>
-    <p>La validación de identidad y firma se realiza en una página segura externa. Al terminar, regresá a Mi VERLO.</p>
+    <div style={{background:"#f2ebec",border:"1px solid #e8dfe1",borderRadius:14,padding:"14px 16px",lineHeight:1.6}}>
+      <strong>¿Por qué no se dibuja una firma?</strong>
+      <p style={{margin:"8px 0"}}>Una firma tiene que demostrar que esa persona aceptó este contrato y no otro. El dibujo de una firma es una imagen que puede copiarse y pegarse en otro documento. Además, no registra la presión ni el trazo como una firma manuscrita en papel.</p>
+      <p style={{margin:0}}>Por eso, en Signatura cada firmante valida su identidad y confirma su consentimiento sobre el documento exacto. El proceso genera evidencias técnicas y un certificado de firma electrónica para verificar la operación, sin necesitar una imagen de la firma.</p>
+    </div>
+    <p>La validación de identidad y firma se realiza en el sitio seguro de Signatura. Al terminar, regresá a Mi VERLO.</p>
     {items.map(item=><div key={item.id} style={{margin:"12px 0",padding:"12px 0",borderTop:"1px solid #eee"}}>
       <p>Tu contrato: {item.status==="completed"?"firmado":item.status==="ready"?"listo para preparar":item.status==="pending"?"pendiente de firmas":"requiere revisión"}</p>
       {item.signingUrl&&<a href={item.signingUrl} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer"
