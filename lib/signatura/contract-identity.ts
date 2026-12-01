@@ -67,3 +67,11 @@ export function bindSignaturaIds(signatures: ProviderSignature[], expected: Expe
   })
   return ids.every(Boolean) ? ids : null
 }
+
+/** The provider supplies the document number on its authenticated biometrics
+ * endpoint after completion. Never accept signed status or photo URLs alone. */
+export function biometricDniMatches(result: unknown, expectedDni: string): boolean {
+  if (!result || typeof result !== "object" || Array.isArray(result)) return false
+  const value=(result as Record<string, unknown>).document_number
+  return normalizeArgentineDni(value) === expectedDni
+}
