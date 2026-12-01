@@ -10,7 +10,7 @@ export function signaturaEnvironment(): "qa" | "production" | null {
       process.env.SIGNATURA_PRODUCTION_ENABLED === "true") return "production"
   if (env === "preview" && db === QA_URL &&
       (ref === "feature/signatura-qa-integration" ||
-       (ref === "qa/verlo-e2e" && process.env.SIGNATURA_QA_ENABLED === "true"))) return "qa"
+       ((ref === "qa/verlo-e2e" || ref === "fix/temporarios-signatura-contracts") && process.env.SIGNATURA_QA_ENABLED === "true"))) return "qa"
   return null
 }
 
