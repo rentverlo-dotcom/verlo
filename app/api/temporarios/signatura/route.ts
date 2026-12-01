@@ -55,16 +55,6 @@ function signingReady(c: { contract: { status: string; owner_agreed_at: string |
     verifyTemporaryContractText(contract.document_text, contract.document_sha256)
 }
 
-async function signerEmails(db: ReturnType<typeof createClient>, ownerId: string, tenantId: string) {
-  const [owner, tenant] = await Promise.all([
-    db.auth.admin.getUserById(ownerId), db.auth.admin.getUserById(tenantId),
-  ])
-  const ownerEmail = owner.data.user?.email?.trim().toLowerCase() || ""
-  const tenantEmail = tenant.data.user?.email?.trim().toLowerCase() || ""
-  if (owner.error || tenant.error || !ownerEmail || !tenantEmail) return null
-  return { ownerEmail, tenantEmail }
-}
-
 /** GET exposes only the currently authenticated person's own signing link. */
 export async function GET(req: NextRequest) {
   const c = await context(req, req.nextUrl.searchParams.get("matchId") || "")
@@ -103,11 +93,16 @@ export async function POST(req: NextRequest) {
     return reply({ ok: false, error: "Identificación de firmantes no certificada" }, 503)
   if (process.env.SIGNATURA_CONTRACT_IDENTITY_BINDING_CERTIFIED !== "true")
     return reply({ ok: false, error: "Vinculación biométrica no certificada" }, 503)
-  const emails = await signerEmails(c.db, c.ownerId, c.tenantId)
+  const [ownerUser, tenantUser] = await Promise.all([c.db.auth.admin.getUserById(c.ownerId), c.db.auth.admin.getUserById(c.tenantId)])
+  const emails = !ownerUser.error && !tenantUser.error && ownerUser.data.user?.email && tenantUser.data.user?.email
+    ? { ownerEmail: ownerUser.data.user.email.trim().toLowerCase(), tenantEmail: tenantUser.data.user.email.trim().toLowerCase() } : null
   if (!emails) return reply({ ok: false, error: "Cuentas de firmantes no verificadas" }, 409)
   const specs = expectedSigners(emails.ownerEmail, emails.tenantEmail, c.terms)
   if (!specs || specs.length !== 2) return reply({ ok: false, error: "Datos DNI o correos inconsistentes" }, 409)
-  const hash = createHash("sha256").update(c.contract.document_text, "utf8").digest("hex")
+  const immutableText = c.contract.document_text
+  if (typeof immutableText !== "string" || typeof c.contract.document_sha256 !== "string")
+    return reply({ ok: false, error: "Documento contractual inválido" }, 409)
+  const hash = createHash("sha256").update(immutableText, "utf8").digest("hex")
   const { data: reserved, error: reserveError } = await c.db.from("signatura_temporary_contract_signings")
     .insert({ temporary_contract_id: c.contract.id, document_sha256: hash,
       owner_email: emails.ownerEmail, tenant_email: emails.tenantEmail,
@@ -115,7 +110,7 @@ export async function POST(req: NextRequest) {
   if (reserveError || !reserved)
     return reply({ ok: false, error: "Ya hay un proceso de firma; revisá Mi VERLO" }, 409)
   try {
-    const pdf = createTemporaryContractPdf({ documentText: c.contract.document_text,
+    const pdf = createTemporaryContractPdf({ documentText: immutableText,
       version: c.contract.version, sha256: hash, contractId: c.contract.id })
     const created = await createSignaturaDocument({
       title: signaturaEnvironment() === "production"
