@@ -1,0 +1,32 @@
+name: VERLO notifications launch safe checks
+on:
+  push:
+    branches:
+      - qa/notifications-launch-gate-20261130
+    paths:
+      - 'tests/notifications-launch-safe.spec.ts'
+      - '.github/workflows/notifications-launch-safe.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify-no-send:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      VERLO_EMAIL_QUEUE_CAPTURE_ENABLED: "false"
+      VERLO_EMAIL_CUTOVER_APPROVED: "false"
+      VERLO_EMAIL_DISPATCH_ENABLED: "false"
+      VERLO_ZEPTO_EMAIL_LIVE: "false"
+      POWERMARKET_PUSH_ENABLED: "false"
+      POWERMARKET_PUSH_LIVE_ENABLED: "false"
+      TEMPORARY_NOTIFICATION_DELIVERY_ENABLED: "false"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+      - run: npm ci
+      - name: No-send notification checks (pure local)
+        run: npx playwright test tests/notifications-launch-safe.spec.ts --reporter=line
