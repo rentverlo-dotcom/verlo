@@ -4,7 +4,7 @@ import { createCaucionContractPdf } from "@/lib/powermarket/contract-pdf"
 import { createSignaturaDocument, getSignaturaDocument, getSignaturaSigningUrl } from "@/lib/signatura/client"
 import { checkTraditionalSigningReadiness } from "@/lib/identik/traditional-signing-preflight"
 import { requireSignaturaContractActor } from "@/lib/signatura/contract-auth"
-import { bindSignaturaIds, expectedSigners } from "@/lib/signatura/contract-identity"
+import { expectedSigners, resolveSignaturaSignerIds } from "@/lib/signatura/contract-identity"
 import { loadSignaturaContractParticipants } from "@/lib/signatura/contract-access"
 import { enqueueVerloEmailSafely } from "@/lib/notifications/verlo-email-outbox"
 import { notifyGuarantorPush } from "@/lib/guarantors/send-push"
@@ -133,11 +133,10 @@ export async function POST(req:NextRequest) {
       .is("document_id",null).select("id").maybeSingle()
     if(linkError||!linked)
       return reply({ok:false,error:"Provider document created; manual recovery required"},503)
-    // A missing validation map in the create response is not a reason to
-    // re-create a paid document: retrieve its existing details once.
-    const detailed=created.signatures?.length===signerSpecs.length
-      ? created : await getSignaturaDocument(created.id)
-    const ids=bindSignaturaIds(detailed.signatures||[],signerSpecs)
+    // A create response may contain the right number of signers but omit
+    // their BI/EM identity values. Re-read this SAME charged document once,
+    // and never assign signature IDs by array position or recreate it.
+    const ids=await resolveSignaturaSignerIds(created,signerSpecs,getSignaturaDocument)
     if(!ids){
       await actor.db.from("signatura_contract_signings")
         .update({status:"reconciliation_required",updated_at:new Date().toISOString()})
