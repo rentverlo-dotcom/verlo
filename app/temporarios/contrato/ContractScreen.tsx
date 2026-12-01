@@ -50,6 +50,16 @@ export default function ContractScreen(){
   await load()
   setMessage(action==="generate"?"Contrato emitido. Ambas partes deben revisarlo y aceptarlo.":"Tu aceptación quedó registrada.")
  }catch(e){setMessage(e instanceof Error?e.message:"No se pudo completar la acción")}finally{setBusy(false)}}
+ async function downloadSignedPdf(){setBusy(true);setMessage("");try{
+  const {data:{session}}=await supabase.auth.getSession()
+  if(!session?.access_token)throw Error("Iniciá sesión para continuar")
+  const response=await fetch("/api/temporarios/signatura/signed-pdf?matchId="+encodeURIComponent(matchId),{
+    headers:{Authorization:"Bearer "+session.access_token},cache:"no-store"})
+  if(!response.ok){const err=await response.json().catch(()=>({error:"PDF firmado no disponible"}));throw Error(err.error)}
+  const blob=await response.blob(),url=URL.createObjectURL(blob),a=document.createElement("a")
+  a.href=url;a.download="verlo-temporarios-firmado.pdf";document.body.appendChild(a);a.click();a.remove()
+  setTimeout(()=>URL.revokeObjectURL(url),60000)
+ }catch(e){setMessage(e instanceof Error?e.message:"Descarga no disponible")}finally{setBusy(false)}}
  async function downloadPdf(){setBusy(true);setMessage("");try{
   const {data:{session}}=await supabase.auth.getSession()
   if(!session?.access_token)throw Error("Iniciá sesión para continuar")
@@ -94,7 +104,7 @@ export default function ContractScreen(){
  <p><strong>Signatura:</strong> {signing?.status==="completed"?"Firmado por ambas partes y archivado":signing?.status==="pending"?"Firma en curso":signing?.status==="ready"?"Listo para iniciar firma":signing?.status==="manual_review_required"?"Requiere revisión manual":"Pendiente de habilitación/verificación"}</p>
  {signing?.status==="ready"&&<button style={button} disabled={busy} onClick={()=>void beginSigning()}>{busy?"Preparando...":"Iniciar firma con Signatura"}</button>}
  {signing?.status==="pending"&&signing.signingUrl&&<a href={signing.signingUrl} target="_blank" rel="noopener noreferrer" style={button}>Validar identidad y firmar en Signatura</a>}
- {signing?.status==="pending"&&<button style={button} disabled={busy} onClick={()=>void reconcileSigning()}>Comprobar firmas</button>}
+ {signing?.status==="completed"&&<button style={button} disabled={busy} onClick={()=>void downloadSignedPdf()}>Descargar contrato firmado por ambas partes</button>}\n {signing?.status==="pending"&&<button style={button} disabled={busy} onClick={()=>void reconcileSigning()}>Comprobar firmas</button>}
  <p>El bloqueo de fechas sigue siendo una operación separada.</p>
  </>}
  </div>}
