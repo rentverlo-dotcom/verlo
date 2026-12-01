@@ -59,12 +59,13 @@ test("PowerMarket PDF fails closed for unsupported characters rather than changi
   expect(() => pdfOf("Contrato con carácter no WinAnsi: 漢")).toThrow(/no representable/)
 })
 
-test("PowerMarket PDF paginates long paragraphs and leaves one signing page", () => {
+test("PowerMarket PDF paginates long paragraphs without an artificial signing page", () => {
   const content = Array.from({ length: 90 }, (_, index) =>
     `Cláusula ${index + 1}: alquiler temporario únicamente en Argentina.`).join("\n\n")
   const pdf = pdfOf(content).toString("latin1")
   expect((pdf.match(/\/Type \/Page \/Parent/g) || []).length).toBeGreaterThan(2)
-  expect(pdf).toContain("ESPACIOS RESERVADOS PARA FIRMA")
+  expect(pdf).not.toContain("ESPACIOS RESERVADOS PARA FIRMA")
+  expect(pdf).not.toContain("Firma y aclaración")
   expect(pdf).toContain("Cláusula 90")
 })
 
@@ -75,7 +76,8 @@ test("VERLO branded PDF keeps legal wording and no visible technical hash or C2P
   expect(pdf).toContain("Cláusula 27")
   expect(pdf).not.toContain("SHA-256 del texto contractual")
   expect(pdf).not.toContain("C2PA")
-  expect(pdf).toContain("ESPACIOS RESERVADOS PARA FIRMA")
+  expect(pdf).not.toContain("ESPACIOS RESERVADOS PARA FIRMA")
+  expect(pdf).not.toContain("Firma y aclaración")
   expect(pdf).toContain("/Logo")
   expect(pdf).toContain("/Subtype /Image")
   expect(pdf).toContain("Contrato VERLO")
@@ -116,7 +118,8 @@ test("temporarios PDF shares exact VerloBrand visuals with separate temporary ag
   expect(pdf).toContain("CONTRATO DE ESTADÍA TEMPORARIA")
   expect(pdf).toContain("/Logo")
   expect(pdf).not.toContain("SHA-256 del texto contractual")
-  expect(pdf).toContain("ESPACIOS RESERVADOS PARA FIRMA")
+  expect(pdf).not.toContain("ESPACIOS RESERVADOS PARA FIRMA")
+  expect(pdf).not.toContain("Firma y aclaración")
 })
 
 
