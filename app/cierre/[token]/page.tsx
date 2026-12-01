@@ -3064,7 +3064,7 @@ if (
                   </strong>
 
                   <p>
-                    La aceptación realizada en Verlo deja constancia de que ambas partes están de acuerdo con esta versión. Podés guardar el contrato, imprimirlo y firmarlo formalmente con la otra parte.
+                    La aceptación registrada en VERLO deja constancia de que ambas partes están de acuerdo con esta versión. La firma electrónica se completa desde Mi VERLO, mediante validación de identidad y aceptación del documento exacto en Signatura. No necesitás dibujar una firma ni imprimir el contrato.
                   </p>
                 </div>
               </div>
