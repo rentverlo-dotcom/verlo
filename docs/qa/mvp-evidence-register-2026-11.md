@@ -1,9 +1,9 @@
-# AJUSTE DE FIRMA SIGNATURA — 01/12/2026 (PR #47, NO FUSIONADA)
+# AJUSTE DE FIRMA SIGNATURA — 01/12/2026 (PR #47 FUSIONADA A MAIN; ACTIVACION REAL PENDIENTE)
 
 - **Problema concreto confirmado:** en la ruta de alta contractual, el mapeo de IDs de firma dependia de que `POST /documents/create` incluyera valores BI/EM aunque la lista tuviera el largo esperado. Si el proveedor enviaba dos firmas con solo ID, VERLO bloqueaba sin recuperar `GET /documents/{id}` del mismo documento ya facturable.
 - **Solucion aislada:** `resolveSignaturaSignerIds` primero intenta mapear BI(DNI) + EM(mail) desde la respuesta inicial; si falla, lee **una vez el mismo documento por GET** y vuelve a mapear. Exige ID de documento identico, identidades unicas y DNI exactos; ante ambiguedad conserva la reserva y exige conciliacion manual, sin crear otro documento ni asignar por posiciones.
 - **Pruebas:** GitHub Actions #46659435104 SUCCESS (TypeScript y Playwright sin proveedor, pagos ni correos). Incluye casos respuesta de creacion parcial, firmas desordenadas, ID ajeno, DNI repetido y ausencia de GET innecesario.
-- **Entrega:** rama `fix/signatura-safe-binding-and-return-20261201`, PR #47 draft hacia `main`. NO modificadas Vercel/Supabase ni habilitadas flags Signatura. Sin consumo de creditos.
+- **Entrega:** PR #47 fusionada a `main`, commit `8715ae08d84a08c5e0bd01c8e7b1856820da003a`. Las flags Signatura NO fueron modificadas; no hubo mutaciones de datos Supabase ni consumo de creditos. El deploy productivo correspondiente debe verificarse READY antes de afirmar disponibilidad del nuevo codigo.
 - **Bloqueo de certificacion real se mantiene:** QA `signatura_contract_signings`=0, aunque tiene 2 declaraciones de identidad y 4 eventos webhooks (2 DS, 2 DC). Esos eventos NO demuestran la firma contractual de dos personas. Antes de activar flags de creacion/firma, se requiere validar URL individual de cada firmante, asociacion BI/EM y archivado completo con un documento contractual controlado. `SIGNATURA_PRODUCTION_ENABLED`, `SIGNATURA_IDENTITY_PRODUCTION_ENABLED`, `SIGNATURA_CONTRACT_PRODUCTION_ENABLED`, `SIGNATURA_SIGNER_BINDING_CERTIFIED` permanecen false; `SIGNATURA_CONTRACT_IDENTITY_BINDING_CERTIFIED` ausente.
 
 ---
