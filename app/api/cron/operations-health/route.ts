@@ -50,14 +50,20 @@ export async function GET(req: NextRequest) {
 
   // A pending signature is not automatically a bug: signers may take days.
   // Only explicit manual-reconciliation failures trigger an operational alarm.
-  const { data: blocked, error: blockedError } = await supabaseAdmin
-    .from("signatura_contract_signings").select("id")
-    .eq("status", "reconciliation_required").limit(1)
-  if (blockedError) {
-    console.error("VERLO monitor signing lookup failed", { code: blockedError.code })
+  const [traditional, temporary] = await Promise.all([
+    supabaseAdmin.from("signatura_contract_signings").select("id")
+      .eq("status", "reconciliation_required").limit(1),
+    supabaseAdmin.from("signatura_temporary_contract_signings").select("id")
+      .eq("status", "reconciliation_required").limit(1),
+  ])
+  if (traditional.error || temporary.error) {
+    console.error("VERLO monitor signing lookup failed", {
+      traditional: traditional.error?.code || null,
+      temporary: temporary.error?.code || null,
+    })
     return NextResponse.json({ ok: false, error: "Monitoring database unavailable" }, { status: 503 })
   }
-  const stalled = !!blocked?.length
+  const stalled = !!traditional.data?.length || !!temporary.data?.length
   results.push({ category: "signature_evidence_stalled", affected: stalled })
   if (stalled) await recordOperationalIncident("signature_evidence_stalled")
 
