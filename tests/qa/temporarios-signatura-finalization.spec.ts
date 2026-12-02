@@ -60,7 +60,7 @@ test("temporary contract creation is paid-credit safe and never creates a second
   expect(signing).not.toContain("order: 1")
   expect(signing).not.toContain("invite_channel")
   expect(signing).toContain("SIGNATURA_SIGNER_BINDING_CERTIFIED")
-  expect(signing).toContain("SIGNATURA_CONTRACT_IDENTITY_BINDING_CERTIFIED")
+  expect(source(base + "reconcile/route.ts")).toContain("SIGNATURA_CONTRACT_IDENTITY_BINDING_CERTIFIED")
   expect(signing).toContain("SIGNATURA_TEMPORARY_CONTRACT_ENABLED")
   expect(signing).toContain("temporarySignaturaReturnUrl()")
 })
@@ -105,7 +105,7 @@ test("temporary signing notices use one transactional event for both email and w
 test("all costly signing gates appear before creation and invalid return cannot reserve a document", () => {
   const signing = source(base + "route.ts")
   const get = signing.slice(signing.indexOf("export async function GET"), signing.indexOf("export async function POST"))
-  expect(get).toContain("SIGNATURA_CONTRACT_IDENTITY_BINDING_CERTIFIED")
+  expect(source(base + "reconcile/route.ts")).toContain("SIGNATURA_CONTRACT_IDENTITY_BINDING_CERTIFIED")
   expect(get).toContain("SIGNATURA_SIGNER_BINDING_CERTIFIED")
   expect(signing.indexOf("returnUrl = temporarySignaturaReturnUrl()"))
     .toBeLessThan(signing.indexOf('.insert({ temporary_contract_id:'))
@@ -119,4 +119,19 @@ test("Signatura UI does not conceal disabled service and refreshes after externa
   expect(ui).toContain('reason==="signature_not_enabled"')
   expect(ui).toContain('visibilitychange')
   expect(ui).toContain('window.addEventListener("focus",refresh)')
+})
+
+test("identity declaration validates trusted return URL before paid reservation", () => {
+  const identity = source("app/api/signatura/identity-start/route.ts")
+  expect(identity.indexOf("returnUrl = signaturaReturnUrl()"))
+    .toBeLessThan(identity.indexOf('.from("signatura_tenant_identity_bindings")\n    .insert('))
+  expect(identity).toContain("complete_url: returnUrl")
+})
+
+test("traditional signing status explains specific user-facing blockers", () => {
+  const ui = source("components/signatura/MySignaturaContractSigning.tsx")
+  expect(ui).toContain('item.status==="blocked"')
+  expect(ui).toContain("caucion_payment_not_confirmed")
+  expect(ui).toContain("verlo_payment_not_verified")
+  expect(ui).toContain("guarantor_owner_review_pending")
 })
