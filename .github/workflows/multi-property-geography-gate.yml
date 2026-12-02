@@ -19,5 +19,6 @@ jobs:
           node-version: "24"
           cache: npm
       - run: npm ci
+      - run: npx playwright install --with-deps chromium
       - run: npx tsc --noEmit
       - run: npx playwright test tests/qa/multi-property-geography.spec.ts tests/qa/tradicionales-matching.spec.ts --reporter=line
