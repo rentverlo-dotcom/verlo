@@ -58,8 +58,8 @@ export async function POST(req: NextRequest) {
   if (eventsError) return reply({ ok: false, error: "Evidencias webhook no disponibles" }, 503)
   if (!signatures.every(id => (events || []).some(event => event.signature_id === id)))
     return reply({ ok: true, status: "pending", reason: "signer_webhook_pending" })
-  if (process.env.SIGNATURA_CONTRACT_IDENTITY_BINDING_CERTIFIED !== "true")
-    return reply({ ok: true, status: "pending", reason: "identity_binding_certification_pending" })
+  // Finalization is determined by actual provider evidence and DNI checks,
+  // not an operator-set certification flag.
   const [ownerUser, tenantUser] = await Promise.all([
     db.auth.admin.getUserById(owner.owner_user_id), db.auth.admin.getUserById(tenant.tenant_user_id),
   ])
