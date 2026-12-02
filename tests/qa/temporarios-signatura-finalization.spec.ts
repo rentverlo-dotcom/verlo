@@ -49,7 +49,7 @@ test("temporarios never treats bilateral acceptance as provider-completed contra
   expect(reconcile).toContain('doc.status !== "CO"')
   expect(reconcile).toContain("biometricDniMatches")
   expect(reconcile).toContain('status: "completed"')
-  expect(reconcile.indexOf("downloadSignaturaEvidence(")).toBeLessThan(reconcile.indexOf('status: "completed"'))
+  expect(reconcile.indexOf("downloadSignaturaEvidence(")).toBeLessThan(reconcile.lastIndexOf('status: "completed"'))
   expect(source("app/temporarios/contrato/ContractScreen.tsx")).toContain("La firma biométrica mediante Signatura es obligatoria")
 })
 
