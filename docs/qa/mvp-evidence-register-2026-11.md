@@ -1,3 +1,35 @@
+# ACTA DE PREPARACIÓN DE PRUEBAS REALES — 01/12/2026 (PR #48, NO GO TODAVÍA)
+
+**Alcance congelado.** T1 Temporarios (owner+tenant); TR1 Tradicional con garante (owner+tenant+guarantor); PM1 precalificada, PM2 alternativa aceptada, PM3 rechazo, PM4 solicitud de documentación; negativos: pago pendiente, expiración, firma duplicada, acceso ajeno. Reutilizar cuentas entre modalidades; 8 cuentas recomendadas, tres dispositivos (Chrome Mac, Android Chrome, iOS Safari) y cuatro contratos a firmar mediante Signatura en los recorridos positivos (2+3+2+2 sesiones de firma). Personas reales deberán validar DNI propio. No alterar cuentas históricas para simular estados.
+
+## Resultados de auditoría de solo lectura
+- Vercel: `main` producción `ec5b1a8` READY; PR #48 separada, última compilación previa `7dce744` READY. Los commits siguientes requieren verificar SHA de release completo; NEXT build READY no certifica el E2E Playwright ni Signatura.
+- Supabase QA: `temporary_matches=1`, `temporary_reservations=1`, `temporary_contracts=0`, `signatura_temporary_contract_signings=0`, `signatura_contract_signings=0`, `contract_guarantors=0`; `caucion_applications=93` (90 submitted, 3 under_review), `caucion_quotes=0`, `caucion_policies=0`; notificaciones temporarias 2 `reservation_confirmed` pendientes.
+- Supabase producción: `temporary_matches=2`, `temporary_reservations=2`, `temporary_contracts=1`, `signatura_temporary_contract_signings=0`, `signatura_contract_signings=0`, `contract_guarantors=0`, `caucion_applications=0`, `caucion_quotes=0`, `caucion_policies=0`; `caucion_partner_users=1` activo. No existe evidencia de una firma contractual real.
+- SQL producción y QA: `temporary_notification_outbox`, `temporary_push_outbox`, disparador `temporary_notification_push_enqueue`, RPCs de claim de email y push existen. Código envía una notificación `temporary_action_required` al emitir firma temporaria (un evento/idempotencia por firmante, fanout email+push); entrega aún sin certificar. `TEMPORARY_NOTIFICATION_DELIVERY_ENABLED=false` en producción.
+- Vercel producción: `SIGNATURA_PRODUCTION_ENABLED=false`, `SIGNATURA_CONTRACT_PRODUCTION_ENABLED=false`, `SIGNATURA_IDENTITY_PRODUCTION_ENABLED=false`, `SIGNATURA_SIGNER_BINDING_CERTIFIED=false`, `SIGNATURA_GUARANTOR_CLAUSE_APPROVED=false`. Ausentes: `SIGNATURA_CONTRACT_IDENTITY_BINDING_CERTIFIED`, `SIGNATURA_TEMPORARY_CONTRACT_ENABLED`, `VERLO_GUARANTOR_INVITES_LIVE`, `VERLO_GUARANTOR_ACCOUNTS_LIVE`, `VERLO_GUARANTOR_AUTH_MAIL_READY`. No declarar flujo habilitado.
+- Las variables QA de Signatura/URL de Supabase están asociadas a otras ramas. `fix/temporarios-signatura-contracts` no tiene aislado un entorno QA completo; el middleware y auth exigen QA + `@example.com`, lo cual impide usar actores reales para biometría en esa Preview.
+- PowerMarket: función `caucion_confirm_partner_operation` inspeccionada en QA y producción: requiere operador activo, póliza pendiente, solicitud/cotización vigentes y contrato del mismo inquilino. No exige aprobación contractual de PM. El socio real debe probar y registrar pago; nunca fabricar confirmación.
+- Signatura primer flujo de identidad YA fue probado en QA (declaración y biometría). No repetirlo por rutina. No equivale a validar firmas contractuales 2/3 partes.
+
+## Correcciones preparadas en PR #48 sin activar proveedores
+1. URL de retorno de Signatura Temporarios validada antes de reservar documento pagable; SHA del documento confirmado. Creación permite piloto controlado antes de certificar biometría final, pero `reconcile` no finaliza sin prueba positiva y `SIGNATURA_CONTRACT_IDENTITY_BINDING_CERTIFIED`.
+2. Un solo evento transaccional de firma Temporarios para alimentar email+push, idempotente. Falta probar despacho/recepción real una vez activado `TEMPORARY_NOTIFICATION_DELIVERY_ENABLED`.
+3. La pantalla de contrato Temporarios muestra `blocked`/`unavailable` y refresca al regresar del proveedor; Mi VERLO Tradicional explica bloqueos de pago, caución o garante en vez de ocultarlos.
+4. Alta de declaración de identidad Tradicional valida URL de retorno antes de reservar la operación pagable.
+5. Corregido el copy engañoso de garante que indicaba «solo QA» en la pantalla de usuario.
+6. Tests Playwright de preflight/documento/firma/privacidad/colas añadidos; no declarar PASS sin observar ejecución CI para el SHA exacto.
+
+## Condiciones de inicio de pruebas humanas (sin ampliar alcance)
+- PR #48 revisada, CI y Preview READY para último SHA, merge controlado a main y producción READY, rollback listo. Las migraciones de tabla Temporarios fueron aplicadas de manera aditiva a QA y producción; NO repetirlas.
+- Verificar real SMTP/Auth de cuenta garante, habilitar sus tres flags de acceso solamente con evidencia de correo real y requisito de cláusula legal. Confirmar correo y Push efectivos para ambos participantes.
+- Signatura: habilitación pilotada y controlada con 2/3 personas independientes; no marcar `SIGNATURA_SIGNER_BINDING_CERTIFIED` ni `SIGNATURA_CONTRACT_IDENTITY_BINDING_CERTIFIED` como «certificado» sin evidencia del proveedor. Primer documento con credenciales reales y consentimiento explícito puede consumir crédito; no reintentar creación si resultado incierto.
+- Mercado Pago: confirmar monto/operación aprobada mediante webhook verificado, sin probar cobros con registros ficticios en producción. PowerMarket requiere participación del operador externo y confirmación de cobro propio.
+- Evidencia requerida: una sesión por rol con captura de estado, IDs privados en registro interno, pago autorizado, webhook verificado, DNI del propio firmante, contrato PDF/certificado/ZIP, descarga desde Mi VERLO, entrega de email+push, pruebas negativas de permisos y duplicados.
+- No reactivar 268 contactos ni publicidad hasta firmar y descargar en producción; sin evidencia real, resultado **NO GO**.
+
+---
+
 # ESTADO DE INTEGRACIÓN SIGNATURA TEMPORARIOS — 01/12/2026 (PR #48 ABIERTA)
 
 - **Alcance contractual firme:** en Temporarios firman propietario e inquilino mediante Signatura con validación biométrica y archivo del PDF, certificado y ZIP; en Tradicionales firman propietario, inquilino y garante cuando corresponda. Aceptación electrónica no sustituye firma.
