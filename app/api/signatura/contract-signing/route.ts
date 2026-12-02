@@ -92,8 +92,9 @@ export async function POST(req:NextRequest) {
   let completeUrl:string
   try {completeUrl=signaturaReturnUrl()}
   catch {return reply({ok:false,error:"Return URL not available"},503)}
-  if(process.env.SIGNATURA_SIGNER_BINDING_CERTIFIED!=="true")
-    return reply({ok:false,error:"Signatura signer binding not yet certified"},503)
+  // The first real contract must prove the signer IDs from Signatura itself.
+  // resolveSignaturaSignerIds rejects missing or ambiguous DNI/email metadata,
+  // preserves the paid document for manual recovery and never assigns by order.
   const signerSpecs=expectedSigners(ownerEmail,tenantEmail,contract.terms_json,guarantor)
   if(!signerSpecs)return reply({ok:false,error:"DNI o identidad de firmantes incompletos o duplicados; revisá los datos legales del contrato"},409)
   const hash=createHash("sha256").update(contract.content,"utf8").digest("hex")

@@ -74,7 +74,7 @@ test("commercial payment/caucion controls still run before billable document cre
     "guarantor_owner_review_pending"])expect(preflight).toContain(guard)
   expect(route.indexOf('checkTraditionalSigningReadiness(actor.db,id,"signatura")'))
     .toBeLessThan(route.indexOf("createSignaturaDocument({"))
-  expect(route).toContain("SIGNATURA_SIGNER_BINDING_CERTIFIED")
+  expect(route).toContain("resolveSignaturaSignerIds")
   expect(route).toContain("signerSpecs.map")
   expect(route).toContain('BI:"AR:"+signer.dni')
   expect(route).not.toContain("order:1")

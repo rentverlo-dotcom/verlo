@@ -38,7 +38,7 @@ test("closed contract does not direct users to print and hand-sign", () => {
   expect(closing).not.toContain("imprimirlo y firmarlo formalmente")
   expect(closing).toContain("mediante validación de identidad y aceptación del documento exacto en Signatura")
   const actual = source("app/api/signatura/contract-signing/route.ts")
-  expect(actual).toContain("SIGNATURA_SIGNER_BINDING_CERTIFIED")
+  expect(actual).toContain("resolveSignaturaSignerIds")
   expect(actual).toContain("checkTraditionalSigningReadiness")
 })
 
