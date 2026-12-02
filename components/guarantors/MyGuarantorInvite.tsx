@@ -38,7 +38,7 @@ export default function MyGuarantorInvite({contracts}:{contracts:Contract[]}) {
       const result=await response.json()
       if(!response.ok)throw new Error(result.error||"No se pudo registrar al garante")
       setRows(r=>[...r,{id:result.guarantorId,full_name:fullName,email,status:"invited"}])
-      setMessage("Garante registrado en QA. El envío real de invitaciones sigue deshabilitado.")
+      setMessage("Garante registrado. La invitación, el acceso a su cuenta y la firma son pasos separados; verificá el estado antes de continuar.")
     }catch(e){setMessage(e instanceof Error?e.message:"Error de registro")}
     finally{setBusy(false)}
   }
@@ -63,6 +63,6 @@ export default function MyGuarantorInvite({contracts}:{contracts:Contract[]}) {
       <button type="submit" disabled={busy||!selected} style={{padding:14,borderRadius:22,background:"#050002",color:"white",cursor:"pointer"}}>{busy?"Registrando…":"Registrar garante"}</button>
     </form>}
     {message&&<p role="status">{message}</p>}
-    <p style={{fontSize:12,color:"#777"}}>Disponible solo para cuentas y correos sintéticos de QA hasta que se certifique ZeptoMail y la firma contractual con Signatura.</p>
+    <p style={{fontSize:12,color:"#777"}}>La invitación no equivale a una firma. El garante debe acceder con su propio correo, presentar la documentación y validar su identidad para firmar.</p>
   </section>
 }
