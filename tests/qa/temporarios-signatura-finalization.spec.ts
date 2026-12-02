@@ -50,7 +50,7 @@ test("temporarios never treats bilateral acceptance as provider-completed contra
   expect(reconcile).toContain("biometricDniMatches")
   expect(reconcile).toContain('status: "completed"')
   expect(reconcile.indexOf("downloadSignaturaEvidence(")).toBeLessThan(reconcile.lastIndexOf('status: "completed"'))
-  expect(source("app/temporarios/contrato/ContractScreen.tsx")).toContain("La firma biométrica mediante Signatura es obligatoria")
+  expect(source("app/temporarios/contrato/ContractScreen.tsx")).toContain("Para finalizar el contrato, ambas partes deberán validar su identidad")
 })
 
 test("temporary contract creation is paid-credit safe and never creates a second document for retries", () => {
