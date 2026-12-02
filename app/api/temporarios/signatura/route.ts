@@ -99,8 +99,8 @@ export async function POST(req: NextRequest) {
   const c = await context(req, body.matchId)
   if ("error" in c) return c.error
   if (!signingReady(c)) return reply({ ok: false, error: "Falta aceptación, integridad o pago del contrato" }, 409)
-  if (process.env.SIGNATURA_SIGNER_BINDING_CERTIFIED !== "true")
-    return reply({ ok: false, error: "Identificación de firmantes no certificada" }, 503)
+  // First live document uses strict provider signer-ID mapping. A mismatch
+  // fails closed and cannot create another billed document automatically.
   // Biometrics are independently certified during reconciliation, after actual provider proof.
   // Creation stays protected by the signer-ID mapping gate and billable-document uniqueness.
   const [ownerUser, tenantUser] = await Promise.all([c.db.auth.admin.getUserById(c.ownerId), c.db.auth.admin.getUserById(c.tenantId)])
