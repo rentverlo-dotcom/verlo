@@ -106,7 +106,7 @@ test("all costly signing gates appear before creation and invalid return cannot 
   const signing = source(base + "route.ts")
   const get = signing.slice(signing.indexOf("export async function GET"), signing.indexOf("export async function POST"))
   expect(source(base + "reconcile/route.ts")).toContain("biometricDniMatches")
-  expect(get).toContain("resolveSignaturaSignerIds")
+  expect(get).toContain("signaturaContractCreationAllowed()")
   expect(signing.indexOf("returnUrl = temporarySignaturaReturnUrl()"))
     .toBeLessThan(signing.indexOf('.insert({ temporary_contract_id:'))
   expect(signing.indexOf("hash !== c.contract.document_sha256"))
