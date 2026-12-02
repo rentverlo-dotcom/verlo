@@ -41,5 +41,5 @@ export function tenantDraftFromForm(form: FormData): DraftResult<TemporaryDemand
     return { ok: false, error: "La estadía debe ser de 1 a 90 noches." }
   if (!(maxTotalBudgetArs > 0) || !Number.isFinite(maxTotalBudgetArs))
     return { ok: false, error: "Ingresá un presupuesto total válido." }
-  return { ok: true, value: { localityKeys, propertyType, propertyTypes: propertyTypes as TemporaryPropertyType[], checkIn, checkOut, maxTotalBudgetArs } }
+  return { ok: true, value: { localityKeys, propertyType: propertyType as TemporaryPropertyType, propertyTypes: propertyTypes as TemporaryPropertyType[], checkIn, checkOut, maxTotalBudgetArs } }
 }
