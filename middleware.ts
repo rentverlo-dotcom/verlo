@@ -40,6 +40,26 @@ export async function middleware(request: NextRequest) {
     return NextResponse.next()
   }
 
+  // Isolated Temporarios Signatura candidate: QA DB only, preview only,
+  // exactly these authenticated endpoints, synthetic @example.com accounts.
+  // No production data or provider actions can be reached from this branch.
+  if (process.env.VERCEL_ENV === 'preview' &&
+      process.env.VERCEL_GIT_COMMIT_REF === 'fix/temporarios-signatura-contracts' &&
+      process.env.NEXT_PUBLIC_SUPABASE_URL === QA_URL &&
+      process.env.SIGNATURA_QA_ENABLED === 'true') {
+    const temporaryQaMethods: Record<string, string[]> = {
+      '/api/temporarios/mine': ['GET'],
+      '/api/temporarios/contracts': ['GET', 'POST'],
+      '/api/temporarios/contracts/pdf': ['GET'],
+      '/api/temporarios/signatura': ['GET', 'POST'],
+      '/api/temporarios/signatura/reconcile': ['POST'],
+      '/api/temporarios/signatura/signed-pdf': ['GET'],
+    }
+    if (temporaryQaMethods[path]?.includes(request.method)) return NextResponse.next()
+    if (path === '/api/webhooks/signatura' && request.method === 'POST' &&
+        process.env.SIGNATURA_WEBHOOK_QA_ENABLED === 'true') return NextResponse.next()
+  }
+
   // Explicit Signatura QA allowlist on the consolidated QA branch.
   // No provider calls from release previews or from any other database.
   if (verified && process.env.VERCEL_ENV === 'preview' &&

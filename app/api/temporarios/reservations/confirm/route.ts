@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server"
 import { createClient } from "@supabase/supabase-js"
 import { authorizeTemporaryWrite } from "@/lib/temporarios/write-auth"
+import { kickTemporaryOperationalNotifications } from "@/lib/temporarios/dispatch-operational-notifications"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -34,5 +35,6 @@ export async function POST(request: Request) {
         detail.includes("property_not_found") || detail.includes("invalid_dates")) return respond(409, { ok: false, error: "Esta reserva todavía no puede confirmarse" })
     return respond(503, { ok: false, error: "No pudimos confirmar la reserva" })
   }
+  if (data?.status === "confirmed") kickTemporaryOperationalNotifications()
   return respond(200, { ok: true, reservation: data })
 }

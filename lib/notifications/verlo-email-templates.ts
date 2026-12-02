@@ -90,6 +90,7 @@ const powermarketOwnerCopy: Record<string, [string, string]> = {
 }
 
 const temporaryCopy: Record<string, [string, string]> = {
+  signature_ready: ["Tu contrato temporario está listo para firmar", "Ingresá a Mis temporarios, abrí tu contrato y validá tu identidad para firmar con Signatura. La aceptación previa no reemplaza esta firma."],
   reservation_confirmed: ["Reserva temporaria confirmada", "La reserva fue confirmada. Revisá los detalles en Mi VERLO."],
   temporary_action_required: ["Tenés una acción pendiente", "Hay una novedad en tu alquiler temporario. Revisá Mi VERLO."],
 }

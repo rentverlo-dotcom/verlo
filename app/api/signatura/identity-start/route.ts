@@ -35,6 +35,11 @@ export async function POST(request: NextRequest) {
     ...(existing.signatura_document_id ? {} : { note: "creation_in_progress_or_needs_review" }),
   })
 
+  // A bad provider return host must fail before reserving a paid identity slot.
+  let returnUrl: string
+  try { returnUrl = signaturaReturnUrl() }
+  catch { return reply({ ok: false, error: "return_url_unavailable" }, 503) }
+
   // The primary key on tenant_user_id serializes concurrent user clicks:
   // only the winner may make a billable Signatura create call.
   const { error: reservationError } = await db
@@ -51,7 +56,7 @@ export async function POST(request: NextRequest) {
     const created = await createSignaturaIdentityInvitation({
       pdf: signaturaEnvironment() === "production"
         ? createProductionIdentityDeclarationPdf() : createQaIdentityDeclarationPdf(),
-      complete_url: signaturaReturnUrl(),
+      complete_url: returnUrl,
     })
     const signer = created.signatures?.[0]
     if (!created.id || !signer?.id || created.signatures?.length !== 1) {
