@@ -22,7 +22,7 @@ export async function GET(request: Request) {
   const db = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } })
   const [p,d,b] = await Promise.all([
     db.from("temporary_properties").select("id,owner_user_id,locality_key,property_type,nightly_price_ars,availability_start,availability_end,max_guests,status").eq("status","published").limit(200),
-    db.from("temporary_demands").select("id,tenant_user_id,locality_keys,property_type,check_in,check_out,max_total_budget_ars,guests,status").eq("status","active").limit(200),
+    db.from("temporary_demands").select("id,tenant_user_id,locality_keys,property_type,property_types,check_in,check_out,max_total_budget_ars,guests,status").eq("status","active").limit(200),
     db.from("temporary_availability_blocks").select("property_id,check_in,check_out").limit(1000),
   ])
   if (p.error || d.error || b.error) return reply(503, { ok:false, error:"No se pudo consultar Temporarios" })
@@ -38,6 +38,7 @@ export async function GET(request: Request) {
     const decision = evaluateTemporaryMatch({
       localityKeys:demand.locality_keys,
       propertyType:demand.property_type as TemporaryPropertyType,
+      propertyTypes:demand.property_types?.length ? demand.property_types as TemporaryPropertyType[] : undefined,
       checkIn:demand.check_in,
       checkOut:demand.check_out,
       maxTotalBudgetArs:Number(demand.max_total_budget_ars),

@@ -1,5 +1,6 @@
 "use client"
 
+import { sortGeorefNames } from "@/lib/georef/spanish-sort"
 import { useEffect, useMemo, useState } from "react"
 
 type Mode = "single" | "multi"
@@ -162,7 +163,7 @@ export default function ArgentinaLocationSelector({
     if (provinceId === "02") {
       setMunicipalities([CABA_MUNICIPALITY])
       setMunicipalityId(CABA_MUNICIPALITY.id)
-      setLocalities(CABA_BARRIOS)
+      setLocalities(sortGeorefNames(CABA_BARRIOS))
       return
     }
 
@@ -171,10 +172,10 @@ export default function ArgentinaLocationSelector({
       .then((response) => response.json())
       .then((data) => {
         setMunicipalities(
-          (data.municipios || []).map((item: any) => ({
+          sortGeorefNames((data.municipios || []).map((item: any) => ({
             id: String(item.id),
             name: item.nombre,
-          }))
+          })))
         )
       })
       .catch(() => setMunicipalities([]))
@@ -190,7 +191,7 @@ export default function ArgentinaLocationSelector({
     }
 
     if (provinceId === "02" && municipalityId === CABA_MUNICIPALITY.id) {
-      setLocalities(CABA_BARRIOS)
+      setLocalities(sortGeorefNames(CABA_BARRIOS))
       return
     }
 
@@ -199,7 +200,7 @@ export default function ArgentinaLocationSelector({
       .then((response) => response.json())
       .then((data) => {
         setLocalities(
-          (data.localidades || []).map((item: any) => ({
+          sortGeorefNames((data.localidades || []).map((item: any) => ({
             id: String(item.id),
             name: item.nombre,
             latitude:
@@ -210,7 +211,7 @@ export default function ArgentinaLocationSelector({
               typeof item?.centroide?.lon === "number"
                 ? item.centroide.lon
                 : null,
-          }))
+          })))
         )
       })
       .catch(() => setLocalities([]))
@@ -281,13 +282,14 @@ export default function ArgentinaLocationSelector({
           required
         >
           <option value="">Provincia</option>
-          {ARG_PROVINCES.map((item) => (
+          {sortGeorefNames(ARG_PROVINCES).map((item) => (
             <option key={item.id} value={item.id}>
               {item.name}
             </option>
           ))}
         </select>
 
+        {provinceId !== "02" && (
         <select
           className="select"
           value={municipalityId}
@@ -304,6 +306,7 @@ export default function ArgentinaLocationSelector({
             </option>
           ))}
         </select>
+        )}
       </div>
 
       <div className="row">

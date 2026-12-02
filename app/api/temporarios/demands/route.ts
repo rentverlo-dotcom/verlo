@@ -7,7 +7,7 @@ export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
 
 const deny = (status: number, error: string) => NextResponse.json({ ok: false, error }, { status, headers: { "Cache-Control": "no-store" } })
-const allowed = new Set(["casa", "departamento", "cabana", "habitacion"])
+const allowed = new Set(["casa", "departamento", "cabana", "habitacion", "ph"])
 const geo = (v: unknown): v is string => typeof v === "string" && /^ar:[a-z0-9:-]{3,120}$/i.test(v)
 const str = (v: unknown, max = 255) => typeof v === "string" ? v.trim().slice(0, max) : ""
 
@@ -27,7 +27,13 @@ export async function POST(request: Request) {
   if (typeof requestKey !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(requestKey))
     return deny(400, "Identificador de solicitud inválido")
   const localityKeys = body.localityKeys
-  const propertyType = body.propertyType
+  const submitted = body.propertyTypes
+  const selectedTypes = submitted === undefined ? [body.propertyType] : submitted
+  if (!Array.isArray(selectedTypes) || selectedTypes.length < 1 || selectedTypes.length > 5 ||
+      !selectedTypes.every(value=>typeof value==="string" && allowed.has(value)))
+    return deny(400,"Elegí uno o varios tipos de propiedad válidos")
+  const propertyTypes = Array.from(new Set(selectedTypes as string[]))
+  const propertyType = propertyTypes[0]
   const checkIn = body.checkIn
   const checkOut = body.checkOut
   const budget = body.maxTotalBudgetArs
@@ -57,7 +63,7 @@ export async function POST(request: Request) {
     request_key: requestKey, tenant_user_id: auth.userId, tenant_full_name: fullName,
     tenant_email: auth.email, tenant_phone: phone,
     locality_keys: Array.from(new Set(localityKeys as string[])),
-    property_type: propertyType, check_in: checkIn, check_out: checkOut,
+    property_type: propertyType, property_types: propertyTypes, check_in: checkIn, check_out: checkOut,
     max_total_budget_ars: budget, status: "active",
   }).select("id").single()
   if (error?.code === "23505") {

@@ -7,7 +7,7 @@ export const dynamic = "force-dynamic"
 
 const deny = (status: number, error: string) => NextResponse.json({ ok: false, error }, { status, headers: { "Cache-Control": "no-store" } })
 const validDate = (v: unknown): v is string => typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v)) && new Date(v).toISOString().slice(0, 10) === v
-const types = new Set(["casa","departamento","cabana","habitacion"])
+const types = new Set(["casa","departamento","cabana","habitacion","ph"])
 const geo = (v: unknown): v is string => typeof v === "string" && /^ar:[a-z0-9:-]{3,120}$/i.test(v)
 const str = (v: unknown, max = 255) => typeof v === "string" ? v.trim().slice(0, max) : ""
 

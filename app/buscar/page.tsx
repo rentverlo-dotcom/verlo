@@ -1,5 +1,6 @@
 "use client"
 
+import { sortGeorefNames } from "@/lib/georef/spanish-sort"
 import { useEffect, useMemo, useState } from "react"
 import { supabase } from "@/lib/supabase/client"
 import VerloBrand from "@/components/VerloBrand"
@@ -189,7 +190,7 @@ export default function Buscar() {
 
   if (draft.province_id === "02") {
   setMunicipalities([CABA_MUNICIPALITY])
-  setNeighborhoods(CABA_BARRIOS)
+  setNeighborhoods(sortGeorefNames(CABA_BARRIOS))
 
   setDraft((prev) => ({
     ...prev,
@@ -214,10 +215,10 @@ export default function Buscar() {
       .then((r) => r.json())
       .then((d) => {
         setMunicipalities(
-          (d.municipios || []).map((m: any) => ({
+          sortGeorefNames((d.municipios || []).map((m: any) => ({
             id: m.id,
             name: m.nombre,
-          }))
+          })))
         )
         setNeighborhoods([])
       })
@@ -240,10 +241,10 @@ export default function Buscar() {
       .then((r) => r.json())
       .then((d) => {
         setNeighborhoods(
-          (d.localidades || []).map((n: any) => ({
+          sortGeorefNames((d.localidades || []).map((n: any) => ({
             id: n.id,
             name: n.nombre,
-          }))
+          })))
         )
       })
       .catch(() => {})
@@ -990,7 +991,8 @@ function back() {
                         </select>
                       </div>
 
-                      <div className="field">
+                      {draft.province_id !== "02" && (
+<div className="field">
                         <label>Ciudad / municipio</label>
                         <select
                           className="select"
@@ -1012,6 +1014,7 @@ function back() {
                           ))}
                         </select>
                       </div>
+)}
 
                       <div className="field">
                         <label>Localidad / barrio</label>
