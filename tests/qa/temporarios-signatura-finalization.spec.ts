@@ -152,3 +152,11 @@ test("reservation and Signatura trigger immediate email+push only after DB commi
     .toBeGreaterThan(signing.indexOf("temporary_notification_outbox"))
   expect(signing).toContain('event_key: "temporary:signature_ready:"')
 })
+
+test("production incident monitor detects unresolved temporary and traditional Signatura evidence", () => {
+  const monitor = source("app/api/cron/operations-health/route.ts")
+  expect(monitor).toContain('.from("signatura_contract_signings")')
+  expect(monitor).toContain('.from("signatura_temporary_contract_signings")')
+  expect(monitor).toContain('"reconciliation_required"')
+  expect(monitor).toContain("signature_evidence_stalled")
+})
