@@ -79,14 +79,14 @@ export default function MySignaturaContractSigning({contracts,canPrepare=true}:{
   const blockedReasons: Record<string,string> = {
     both_parties_not_agreed:"Falta aceptar el contrato por ambas partes.",
     match_not_eligible:"Falta completar las decisiones posteriores a la visita.",
-    rental_payment_link_unavailable:"Falta vincular el contrato con la operación de alquiler.",
+    rental_payment_link_unavailable:"Estamos verificando los datos de tu alquiler.",
     verlo_payment_not_verified:"Falta confirmar el pago del servicio VERLO.",
-    caucion_payment_not_confirmed:"PowerMarket todavía no confirmó el pago de la caución.",
+    caucion_payment_not_confirmed:"Estamos esperando la confirmación del pago de tu garantía de alquiler.",
     guarantor_acceptance_pending:"Falta la aceptación del garante.",
     guarantor_owner_review_pending:"Falta la aprobación de la documentación del garante.",
-    guarantor_signature_flow_pending:"Falta preparar la firma con garante.",
+    guarantor_signature_flow_pending:"Estamos preparando el contrato para que también pueda firmarlo tu garante.",
     caucion_expired:"La precalificación de caución venció.",
-    ambiguous_caucion:"El expediente de caución necesita revisión.",
+    ambiguous_caucion:"Estamos revisando tu solicitud de garantía.",
   }
   if(!items.length)return null
   return <section style={{padding:20,border:"1px solid #e8dfe1",borderRadius:16,background:"white",margin:"18px 0",color:"#050002"}}>
@@ -99,7 +99,7 @@ export default function MySignaturaContractSigning({contracts,canPrepare=true}:{
     <p>La validación de identidad y firma se realiza en el sitio seguro de Signatura. Al terminar, regresá a Mi VERLO.</p>
     {items.map(item=><div key={item.id} style={{margin:"12px 0",padding:"12px 0",borderTop:"1px solid #eee"}}>
       <p>Tu contrato: {item.status==="completed"?"firmado":item.status==="ready"?"listo para preparar":item.status==="pending"?"pendiente de firmas":item.status==="blocked"?"pendiente de requisitos":"requiere revisión"}</p>
-      {item.status==="blocked"&&<p role="status">{blockedReasons[item.reason||""]||"Faltan requisitos comerciales o de validación para habilitar la firma."}</p>}
+      {item.status==="blocked"&&<p role="status">{blockedReasons[item.reason||""]||"Estamos verificando los requisitos de tu contrato antes de habilitar la firma."}</p>}
       {item.signingUrl&&<a href={item.signingUrl} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer"
         style={{display:"inline-block",background:"#050002",color:"white",padding:"12px 18px",borderRadius:22,textDecoration:"none"}}>Validar identidad y firmar</a>}
       {item.status==="pending"&&<button type="button" onClick={()=>void reconcile(item.id)} disabled={busy===item.id}
@@ -114,7 +114,7 @@ export default function MySignaturaContractSigning({contracts,canPrepare=true}:{
         style={{background:"#050002",color:"white",padding:"12px 18px",borderRadius:22,cursor:"pointer"}}>
         {busy===item.id?"Preparando…":"Preparar firma"}
       </button>}
-      {item.status==="manual_review_required"&&<p>Una operación quedó pendiente de conciliación; VERLO no volverá a cobrar ni crear el documento automáticamente.</p>}
+      {item.status==="manual_review_required"&&<p>Estamos revisando tu firma. No necesitás repetirla ni iniciar otra solicitud.</p>}
     </div>)}
     {error&&<p role="alert" style={{color:"#892b40"}}>{error}</p>}
   </section>

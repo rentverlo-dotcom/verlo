@@ -37,11 +37,11 @@ export default function ContractScreen(){
  }
  async function beginSigning(){setBusy(true);setMessage("");try{
   await signaturaCall("POST")
-  await load();setMessage("Documento creado en Signatura. Cada parte debe firmar desde su cuenta.")
+  await load();setMessage("Tu contrato está listo para firmar. Cada persona debe ingresar con su propia cuenta y validar su identidad.")
  }catch(e){setMessage(e instanceof Error?e.message:"Firma no disponible")}finally{setBusy(false)}}
  async function reconcileSigning(){setBusy(true);setMessage("");try{
   const outcome=await signaturaCall("POST",true);await load()
-  setMessage(outcome.status==="completed"?"Firmas verificadas y contrato archivado.":"Verificación pendiente: "+(outcome.reason||outcome.status))
+  setMessage(outcome.status==="completed"?"Firmas verificadas y contrato archivado.":"Estamos comprobando las firmas. Si ya firmaste, no necesitás repetirlo.")
  }catch(e){setMessage(e instanceof Error?e.message:"Verificación no disponible")}finally{setBusy(false)}}
  async function load(){try{
   setData(await call("GET"))
@@ -112,8 +112,8 @@ export default function ContractScreen(){
  <p><strong>Propietario:</strong> {contract.owner_agreed_at?"Aceptado":"Pendiente"} · <strong>Inquilino:</strong> {contract.tenant_agreed_at?"Aceptado":"Pendiente"}</p>
  {contract.status!=="agreed"&&!(data?.role==="owner"?contract.owner_agreed_at:contract.tenant_agreed_at)&&<button style={button} disabled={busy} onClick={()=>void submit("accept")}>{busy?"Guardando...":"Leí y acepto este contrato"}</button>}
  {contract.status==="agreed"&&<>
- <strong>Ambas partes aceptaron el documento. La firma biométrica mediante Signatura es obligatoria para finalizarlo.</strong>
- <p><strong>Signatura:</strong> {signing?.status==="completed"?"Firmado por ambas partes y archivado":signing?.status==="pending"?"Firma en curso":signing?.status==="ready"?"Listo para iniciar firma":signing?.status==="manual_review_required"?"Requiere revisión manual":signing?.status==="unavailable"?"No pudimos consultar Signatura":signing?.reason==="signature_not_enabled"?"Firma Signatura aún deshabilitada":signing?.reason==="contract_or_payment_pending"?"Faltan pago o aceptaciones":"Pendiente de habilitación/verificación"}</p>
+ <strong>Ambas partes aceptaron el documento. Para finalizar el contrato, ambas partes deberán validar su identidad y firmar de forma electrónica.</strong>
+ <p><strong>Signatura:</strong> {signing?.status==="completed"?"Firmado por ambas partes y archivado":signing?.status==="pending"?"Firma en curso":signing?.status==="ready"?"Listo para iniciar firma":signing?.status==="manual_review_required"?"Estamos revisando tu firma. No necesitás repetirla.":signing?.status==="unavailable"?"No pudimos consultar Signatura":signing?.reason==="signature_not_enabled"?"Estamos preparando tu firma digital.":signing?.reason==="contract_or_payment_pending"?"Falta confirmar el pago o la aceptación de ambas partes.":"Estamos verificando los requisitos para firmar."}</p>
  {signing?.status==="ready"&&<button style={button} disabled={busy} onClick={()=>void beginSigning()}>{busy?"Preparando...":"Iniciar firma con Signatura"}</button>}
  {signing?.status==="pending"&&signing.signingUrl&&<a href={signing.signingUrl} target="_blank" rel="noopener noreferrer" style={button}>Validar identidad y firmar en Signatura</a>}
  {signing?.status==="completed"&&<button style={button} disabled={busy} onClick={()=>void downloadSignedPdf()}>Descargar contrato firmado por ambas partes</button>}
