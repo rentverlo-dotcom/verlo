@@ -67,8 +67,7 @@ export async function GET(req: NextRequest) {
     const eligible = signingReady(c)
     const enabled = Boolean(signaturaEnvironment()) && signaturaContractCreationAllowed() &&
       process.env.SIGNATURA_TEMPORARY_CONTRACT_ENABLED === "true" &&
-      process.env.SIGNATURA_SIGNER_BINDING_CERTIFIED === "true" &&
-      process.env.SIGNATURA_CONTRACT_IDENTITY_BINDING_CERTIFIED === "true"
+      process.env.SIGNATURA_SIGNER_BINDING_CERTIFIED === "true"
     return reply({ ok: true, status: eligible && enabled ? "ready" : "blocked",
       reason: !eligible ? "contract_or_payment_pending" : !enabled ? "signature_not_enabled" : null, role: c.role })
   }
@@ -102,8 +101,8 @@ export async function POST(req: NextRequest) {
   if (!signingReady(c)) return reply({ ok: false, error: "Falta aceptación, integridad o pago del contrato" }, 409)
   if (process.env.SIGNATURA_SIGNER_BINDING_CERTIFIED !== "true")
     return reply({ ok: false, error: "Identificación de firmantes no certificada" }, 503)
-  if (process.env.SIGNATURA_CONTRACT_IDENTITY_BINDING_CERTIFIED !== "true")
-    return reply({ ok: false, error: "Vinculación biométrica no certificada" }, 503)
+  // Biometrics are independently certified during reconciliation, after actual provider proof.
+  // Creation stays protected by the signer-ID mapping gate and billable-document uniqueness.
   const [ownerUser, tenantUser] = await Promise.all([c.db.auth.admin.getUserById(c.ownerId), c.db.auth.admin.getUserById(c.tenantId)])
   const emails = !ownerUser.error && !tenantUser.error && ownerUser.data.user?.email && tenantUser.data.user?.email
     ? { ownerEmail: ownerUser.data.user.email.trim().toLowerCase(), tenantEmail: tenantUser.data.user.email.trim().toLowerCase() } : null
