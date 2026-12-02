@@ -5,6 +5,7 @@ import { authorizeTemporaryWrite } from "@/lib/temporarios/write-auth"
 import { signaturaEnvironment, signaturaContractCreationAllowed, temporarySignaturaReturnUrl } from "@/lib/signatura/availability"
 import { createSignaturaDocument, getSignaturaDocument, getSignaturaSigningUrl } from "@/lib/signatura/client"
 import { expectedSigners, resolveSignaturaSignerIds } from "@/lib/signatura/contract-identity"
+import { kickTemporaryOperationalNotifications } from "@/lib/temporarios/dispatch-operational-notifications"
 import { createTemporaryContractPdf, verifyTemporaryContractText } from "@/lib/temporarios/contract-pdf"
 
 export const runtime = "nodejs"
@@ -176,6 +177,7 @@ export async function POST(req: NextRequest) {
         })
       }
     }
+    kickTemporaryOperationalNotifications()
     return reply({ ok: true, status: "pending" }, 201)
   } catch {
     return reply({ ok: false, error: "Resultado del proveedor incierto; no repetir el cargo" }, 503)
