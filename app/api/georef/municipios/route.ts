@@ -1,3 +1,4 @@
+import { sortGeorefApi } from "@/lib/georef/spanish-sort"
 import { NextResponse } from "next/server"
 
 export async function GET(req: Request) {
@@ -14,11 +15,12 @@ export async function GET(req: Request) {
   const data = await upstream.json()
   if (useDepartments) {
     return NextResponse.json({
-      municipios: (data.departamentos || []).map((d: any) => ({
+      municipios: sortGeorefApi((data.departamentos || []).map((d: any) => ({
         id: "dept:" + String(d.id),
         nombre: d.nombre,
-      })),
+      })))
     })
   }
+  if (Array.isArray(data.municipios)) data.municipios = sortGeorefApi(data.municipios)
   return NextResponse.json(data)
 }
