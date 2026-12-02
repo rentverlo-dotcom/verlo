@@ -236,7 +236,7 @@ test("paid Signatura creation is gated and uses trusted return URLs",()=>{
   const route=source("app/api/signatura/contract-signing/route.ts")
   const gate=source("lib/signatura/availability.ts")
   expect(route).toContain("signaturaContractCreationAllowed()")
-  expect(route).toContain("SIGNATURA_SIGNER_BINDING_CERTIFIED")
+  expect(route).toContain("resolveSignaturaSignerIds")
   expect(gate).toContain("SIGNATURA_CONTRACT_QA_ENABLED")
   expect(gate).toContain("SIGNATURA_CONTRACT_PRODUCTION_ENABLED")
   expect(gate).toContain("https://verlo.lat/mi-verlo")
