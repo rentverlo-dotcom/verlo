@@ -28,6 +28,7 @@ type TenantLeadRow = {
   phone_normalized: string | null
   neighborhood_slugs: string[] | null
   desired_property_type: string | null
+  desired_property_types: string[] | null
   desired_rooms: string | null
   budget_max: number | null
   move_timing: string | null
@@ -79,6 +80,7 @@ type MatchableLead = {
   neighborhood_slug: string | null
 
   desired_property_type: string | null
+  desired_property_types: string[] | null
   property_type: string | null
 
   desired_rooms: string | null
@@ -765,8 +767,10 @@ function getLeadTags(
 
 function isPropertyTypeCompatible(
   tenantType: string | null,
-  ownerType: string | null
+  ownerType: string | null,
+  tenantTypes?: string[] | null
 ) {
+  if (tenantTypes?.length) return Boolean(ownerType && tenantTypes.some(type=>normalizeText(type)===normalizeText(ownerType)))
   if (
     !tenantType ||
     !ownerType
@@ -2463,8 +2467,11 @@ async function createLeadMatches({
             const typeOk =
               isPropertyTypeCompatible(
                 lead.desired_property_type,
-                ownerLead.property_type
+                ownerLead.property_type,
+                lead.desired_property_types
               )
+
+            if (lead.desired_property_types?.length && !typeOk) return null
 
             const roomsOk =
               isRoomsCompatible(
@@ -2702,6 +2709,7 @@ async function createLeadMatches({
           phone_normalized,
           neighborhood_slugs,
           desired_property_type,
+          desired_property_types,
           desired_rooms,
           budget_max,
           move_timing,
@@ -2888,8 +2896,11 @@ async function createLeadMatches({
             const typeOk =
               isPropertyTypeCompatible(
                 tenantLead.desired_property_type,
-                lead.property_type
+                lead.property_type,
+                tenantLead.desired_property_types
               )
+
+            if (tenantLead.desired_property_types?.length && !typeOk) return null
 
             const roomsOk =
               isRoomsCompatible(
@@ -3318,12 +3329,19 @@ export async function POST(
       return NextResponse.json({ok:false,error:"Expensas inválidas"}, {status:400});
     }
 
-    const desired_property_type =
-      clean(
-        body.verlo_property_type ||
-          body.desired_property_type
-      ) ||
-      null
+    const legacyDesiredType = clean(body.verlo_property_type || body.desired_property_type) || null
+    const submittedTypes: unknown = body.desired_property_types
+    const allowedTypes = new Set(["Departamento","Casa","PH","Local","Oficina","Habitación","Otro"])
+    if (submittedTypes !== undefined && (
+      role !== "tenant" || !Array.isArray(submittedTypes) ||
+      submittedTypes.length < 1 || submittedTypes.length > allowedTypes.size ||
+      submittedTypes.some(type=>typeof type!=="string" || !allowedTypes.has(type))
+    )) return NextResponse.json({ok:false,error:"Elegí tipos de propiedad válidos."},{status:400})
+    const desired_property_types: string[] | null =
+      role === "tenant" && Array.isArray(submittedTypes)
+        ? Array.from(new Set(submittedTypes as string[]))
+        : null
+    const desired_property_type = desired_property_types?.[0] || legacyDesiredType
 
     const desired_rooms =
       clean(
@@ -3980,6 +3998,7 @@ const leadPayload = {
   ...(role === "owner" ? { expenses_amount } : {}),
 
   desired_property_type,
+  desired_property_types,
   desired_rooms,
 
   budget_range,
@@ -4172,6 +4191,7 @@ if (
           neighborhood_slug,
 
           desired_property_type,
+          desired_property_types,
           property_type,
 
           desired_rooms,
