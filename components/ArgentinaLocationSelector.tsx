@@ -282,7 +282,7 @@ export default function ArgentinaLocationSelector({
           required
         >
           <option value="">Provincia</option>
-          {ARG_PROVINCES.map((item) => (
+          {sortGeorefNames(ARG_PROVINCES).map((item) => (
             <option key={item.id} value={item.id}>
               {item.name}
             </option>
