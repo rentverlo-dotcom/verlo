@@ -57,15 +57,16 @@ export default function TemporaryTenantDraft() {
     <form onSubmit={event => { event.preventDefault(); void save(event.currentTarget) }} style={{ display: "grid", gap: 20 }}>
       <div aria-hidden="true" style={{position:"absolute",left:"-10000px",height:1,width:1,overflow:"hidden"}}><label>Dejá este campo vacío<input name="website" type="text" tabIndex={-1} autoComplete="off" /></label></div>
       <p style={{ fontSize: 14, margin: 0 }}>Elegí dónde querés alojarte y las fechas de tu viaje.</p>
-      <label style={fieldLabel}>Tipo de propiedad
-        <select name="propertyType" style={field} defaultValue="" required>
-          <option value="" disabled>Elegí una opción</option>
-          <option value="casa">Casa</option>
-          <option value="departamento">Departamento</option>
-          <option value="cabana">Cabaña</option>
-          <option value="habitacion">Habitación</option>
-        </select>
-      </label>
+      <fieldset style={{...fieldLabel,border:0,padding:0,margin:0}}>
+        <legend style={{fontWeight:800,marginBottom:8}}>Tipo de propiedad (elegí uno o varios)</legend>
+        <div style={{display:"flex",flexWrap:"wrap",gap:14}}>
+          {[["casa","Casa"],["departamento","Departamento"],["ph","PH"],["cabana","Cabaña"],["habitacion","Habitación"]].map(([value,label])=>(
+            <label key={value} style={{display:"inline-flex",alignItems:"center",gap:7}}>
+              <input type="checkbox" name="propertyTypes" value={value} />{label}
+            </label>
+          ))}
+        </div>
+      </fieldset>
       <div style={fieldLabel}>Zonas donde buscás (Georef)
         <ArgentinaLocationSelector mode="multi" className="temporary-georef" labelName="temporary_locations_labels" keyName="temporary_locations_keys" dataName="temporary_locations_data" initialSeoSlug={seoZone} />
       </div>

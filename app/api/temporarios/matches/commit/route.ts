@@ -24,7 +24,7 @@ export async function POST(request:Request) {
   const db=createClient(url,secret,{auth:{persistSession:false,autoRefreshToken:false}})
   const [p,d,b,existing]=await Promise.all([
     db.from("temporary_properties").select("id,owner_user_id,locality_key,property_type,nightly_price_ars,availability_start,availability_end,max_guests,status").eq("id",body.propertyId).single(),
-    db.from("temporary_demands").select("id,tenant_user_id,locality_keys,property_type,check_in,check_out,max_total_budget_ars,guests,status").eq("id",body.demandId).single(),
+    db.from("temporary_demands").select("id,tenant_user_id,locality_keys,property_type,property_types,check_in,check_out,max_total_budget_ars,guests,status").eq("id",body.demandId).single(),
     db.from("temporary_availability_blocks").select("check_in,check_out").eq("property_id",body.propertyId).limit(500),
     db.from("temporary_matches").select("id").eq("property_id",body.propertyId).eq("demand_id",body.demandId).maybeSingle(),
   ])
@@ -42,6 +42,7 @@ export async function POST(request:Request) {
     return reply(409,{ok:false,error:"Demasiados bloqueos para verificar la disponibilidad"})
   const decision=evaluateTemporaryMatch({
     localityKeys:d.data.locality_keys,propertyType:d.data.property_type as TemporaryPropertyType,
+    propertyTypes:d.data.property_types?.length ? d.data.property_types as TemporaryPropertyType[] : undefined,
     checkIn:d.data.check_in,checkOut:d.data.check_out,maxTotalBudgetArs:Number(d.data.max_total_budget_ars),guests:d.data.guests,
   },{
     localityKey:p.data.locality_key,propertyType:p.data.property_type as TemporaryPropertyType,

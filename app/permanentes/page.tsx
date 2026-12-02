@@ -2563,12 +2563,10 @@ export default function PageDePrueba() {
 
       expenses_amount: String(formData.get("expenses_amount") || "").trim(),
 
-      desired_property_type:
-        String(
-          formData.get(
-            "desired_property_type"
-          ) || ""
-        ).trim(),
+      desired_property_type: String(formData.getAll("desired_property_types")[0] || "").trim(),
+      desired_property_types: path === "tenant"
+        ? Array.from(new Set(formData.getAll("desired_property_types").map(String)))
+        : undefined,
 
       desired_rooms:
         String(
@@ -3835,38 +3833,17 @@ export default function PageDePrueba() {
                   </div>
 
                   <div className="row">
-                    <select
-                      className="select"
-                      name="desired_property_type"
-                      required
-                      defaultValue=""
-                    >
-                      <option
-                        value=""
-                        disabled
-                      >
-                        Tipo de propiedad
-                      </option>
-
-                      {PROPERTY_TYPES.map(
-                        (
-                          propertyType
-                        ) => (
-                          <option
-                            key={
-                              propertyType
-                            }
-                            value={
-                              propertyType
-                            }
-                          >
-                            {
-                              propertyType
-                            }
-                          </option>
-                        )
-                      )}
-                    </select>
+                    <fieldset style={{border:0,margin:0,padding:0,width:"100%"}}>
+                      <legend style={{fontWeight:800,marginBottom:8}}>Tipos de propiedad (elegí uno o varios)</legend>
+                      <div style={{display:"flex",flexWrap:"wrap",gap:12}}>
+                        {PROPERTY_TYPES.map(propertyType=>(
+                          <label key={propertyType} style={{display:"inline-flex",alignItems:"center",gap:7}}>
+                            <input type="checkbox" name="desired_property_types" value={propertyType} />
+                            {propertyType}
+                          </label>
+                        ))}
+                      </div>
+                    </fieldset>
 
                     <select
                       className="select"

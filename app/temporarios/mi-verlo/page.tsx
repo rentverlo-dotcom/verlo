@@ -11,11 +11,11 @@ import VerloBrand from "@/components/VerloBrand"
 import {trackPostHog} from "@/lib/posthog-client"
 import { shell, container, nav, navInner, panel, button } from "../brand"
 
-const typeName=(value:string)=>({casa:"Casa",departamento:"Departamento",cabana:"Cabaña",habitacion:"Habitación"} as Record<string,string>)[value]||"Alojamiento"
+const typeName=(value:string)=>({casa:"Casa",departamento:"Departamento",cabana:"Cabaña",habitacion:"Habitación",ph:"PH"} as Record<string,string>)[value]||"Alojamiento"
 const stateName=(value:string)=>({draft:"Borrador",published:"Publicada",active:"Activa",new:"Nueva coincidencia",accepted:"Ambos aceptaron",rejected:"Rechazada",paused:"Pausada",archived:"Archivada"} as Record<string,string>)[value]||"En proceso"
 const displayDate=(value:string)=>{const parts=value.split("-");return parts.length===3?parts[2]+"/"+parts[1]+"/"+parts[0]:value}
 type Property = {id:string;locality_label:string;property_type:string;nightly_price_ars:number;availability_start:string;availability_end:string;status:string}
-type Demand = {id:string;locality_keys:string[];property_type:string;check_in:string;check_out:string;max_total_budget_ars:number;status:string}
+type Demand = {id:string;locality_keys:string[];property_type:string;property_types?:string[]|null;check_in:string;check_out:string;max_total_budget_ars:number;status:string}
 type Match = {id:string;property_id:string;demand_id:string;check_in:string;check_out:string;agreed_total_ars:number;status:string;owner_decision:string;tenant_decision:string;temporary_properties?:{locality_label:string;property_type:string;nightly_price_ars?:number;title?:string;description?:string;public_location_reference?:string;max_guests?:number}|null}
 type Reservation={id:string;match_id:string;status:string;agreed_terms_owner_at:string|null;agreed_terms_tenant_at:string|null}
 type Mine = {ok:true;properties:Property[];demands:Demand[];ownerMatches:Match[];tenantMatches:Match[];reservations:Reservation[];media:Array<{id:string;property_id:string;mime_type:string}>} | {ok:false;error:string}
@@ -125,7 +125,7 @@ export default function MyTemporaries() {
           {result.ownerMatches.length ? result.ownerMatches.map(m=><LodgingMatchCard key={m.id} match={m} photos={result.media.filter(x=>x.property_id===m.property_id)} role="owner" reservation={result.reservations.find(x=>x.match_id===m.id)} onRefresh={()=>setRefresh(v=>v+1)} onDecision={(id,r,d)=>void decide(id,r,d)} disabled={Boolean(deciding)}/>) : <p>Aún no hay coincidencias para tus propiedades.</p>}
           <h2>Mis búsquedas ({result.demands.length})</h2>
           {result.demands.length ? result.demands.map(d=><article key={d.id} style={{padding:18,marginBottom:12,background:"#fff",borderRadius:16}}>
-            <strong>{typeName(d.property_type)}</strong>
+            <strong>{(d.property_types?.length ? d.property_types : [d.property_type]).map(typeName).join(" · ")}</strong>
             <p>{displayDate(d.check_in)} al {displayDate(d.check_out)} · Presupuesto {Number(d.max_total_budget_ars).toLocaleString("es-AR",{style:"currency",currency:"ARS"})}</p>
             <p>Estado: {stateName(d.status)}</p>
           </article>) : <p>Todavía no tenés búsquedas temporarias registradas.</p>}

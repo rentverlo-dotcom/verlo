@@ -4,10 +4,11 @@
  * Dates are local stay dates encoded as YYYY-MM-DD; checkout is exclusive.
  */
 export type Stay = { checkIn: string; checkOut: string }
-export type TemporaryPropertyType = "casa" | "departamento" | "cabana" | "habitacion"
+export type TemporaryPropertyType = "casa" | "departamento" | "cabana" | "habitacion" | "ph"
 export type TemporaryDemand = Stay & {
   localityKeys: string[]
   propertyType: TemporaryPropertyType
+  propertyTypes?: TemporaryPropertyType[]
   maxTotalBudgetArs: number
   guests?: number | null
 }
@@ -70,7 +71,7 @@ export function evaluateTemporaryMatch(
   // Compare stable Georef IDs, never user-entered locality names.
   if (!property.localityKey || !demand.localityKeys?.includes(property.localityKey))
     return { compatible: false, reason: "different_locality" }
-  if (demand.propertyType !== property.propertyType)
+  if (!(demand.propertyTypes?.length ? demand.propertyTypes.includes(property.propertyType) : demand.propertyType === property.propertyType))
     return { compatible: false, reason: "different_property_type" }
 
   const start = dayIndex(demand.checkIn)
