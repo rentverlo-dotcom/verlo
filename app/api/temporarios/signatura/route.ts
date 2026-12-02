@@ -67,8 +67,7 @@ export async function GET(req: NextRequest) {
   if (!signing) {
     const eligible = signingReady(c)
     const enabled = Boolean(signaturaEnvironment()) && signaturaContractCreationAllowed() &&
-      process.env.SIGNATURA_TEMPORARY_CONTRACT_ENABLED === "true" &&
-      process.env.SIGNATURA_SIGNER_BINDING_CERTIFIED === "true"
+      process.env.SIGNATURA_TEMPORARY_CONTRACT_ENABLED === "true"
     return reply({ ok: true, status: eligible && enabled ? "ready" : "blocked",
       reason: !eligible ? "contract_or_payment_pending" : !enabled ? "signature_not_enabled" : null, role: c.role })
   }
