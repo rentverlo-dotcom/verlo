@@ -31,7 +31,7 @@ async function handle(request:NextRequest,send:boolean){
       if(subError)throw new Error("Subscriptions unavailable")
       if(!subs?.length){status="no_subscription";reason="No active push subscriptions"}
       else{
-        const body=event.event_type==="reservation_confirmed"?"Tu reserva de VERLO fue confirmada":"Tenés una acción pendiente en VERLO Temporarios"
+        const body=event.event_type==="reservation_confirmed"?"Tu reserva de VERLO fue confirmada":event.event_type==="match_created"?"Tenés una nueva coincidencia en VERLO Temporarios":"Tenés una acción pendiente en VERLO Temporarios"
         let successes=0
         for(const sub of subs){
           try{
