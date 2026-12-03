@@ -38,7 +38,9 @@ export default function MyGuarantorInvite({contracts}:{contracts:Contract[]}) {
       const result=await response.json()
       if(!response.ok)throw new Error(result.error||"No se pudo registrar al garante")
       setRows(r=>[...r,{id:result.guarantorId,full_name:fullName,email,status:"invited"}])
-      setMessage("Garante registrado. La invitación, el acceso a su cuenta y la firma son pasos separados; verificá el estado antes de continuar.")
+      setMessage(result.invitationEmail === "queued" ?
+        "Garante registrado. Invitación encolada para envío; verificá la recepción antes de continuar." :
+        "Garante registrado, pero el correo de invitación no pudo quedar en cola. No avances hasta resolver el envío.")
     }catch(e){setMessage(e instanceof Error?e.message:"Error de registro")}
     finally{setBusy(false)}
   }
