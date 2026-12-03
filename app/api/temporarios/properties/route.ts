@@ -65,12 +65,12 @@ export async function POST(request: Request) {
     owner_phone: phone, locality_key: localityKey, locality_label: localityLabel,
     public_location_reference: reference || null, property_type: propertyType,
     nightly_price_ars: price, availability_start: start, availability_end: end,
-    deposit_required: depositRequired, status: "draft",
+    deposit_required: depositRequired, status: "published",
   }).select("id").single()
   if (error?.code === "23505") {
     const previous = await db.from("temporary_properties").select("id").eq("owner_user_id",auth.userId).eq("request_key",requestKey).maybeSingle()
     if (previous.data?.id) return NextResponse.json({ok:true,id:previous.data.id,reused:true},{status:200,headers:{"Cache-Control":"no-store"}})
   }
   if (error || !data) return deny(500, "No se pudo crear el borrador")
-  return NextResponse.json({ ok: true, id: data.id, status: "draft" }, { status: 201, headers: { "Cache-Control": "no-store" } })
+  return NextResponse.json({ ok: true, id: data.id, status: "published" }, { status: 201, headers: { "Cache-Control": "no-store" } })
 }
