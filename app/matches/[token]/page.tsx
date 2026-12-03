@@ -11,6 +11,7 @@ import {
 } from "next/navigation"
 
 import VerloBrand from "@/components/VerloBrand"
+import { supabase } from "@/lib/supabase/client"
 import PushSubscribeByTokenButton from "@/components/PushSubscribeByTokenButton"
 import { identifyPostHog, trackPostHog } from "@/lib/posthog-client"
 
@@ -490,6 +491,44 @@ export default function MatchesPage() {
     )
   }
 
+  // Me interesa begins Signatura identity validation, never the legacy document upload.
+  async function openSignaturaValidation() {
+    const { data: { session } } = await supabase.auth.getSession()
+    if (!session) {
+      router.push("/login?next=%2Fmi-verlo")
+      return
+    }
+    const headers = { Authorization: "Bearer " + session.access_token }
+    const statusRes = await fetch("/api/signatura/identity-status", { headers, cache: "no-store" })
+    const status = await statusRes.json().catch(() => ({}))
+    if (!statusRes.ok || !status.ok) throw new Error("No pudimos consultar la validación de Signatura.")
+    if (status.status === "verified") {
+      router.push("/mi-verlo")
+      return
+    }
+    let signingUrl: unknown = null
+    if (status.status === "not_started") {
+      const res = await fetch("/api/signatura/identity-start", {
+        method: "POST", headers: { ...headers, "Content-Type": "application/json" },
+        body: JSON.stringify({ acknowledged: true }), cache: "no-store",
+      })
+      const response = await res.json().catch(() => ({}))
+      if (!res.ok || !response.ok) throw new Error("Signatura no pudo iniciar la validación. Revisá Mi VERLO antes de repetirla.")
+      signingUrl = response.signing_url
+      if (response.status === "verified") { router.push("/mi-verlo"); return }
+    }
+    if (!signingUrl) {
+      const res = await fetch("/api/signatura/my-signing-url", { headers, cache: "no-store" })
+      const response = await res.json().catch(() => ({}))
+      if (!res.ok || !response.ok) throw new Error("Tu validación está pendiente. Continuá desde Mi VERLO.")
+      signingUrl = response.signing_url
+    }
+    const target = new URL(String(signingUrl))
+    if (target.protocol !== "https:" || (target.hostname !== "signatura.co" && !target.hostname.endsWith(".signatura.co")) || target.username || target.password)
+      throw new Error("Signatura devolvió un enlace no autorizado.")
+    window.location.assign(target.toString())
+  }
+
   async function continueFlow() {
     if (
       selected.length ===
@@ -619,9 +658,9 @@ export default function MatchesPage() {
             .join(",")
         )
 
-        router.push(
-          `${verificationUrl.pathname}${verificationUrl.search}`
-        )
+        // The old /tenant/validacion page accepts self-uploaded photos.
+        // Interest explicitly starts a provider-controlled biometric flow.
+        await openSignaturaValidation()
 
         return
       }
@@ -836,9 +875,7 @@ export default function MatchesPage() {
                       }
                     }}
                     onContinueValidation={() =>
-                      router.push(
-                        `/tenant/validacion/${encodeURIComponent(token)}?matches=${encodeURIComponent(match.id)}`
-                      )
+                      void openSignaturaValidation().catch((error) => setError(error instanceof Error ? error.message : "No pudimos abrir Signatura."))
                     }
                   />
                 )
@@ -1156,7 +1193,7 @@ function PropertyCard({
             <span>
               {match.tenant_verified
                 ? "Le avisamos al propietario. Tu documentación está cargada y ya puede revisar tu perfil."
-                : "Le avisamos al propietario que te interesa. Completá la validación para presentar tu perfil."}
+                : "Tu interés está guardado. Completá la validación biométrica mediante Signatura para presentar tu perfil al propietario."}
             </span>
 
             {!match.tenant_verified && (
