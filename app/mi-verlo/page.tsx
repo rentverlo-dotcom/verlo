@@ -1959,6 +1959,10 @@ function humanize(
 
       both:
         "Inquilino y propietario",
+      other: "Otra garantía",
+      property_guarantee: "Garantía propietaria",
+      surety_insurance: "Seguro de caución",
+      salary_guarantors: "Garantes con recibo de sueldo",
     }
 
   if (
@@ -2039,9 +2043,8 @@ function getCardTitle(
     "tenant"
   ) {
     const place =
-      counterpart
-        .neighborhood_slug ||
       counterpart.zone ||
+      counterpart.neighborhood_slug ||
       counterpart.area_macro
 
     const property =
@@ -2926,9 +2929,8 @@ export default function MiVerloPage() {
 
                       <strong>
                         {humanize(
-                          owner
-                            .neighborhood ||
-                          owner.zone
+                          owner.zone ||
+                          owner.neighborhood
                         )}
                       </strong>
                     </div>
