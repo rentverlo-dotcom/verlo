@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
+import { createHash, randomBytes } from "node:crypto"
 import { getGuarantorActor, canonicalEmail, isSyntheticGuarantorEmail } from "@/lib/guarantors/auth"
-import { enqueueVerloEmailSafely } from "@/lib/notifications/verlo-email-outbox"
+import { enqueueVerloEmail } from "@/lib/notifications/verlo-email-outbox"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -50,8 +51,13 @@ export async function POST(req:NextRequest) {
     phone.length<6 || phone.length>40 || legalAddress.length>300 ||
     !["personal","property","salary"].includes(kind))
     return reply({ok:false,error:"Invalid guarantor details"},400)
-  // Restricted to synthetic identities and QA. Real invitations await provider certification.
-  if(!isSyntheticGuarantorEmail(email))return reply({ok:false,error:"QA only: synthetic email required"},422)
+  // QA only allows synthetic recipients; production allows verified real accounts.
+  const qa = process.env.VERCEL_ENV === "preview"
+  if(qa && !isSyntheticGuarantorEmail(email))
+    return reply({ok:false,error:"QA only: synthetic email required"},422)
+  if(!qa && (process.env.VERLO_GUARANTOR_AUTH_MAIL_READY !== "true" ||
+    process.env.VERLO_EMAIL_QUEUE_CAPTURE_ENABLED !== "true"))
+    return reply({ok:false,error:"El acceso y las invitaciones de garantes no están configurados"},503)
   if(email===actor.email)return reply({ok:false,error:"Tenant cannot guarantee themself"},422)
   const contract=await ownTenantContract(actor.db,contractId,actor.email)
   if(!contract)return reply({ok:false,error:"Contract unavailable"},404)
@@ -66,16 +72,29 @@ export async function POST(req:NextRequest) {
     .select("id").eq("lead_contract_id",contractId).limit(2)
   if(checkError)return reply({ok:false,error:"Unavailable"},503)
   if(existing?.length)return reply({ok:false,error:"Guarantor already registered; review required"},409)
+  const previewHost = process.env.VERCEL_BRANCH_URL || process.env.VERCEL_URL || ""
+  if(qa && !/^([a-z0-9-]+\\.)+vercel\\.app$/i.test(previewHost))
+    return reply({ok:false,error:"QA preview activation host unavailable"},503)
+  const invitation = randomBytes(32).toString("hex")
+  const invitationHash = createHash("sha256").update(invitation).digest("hex")
   const {data:created,error}=await actor.db.from("contract_guarantors").insert({
     lead_contract_id:contractId,full_name:fullName,dni,email,phone,
     legal_address:legalAddress,guarantee_kind:kind,invited_by_user_id:actor.user.id,
+    invitation_token_hash:invitationHash,
+    invitation_expires_at:new Date(Date.now()+7*86400000).toISOString(),
   }).select("id").single()
   if(error || !created)return reply({ok:false,error:"Guarantor invitation could not be reserved"},409)
-  // The durable record is not evidence of mail delivery. Capture only synthetic QA intent.
-  await enqueueVerloEmailSafely({
-    area:"tradicionales",eventType:"guarantor_invited",
-    eventKey:"guarantor_invited:"+created.id,recipientEmail:email,recipientRole:"guarantor",
-    url:"/login?next=%2Fmi-verlo",
-  })
-  return reply({ok:true,guarantorId:created.id,status:"invited",mailDeliveryConfirmed:false},201)
+  const destination = (qa ? "https://" + previewHost : "https://verlo.lat") +
+    "/garante/activar?invite=" + invitation
+  let queueStatus:"queued"|"duplicate"|"disabled"|"invalid"|"unavailable" = "unavailable"
+  try {
+    queueStatus=await enqueueVerloEmail({
+      area:"tradicionales",eventType:"guarantor_invited",
+      eventKey:"guarantor_invited:"+created.id,recipientEmail:email,recipientRole:"guarantor",
+      url:destination,
+    })
+  }catch(e){console.error("Guarantor invite queue error",e)}
+  return reply({ok:true,guarantorId:created.id,status:"invited",
+    invitationEmail:queueStatus==="queued"||queueStatus==="duplicate"?"queued":"pending_configuration",
+    mailDeliveryConfirmed:false},201)
 }
