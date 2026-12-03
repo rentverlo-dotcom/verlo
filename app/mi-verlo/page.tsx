@@ -2572,7 +2572,7 @@ export default function MiVerloPage() {
                   </p>
 
                   <a
-                    href="/#sumate"
+                    href="/permanentes"
                     className="mv-action"
                   >
                     EMPEZAR EN VERLO
