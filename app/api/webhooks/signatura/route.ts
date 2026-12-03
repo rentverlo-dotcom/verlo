@@ -101,7 +101,7 @@ export async function POST(request: NextRequest) {
           documentId: event.document_id,
           error: error instanceof Error ? error.message : "unknown",
         })
-        await recordOperationalIncident("signatura_identity_reconcile_failure")
+        await recordOperationalIncident("signatura_reconcile_failure")
       }
     })
   }
