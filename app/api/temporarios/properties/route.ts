@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server"
 import { createClient } from "@supabase/supabase-js"
 import { authorizeTemporaryWrite } from "@/lib/temporarios/write-auth"
+import { kickTemporaryOperationalNotifications } from "@/lib/temporarios/dispatch-operational-notifications"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -72,5 +73,6 @@ export async function POST(request: Request) {
     if (previous.data?.id) return NextResponse.json({ok:true,id:previous.data.id,reused:true},{status:200,headers:{"Cache-Control":"no-store"}})
   }
   if (error || !data) return deny(500, "No se pudo crear el borrador")
+  kickTemporaryOperationalNotifications()
   return NextResponse.json({ ok: true, id: data.id, status: "published" }, { status: 201, headers: { "Cache-Control": "no-store" } })
 }
