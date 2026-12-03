@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { supabase } from "@/lib/supabase/client"
 import { savePendingTemporaryDraft } from "@/lib/temporarios/pending-draft"
 import { getTemporaryRequestKey, clearTemporaryRequestKey } from "@/lib/temporarios/request-key"
@@ -23,6 +23,8 @@ export default function TemporaryOwnerDraft() {
   const [result, setResult] = useState("")
   const [saving, setSaving] = useState(false)
   const [files,setFiles] = useState<File[]>([])
+  const [email,setEmail] = useState("")
+  useEffect(() => { let active = true; void supabase.auth.getUser().then(({data}) => { if(active && data.user?.email)setEmail(data.user.email) }).catch(()=>{}); return () => {active=false} }, [])
   const router = useRouter()
   async function save(form: HTMLFormElement) {
     if (saving) return
@@ -33,8 +35,9 @@ export default function TemporaryOwnerDraft() {
     if (!parsed.ok) { setResult("error" in parsed ? parsed.error : "Datos inválidos"); return }
     const fullName = String(formData.get("fullName") || "").trim()
     const phone = String(formData.get("phone") || "").trim()
+    const submittedEmail = String(formData.get("email") || "").trim().toLowerCase()
     const localityLabel = String(formData.get("temporary_location_label") || "").trim()
-    if (!fullName || !phone || !localityLabel) { setResult("Completá nombre, teléfono y ubicación."); return }
+    if (!fullName || !phone || !localityLabel || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(submittedEmail)) { setResult("Completá nombre, teléfono, correo electrónico válido y ubicación."); return }
     const requestKey = getTemporaryRequestKey("owner")
     setSaving(true)
     setResult("Comprobando acceso...")
@@ -42,15 +45,16 @@ export default function TemporaryOwnerDraft() {
       const { data: { session }, error: sessionError } = await supabase.auth.getSession()
       if (sessionError || !session?.access_token) {
         if(files.length) await rememberOwnerFiles(files)
-        savePendingTemporaryDraft("owner", {...parsed.value, requestKey, localityLabel, fullName, phone, website: String(formData.get("website") || ""), publicLocationReference: reference, depositRequired: deposit === "si"})
+        savePendingTemporaryDraft("owner", {...parsed.value, requestKey, localityLabel, fullName, phone, email: submittedEmail, website: String(formData.get("website") || ""), publicLocationReference: reference, depositRequired: deposit === "si"})
         router.push("/temporarios/acceso?next=/temporarios/publicar")
         return
       }
+      if (session.user.email?.trim().toLowerCase() !== submittedEmail) { setResult("El email debe coincidir con tu cuenta VERLO. Cambiá de cuenta para continuar."); return }
       const response = await fetch("/api/temporarios/properties", {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: "Bearer " + session.access_token },
         body: JSON.stringify({
-          ...parsed.value, requestKey, localityLabel, fullName, phone, website: String(formData.get("website") || ""),
+          ...parsed.value, requestKey, localityLabel, fullName, phone, email: submittedEmail, website: String(formData.get("website") || ""),
           publicLocationReference: reference, depositRequired: deposit === "si",
         }),
       })
@@ -112,6 +116,7 @@ export default function TemporaryOwnerDraft() {
       <label style={fieldLabel}>Nombre y apellido
         <input name="fullName" style={field} maxLength={120} required autoComplete="name" placeholder="Tu nombre completo" />
       </label>
+      <label style={fieldLabel}>Correo electrónico<input name="email" type="email" style={field} value={email} onChange={event => setEmail(event.target.value)} required autoComplete="email" maxLength={254} placeholder="tu@email.com" /></label>
       <label style={fieldLabel}>Teléfono de contacto
         <input name="phone" type="tel" style={field} maxLength={30} required autoComplete="tel" placeholder="Ej.: +54 11 5555 5555" />
       </label>

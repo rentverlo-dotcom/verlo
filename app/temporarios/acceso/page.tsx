@@ -26,6 +26,7 @@ export default function TemporaryAccess() {
   const [activeEmail, setActiveEmail] = useState("")
   const [finishing, setFinishing] = useState(false)
   const processing = useRef(false)
+  useEffect(() => {const next=destination();const kind=next==="/temporarios/publicar"?"owner":next==="/temporarios/buscar"?"tenant":null;if(!kind)return;const draft=readPendingTemporaryDraft(kind);if(typeof draft?.email==="string")setEmail(draft.email)},[])
 
   useEffect(() => {
     let active = true
@@ -46,6 +47,8 @@ export default function TemporaryAccess() {
     if (!kind) return
     const pending = readPendingTemporaryDraft(kind)
     if (!pending) return
+    const expectedEmail = typeof pending.email === "string" ? pending.email.trim().toLowerCase() : ""
+    if (!expectedEmail || expectedEmail !== activeEmail.trim().toLowerCase()) {setMessage("El correo del formulario debe coincidir con tu cuenta. Cambiá de cuenta e ingresá con el email del formulario.");return}
     const lockKey = "verlo-temporarios-inflight-" + kind
     const existing = Number(window.localStorage.getItem(lockKey) || 0)
     if (existing && Date.now() - existing < 120000) {
@@ -60,6 +63,7 @@ export default function TemporaryAccess() {
       try {
         const { data: { session } } = await supabase.auth.getSession()
         if (!session?.access_token) throw new Error("Sesión no disponible")
+        if(session.user.email?.trim().toLowerCase()!==expectedEmail)throw new Error("El email del formulario no coincide con tu cuenta")
         const response = await fetch(kind === "owner" ? "/api/temporarios/properties" : "/api/temporarios/demands", {
           method: "POST",
           headers: { "Content-Type": "application/json", Authorization: "Bearer " + session.access_token },
@@ -88,14 +92,14 @@ export default function TemporaryAccess() {
         window.localStorage.removeItem(lockKey)
         router.replace((kind === "owner" ? "/temporarios/success/propietario" : "/temporarios/success/inquilino") +
           "?registro=" + encodeURIComponent(data.id))
-      } catch {
-        setMessage("No se pudo guardar por un problema de conexión. Tu formulario sigue disponible en este navegador.")
+      } catch (error) {
+        setMessage(error instanceof Error ? error.message : "No se pudo guardar por un problema de conexión. Tu formulario sigue disponible en este navegador.")
       } finally {
         setFinishing(false)
         processing.current = false
       }
     })()
-  }, [signedIn, router])
+  }, [signedIn, activeEmail, router])
 
   async function switchAccount() {
     if (finishing || loading) return

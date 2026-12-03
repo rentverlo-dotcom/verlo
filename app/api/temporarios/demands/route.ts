@@ -39,6 +39,9 @@ export async function POST(request: Request) {
   const budget = body.maxTotalBudgetArs
   const fullName = str(body.fullName, 120)
   const phone = str(body.phone, 30)
+  const email = str(body.email, 254).toLowerCase()
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return deny(400, "Ingresá un correo electrónico válido")
+  if (email !== auth.email.trim().toLowerCase()) return deny(403, "El email no coincide con tu cuenta VERLO")
 
   if (!Array.isArray(localityKeys) || localityKeys.length < 1 || localityKeys.length > 30 ||
       !localityKeys.every(geo) || !allowed.has(String(propertyType)) ||

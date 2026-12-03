@@ -38,6 +38,9 @@ export async function POST(request: Request) {
   const end = body.availabilityEnd
   const fullName = str(body.fullName, 120)
   const phone = str(body.phone, 30)
+  const email = str(body.email, 254).toLowerCase()
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return deny(400, "Ingresá un correo electrónico válido")
+  if (email !== auth.email.trim().toLowerCase()) return deny(403, "El email no coincide con tu cuenta VERLO")
   const reference = str(body.publicLocationReference, 300)
   const depositRequired = body.depositRequired === true
 

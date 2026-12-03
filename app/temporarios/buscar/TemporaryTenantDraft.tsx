@@ -14,6 +14,8 @@ export default function TemporaryTenantDraft() {
   useEffect(()=>{const zona=new URLSearchParams(window.location.search).get("zona")||"";if(/^[a-z0-9-]{2,90}$/.test(zona))setSeoZone(zona)},[])
   const [result, setResult] = useState("")
   const [saving, setSaving] = useState(false)
+  const [email,setEmail] = useState("")
+  useEffect(() => { let active = true; void supabase.auth.getUser().then(({data}) => {if(active && data.user?.email)setEmail(data.user.email)}).catch(()=>{});return () => {active=false} }, [])
   const router = useRouter()
   async function save(form: HTMLFormElement) {
     if (saving) return
@@ -24,21 +26,23 @@ export default function TemporaryTenantDraft() {
     if (!parsed.ok) { setResult("error" in parsed ? parsed.error : "Datos inválidos"); return }
     const fullName = String(payload.get("fullName") || "").trim()
     const phone = String(payload.get("phone") || "").trim()
-    if (!fullName || !phone) { setResult("Completá nombre y teléfono."); return }
+    const submittedEmail = String(payload.get("email") || "").trim().toLowerCase()
+    if (!fullName || !phone || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(submittedEmail)) { setResult("Completá nombre, teléfono y correo electrónico válido."); return }
     const requestKey = getTemporaryRequestKey("tenant")
     setSaving(true)
     setResult("Comprobando acceso...")
     try {
       const { data: { session }, error: sessionError } = await supabase.auth.getSession()
       if (sessionError || !session?.access_token) {
-        savePendingTemporaryDraft("tenant", {...parsed.value, requestKey, fullName, phone, website: String(payload.get("website") || "")})
+        savePendingTemporaryDraft("tenant", {...parsed.value, requestKey, fullName, phone, email: submittedEmail, website: String(payload.get("website") || "")})
         router.push("/temporarios/acceso?next=/temporarios/buscar")
         return
       }
+      if (session.user.email?.trim().toLowerCase() !== submittedEmail) {setResult("El email debe coincidir con tu cuenta VERLO. Cambiá de cuenta para continuar.");return}
       const response = await fetch("/api/temporarios/demands", {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: "Bearer " + session.access_token },
-        body: JSON.stringify({ ...parsed.value, requestKey, fullName, phone }),
+        body: JSON.stringify({ ...parsed.value, requestKey, fullName, phone, email: submittedEmail }),
       })
       const data: { ok?: boolean; id?: string; error?: string } = await response.json()
       if (!response.ok || !data.ok || !data.id) {
@@ -80,6 +84,7 @@ export default function TemporaryTenantDraft() {
       <label style={fieldLabel}>Nombre y apellido
         <input name="fullName" style={field} maxLength={120} required autoComplete="name" placeholder="Tu nombre completo" />
       </label>
+      <label style={fieldLabel}>Correo electrónico<input name="email" type="email" style={field} value={email} onChange={event => setEmail(event.target.value)} required autoComplete="email" maxLength={254} placeholder="tu@email.com" /></label>
       <label style={fieldLabel}>Teléfono de contacto
         <input name="phone" type="tel" style={field} maxLength={30} required autoComplete="tel" placeholder="Ej.: +54 11 5555 5555" />
       </label>
