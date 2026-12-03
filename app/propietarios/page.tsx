@@ -306,13 +306,31 @@ async function uploadOwnerFileToR2(
   } catch (
     error
   ) {
-    throw new Error(
-      `No pudimos subir ${file.name}: ${
-        error instanceof Error
-          ? error.message
-          : String(error)
-      }`
-    )
+    // Algunos navegadores bloquean el PUT directo a R2 (CORS/red).
+    // Reintentamos una sola vez desde el mismo dominio de VERLO.
+    try {
+      const fallbackResponse = await fetch(
+        `/api/owner-media-upload-fallback?lead_id=${encodeURIComponent(ownerLeadId)}&key=${encodeURIComponent(String(presignData.key))}`,
+        {
+          method: "POST",
+          headers: { "Content-Type": file.type || "application/octet-stream" },
+          body: file,
+        }
+      )
+      if (!fallbackResponse.ok) {
+        const fallbackData = await fallbackResponse.json().catch(() => null)
+        throw new Error(fallbackData?.error || `HTTP ${fallbackResponse.status}`)
+      }
+      uploadResponse = new Response(null, { status: 200 })
+    } catch (fallbackError) {
+      throw new Error(
+        `No pudimos subir ${file.name}. Carga directa: ${
+          error instanceof Error ? error.message : String(error)
+        }. Carga alternativa: ${
+          fallbackError instanceof Error ? fallbackError.message : String(fallbackError)
+        }`
+      )
+    }
   }
 
   if (
