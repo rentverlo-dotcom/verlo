@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto"
 import { createClient } from "@supabase/supabase-js"
 import { authorizeTemporaryWrite } from "@/lib/temporarios/write-auth"
 import { getTemporaryStorageConfig } from "@/lib/temporarios/storage-config"
-import { signTemporaryObject } from "@/lib/temporarios/r2-signer"
+import { buildR2Key, createR2UploadUrl } from "@/lib/r2"
 
 export const runtime="nodejs"
 export const dynamic="force-dynamic"
@@ -31,7 +31,7 @@ export async function POST(request:Request){
   if(media.error)return reply(503,{ok:false,error:"No se pudo verificar la galería"})
   if((media.count||0)>=12)return reply(409,{ok:false,error:"Máximo 12 archivos por propiedad"})
   const ext=({"image/jpeg":"jpg","image/png":"png","image/webp":"webp","video/mp4":"mp4"} as Record<string,string>)[input.mimeType]
-  const objectKey="properties/"+input.propertyId+"/"+randomUUID()+"."+ext
-  const signed=signTemporaryObject(config,"PUT",objectKey)
-  return reply(200,{ok:true,uploadUrl:signed.url,objectKey,expiresIn:120})
+  const objectKey=buildR2Key({folder:"property-media",id:"temporarios/"+input.propertyId,filename:randomUUID()+"."+ext})
+  const uploadUrl=await createR2UploadUrl({key:objectKey,expiresSeconds:3600})
+  return reply(200,{ok:true,uploadUrl,objectKey,expiresIn:3600})
 }

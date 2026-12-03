@@ -66,7 +66,7 @@ export async function uploadOwnerFiles(propertyId:string,files:File[],onProgress
   const presign=await fetch("/api/temporarios/media/presign",{method:"POST",headers,body:JSON.stringify({propertyId,mimeType:file.type,bytes:file.size})})
   const a:{ok?:boolean;uploadUrl?:string;objectKey?:string;error?:string}=await presign.json()
   if(!presign.ok||!a.uploadUrl||!a.objectKey)throw Error(a.error||"No se pudo preparar la subida")
-  const put=await fetch(a.uploadUrl,{method:"PUT",headers:{"Content-Type":file.type},body:file})
+  const put=await fetch(a.uploadUrl,{method:"PUT",body:file})
   if(!put.ok)throw Error("No pudimos subir una fotografía. Podés reintentar desde Mis temporarios.")
   const finish=await fetch("/api/temporarios/media/complete",{method:"POST",headers,body:JSON.stringify({propertyId,objectKey:a.objectKey,mimeType:file.type,bytes:file.size})})
   const b:{ok?:boolean;error?:string}=await finish.json()

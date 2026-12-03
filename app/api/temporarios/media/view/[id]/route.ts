@@ -1,7 +1,7 @@
 import {NextResponse} from "next/server"
 import {createClient} from "@supabase/supabase-js"
 import {getTemporaryStorageConfig} from "@/lib/temporarios/storage-config"
-import {signTemporaryObject} from "@/lib/temporarios/r2-signer"
+import {createR2ReadUrl} from "@/lib/r2"
 export const runtime="nodejs"
 export const dynamic="force-dynamic"
 export async function GET(request:Request,{params}:{params:Promise<{id:string}>}){
@@ -28,9 +28,9 @@ export async function GET(request:Request,{params}:{params:Promise<{id:string}>}
     authorized=!matches.error&&Boolean(matches.data?.length)
   }
   if(!authorized)return new Response(null,{status:403})
-  const signed=signTemporaryObject(config,"GET",media.data.object_key)
+  const readUrl=await createR2ReadUrl({key:media.data.object_key,expiresSeconds:120})
   try{
-    const received=await fetch(signed.url,{cache:"no-store"})
+    const received=await fetch(readUrl,{cache:"no-store"})
     if(!received.ok)return new Response(null,{status:502})
     const bytes=await received.arrayBuffer()
     return new Response(bytes,{status:200,headers:{"Content-Type":media.data.mime_type,"Cache-Control":"private, max-age=120","X-Content-Type-Options":"nosniff"}})

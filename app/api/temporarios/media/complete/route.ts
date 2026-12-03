@@ -17,9 +17,10 @@ export async function POST(request:Request){
     return response(503,{ok:false,error:"Almacenamiento no disponible"})
   let input:{propertyId?:unknown;objectKey?:unknown;mimeType?:unknown;bytes?:unknown}
   try{input=await request.json()}catch{return response(400,{ok:false,error:"Datos inválidos"})}
+  const expectedKeyPrefix=(process.env.R2_PREFIX||"Verlo MVP/")+"property-media/temporarios/"+input?.propertyId+"/"
   if(!input||typeof input.propertyId!=="string"||!uuid.test(input.propertyId)||
     typeof input.objectKey!=="string"||
-    !new RegExp("^properties/"+input.propertyId.replace(/[.*+?^$()|[\]{}]/g,"\\$&")+"/[0-9a-f-]{36}\\.(jpg|png|webp|mp4)$","i").test(input.objectKey)||
+    (!input.objectKey.startsWith(expectedKeyPrefix) || !/^\d+-[0-9a-f]{16}-[0-9a-f-]{36}\.(jpg|png|webp|mp4)$/i.test(input.objectKey.slice(expectedKeyPrefix.length)))||
     typeof input.mimeType!=="string"||!allowed.has(input.mimeType)||
     typeof input.bytes!=="number"||!Number.isSafeInteger(input.bytes)||input.bytes<1||input.bytes>20971520)
     return response(400,{ok:false,error:"Archivo inválido"})
