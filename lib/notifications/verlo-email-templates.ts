@@ -107,6 +107,7 @@ const traditionalCopy: Record<string, [string, string]> = {
   double_ok_2: ["Tu alquiler avanzó", "Revisá los próximos pasos para el contrato."],
   contract_generated: ["Tu contrato está disponible", "Ingresá a Mi VERLO para revisar el contrato."],
   guarantor_invited: ["Te invitaron a ser garante de un alquiler", "Ingresá a Mi VERLO con este correo para revisar y aceptar tu participación. No estarás obligado hasta revisar y firmar el contrato definitivo."],
+  guarantor_auth_link: ["Ingresá de forma segura a Mi VERLO como garante", "Solicitaste un enlace de acceso a tu expediente de garantía. Usá este enlace una sola vez; vence pronto. Si no lo solicitaste, ignorá el mensaje."],
   guarantor_documents_submitted: ["Un garante presentó documentación", "La documentación de una garantía está disponible para tu revisión privada en Mi VERLO."],
   guarantor_review_under_review: ["Tu garantía está en revisión", "El propietario está revisando la documentación que presentaste. Consultá Mi VERLO."],
   guarantor_review_changes_requested: ["Se solicitaron correcciones a tu garantía", "El propietario solicitó documentación o correcciones. Ingresá a Mi VERLO para ver sus observaciones."],
