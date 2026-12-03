@@ -7,7 +7,7 @@ import { trackPostHog } from "@/lib/posthog-client"
 type Status = "not_started" | "pending" | "verified" | "failed"
 
 /**
- * QA-only identity verification inside Mi VERLO. The provider link belongs
+ * Identity verification inside Mi VERLO. The provider link belongs
  * to the authenticated signer; never put it into URLs, storage or logs.
  * Signatura hosts the biometric and signing UI on its own HTTPS origin.
  */
@@ -41,14 +41,14 @@ export default function MySignaturaIdentityStatus() {
       if (!statusRes.ok) return
       const current = await statusRes.json().catch(() => ({}))
       if (!current.ok || !["not_started", "pending", "verified", "failed"].includes(current.status)) return
-      if (current.status !== "pending") {
+      if (current.status !== "pending" && current.status !== "verified") {
         setStatus(current.status as Status)
-        // A verified state is not a purchase or a new verification event.
-        // It can be seen many times by this returning user.
-        if (current.status === "verified") verifiedAlreadyObserved.current = true
         return
       }
-      setStatus("pending")
+      setStatus(current.status as Status)
+      // Even if identity was already verified, reconcile pending interested matches.
+      // No billable Signatura document is created by this idempotent sync.
+      if (current.status === "verified") verifiedAlreadyObserved.current = true
       // Never infer completion from an iframe navigation or a visible PDF seal.
       // The backend only verifies after an authenticated Signatura webhook,
       // completed document/signature and BI.validated === true.
