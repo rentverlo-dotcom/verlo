@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server"
+import type { SupabaseClient } from "@supabase/supabase-js"
 import { requireSignaturaTenant, getSignaturaBearer } from "@/lib/signatura/tenant-auth"
 import { getSignaturaDocument } from "@/lib/signatura/client"
 import { signaturaEnvironment } from "@/lib/signatura/availability"
@@ -13,7 +14,7 @@ function reply(body: object, status = 200) {
 
 // Propagate ONLY provider-verified biometric identity to interested rental matches.
 // This is global: it applies to every authenticated tenant email and every active lead.
-async function presentVerifiedTenant(db: Awaited<ReturnType<typeof requireSignaturaTenant>> extends infer T ? NonNullable<T>["db"] : never, email: string, verifiedAt: string) {
+async function presentVerifiedTenant(db: SupabaseClient, email: string, verifiedAt: string) {
   const { data: leads, error: leadError } = await db.from("lead_intake")
     .select("id").eq("role", "tenant").eq("intent", "tenant_search")
     .ilike("email", email)
