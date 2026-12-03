@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useState } from "react"
 import { supabase } from "@/lib/supabase/client"
 import { savePendingTemporaryDraft } from "@/lib/temporarios/pending-draft"
 import { getTemporaryRequestKey, clearTemporaryRequestKey } from "@/lib/temporarios/request-key"
@@ -24,7 +24,6 @@ export default function TemporaryOwnerDraft() {
   const [saving, setSaving] = useState(false)
   const [files,setFiles] = useState<File[]>([])
   const [email,setEmail] = useState("")
-  useEffect(() => { let active = true; void supabase.auth.getUser().then(({data}) => { if(active && data.user?.email)setEmail(data.user.email) }).catch(()=>{}); return () => {active=false} }, [])
   const router = useRouter()
   async function save(form: HTMLFormElement) {
     if (saving) return
@@ -116,7 +115,7 @@ export default function TemporaryOwnerDraft() {
       <label style={fieldLabel}>Nombre y apellido
         <input name="fullName" style={field} maxLength={120} required autoComplete="name" placeholder="Tu nombre completo" />
       </label>
-      <label style={fieldLabel}>Correo electrónico<input name="email" type="email" style={field} value={email} onChange={event => setEmail(event.target.value)} required autoComplete="email" maxLength={254} placeholder="tu@email.com" /></label>
+      <label style={fieldLabel}>Correo electrónico<input name="email" type="email" style={field} value={email} onChange={event => setEmail(event.target.value)} required autoComplete="off" maxLength={254} placeholder="tu@email.com" /></label>
       <label style={fieldLabel}>Teléfono de contacto
         <input name="phone" type="tel" style={field} maxLength={30} required autoComplete="tel" placeholder="Ej.: +54 11 5555 5555" />
       </label>
