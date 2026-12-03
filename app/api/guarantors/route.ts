@@ -56,7 +56,10 @@ export async function POST(req:NextRequest) {
   if(qa && !isSyntheticGuarantorEmail(email))
     return reply({ok:false,error:"QA only: synthetic email required"},422)
   if(!qa && (process.env.VERLO_GUARANTOR_AUTH_MAIL_READY !== "true" ||
-    process.env.VERLO_EMAIL_QUEUE_CAPTURE_ENABLED !== "true"))
+    process.env.VERLO_EMAIL_QUEUE_CAPTURE_ENABLED !== "true" ||
+    process.env.VERLO_EMAIL_CUTOVER_APPROVED !== "true" ||
+    process.env.VERLO_EMAIL_DISPATCH_ENABLED !== "true" ||
+    process.env.VERLO_ZEPTO_EMAIL_LIVE !== "true"))
     return reply({ok:false,error:"El acceso y las invitaciones de garantes no están configurados"},503)
   if(email===actor.email)return reply({ok:false,error:"Tenant cannot guarantee themself"},422)
   const contract=await ownTenantContract(actor.db,contractId,actor.email)
