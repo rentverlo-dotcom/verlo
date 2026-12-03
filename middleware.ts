@@ -19,6 +19,15 @@ export async function middleware(request: NextRequest) {
     process.env.NEXT_PUBLIC_SUPABASE_URL ===
       'https://bmgrpcqrdvwculrisasi.supabase.co'
   if (production) {
+    // Temporarios is paused for the public launch. Keep its source, API,
+    // payments/webhooks and database untouched for a later release.
+    // Only public-facing pages are unavailable on the production domain.
+    if (path === '/temporarios' || path.startsWith('/temporarios/')) {
+      return NextResponse.redirect(new URL('/permanentes', request.url), 307)
+    }
+    if (path === '/') {
+      return NextResponse.redirect(new URL('/permanentes' + request.nextUrl.search, request.url), 307)
+    }
     // QA diagnostics and obsolete swipe routes must never be reachable with
     // production service-role credentials. Modern VERLO uses lead_matches.
     if (path.startsWith('/api/qa/')) {
@@ -394,4 +403,4 @@ export async function middleware(request: NextRequest) {
   })
 }
 
-export const config = { matcher: ['/api/:path*', '/buscar', '/propietario/publicar-v2'] }
+export const config = { matcher: ['/', '/temporarios/:path*', '/api/:path*', '/buscar', '/propietario/publicar-v2'] }
