@@ -328,6 +328,8 @@ function humanize(
 
       salary_guarantors:
         "Garantes con recibo",
+      other:
+        "Otra garantía",
 
       now:
         "Ahora",
