@@ -2,12 +2,52 @@ import { NextRequest, NextResponse } from "next/server"
 import { requireSignaturaTenant, getSignaturaBearer } from "@/lib/signatura/tenant-auth"
 import { getSignaturaDocument } from "@/lib/signatura/client"
 import { signaturaEnvironment } from "@/lib/signatura/availability"
+import { notifyLeadOnce } from "@/lib/lead-notifications"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
 
 function reply(body: object, status = 200) {
   return NextResponse.json(body, { status, headers: { "Cache-Control": "no-store" } })
+}
+
+// Propagate ONLY provider-verified biometric identity to interested rental matches.
+// This is global: it applies to every authenticated tenant email and every active lead.
+async function presentVerifiedTenant(db: Awaited<ReturnType<typeof requireSignaturaTenant>> extends infer T ? NonNullable<T>["db"] : never, email: string, verifiedAt: string) {
+  const { data: leads, error: leadError } = await db.from("lead_intake")
+    .select("id").eq("role", "tenant").eq("intent", "tenant_search")
+    .ilike("email", email)
+  if (leadError) throw leadError
+  const ids = (leads || []).map((lead) => lead.id as string)
+  if (!ids.length) return
+  const { data: matches, error: matchesError } = await db.from("lead_matches")
+    .select("id,tenant_lead_id,owner_lead_id,tenant_verified_at")
+    .in("tenant_lead_id", ids).not("tenant_interest_at", "is", null)
+    .in("status", ["new", "reviewed", "contacted"])
+  if (matchesError) throw matchesError
+  for (const match of matches || []) {
+    if (!match.tenant_verified_at) {
+      const { error: updateError } = await db.from("lead_matches")
+        .update({ tenant_verified_at: verifiedAt })
+        .eq("id", match.id).eq("tenant_lead_id", match.tenant_lead_id)
+        .is("tenant_verified_at", null)
+      if (updateError) throw updateError
+    }
+    try {
+      await notifyLeadOnce({
+        eventKey: "signatura_tenant_verified:owner:" + match.id,
+        eventType: "tenant_verification_submitted",
+        leadId: match.owner_lead_id,
+        entityType: "match", entityId: match.id,
+        title: "VERLO · Tenés un candidato validado",
+        body: "Un inquilino manifestó interés y validó su identidad con Signatura. Entrá a Mi VERLO para responder.",
+        url: "https://verlo.lat/mi-verlo",
+      })
+    } catch (error) {
+      // The match stays verified. The idempotent notification event can be recovered.
+      console.error("Signatura owner notification failed for match", match.id, error)
+    }
+  }
 }
 
 export async function POST(request: NextRequest) {
@@ -26,7 +66,15 @@ export async function POST(request: NextRequest) {
   if (!binding?.signatura_document_id || !binding?.signatura_signature_id) {
     return reply({ ok: true, status: "not_started" })
   }
-  if (binding.verification_status === "verified") return reply({ ok: true, status: "verified" })
+  if (binding.verification_status === "verified") {
+    try {
+      await presentVerifiedTenant(db, user.email!.trim().toLowerCase(), new Date().toISOString())
+    } catch (error) {
+      console.error("Signatura verified match sync failed", error)
+      return reply({ ok: false, error: "match_sync_failed" }, 503)
+    }
+    return reply({ ok: true, status: "verified" })
+  }
 
   // A provider webhook alone never proves identity. It must already have
   // arrived through the independently HMAC-verified and durable inbox.
@@ -66,7 +114,15 @@ export async function POST(request: NextRequest) {
       .eq("verification_status", "pending")
       .select("verification_status").maybeSingle()
     if (updateError) return reply({ ok: false }, 503)
-    if (updated) return reply({ ok: true, status: "verified" })
+    if (updated) {
+      try {
+        await presentVerifiedTenant(db, user.email!.trim().toLowerCase(), now)
+      } catch (error) {
+        console.error("Signatura verified match sync failed", error)
+        return reply({ ok: false, error: "match_sync_failed" }, 503)
+      }
+      return reply({ ok: true, status: "verified" })
+    }
 
     // Idempotency: another request may have completed the same transition.
     const { data: latest, error: latestError } = await db
