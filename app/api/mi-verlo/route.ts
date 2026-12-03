@@ -67,6 +67,9 @@ type MatchRow = {
   owner_interest_at:
     string | null
 
+  tenant_verified_at:
+    string | null
+
   ready_to_connect_at:
     string | null
 
@@ -341,6 +344,16 @@ function getMatchStage(
       match
         .owner_interest_at
     )
+
+  // Only a biometrically verified tenant can be presented to the owner.
+  // Interest alone must never advertise an actionable "Responder ahora".
+  if (role === "owner" && tenantInterested && !match.tenant_verified_at) {
+    return {
+      key: "waiting_verification",
+      label: "INQUILINO VALIDANDO IDENTIDAD",
+      action: "ESPERANDO SIGNATURA",
+    }
+  }
 
   const ownInterested =
     role ===
@@ -761,6 +774,7 @@ export async function GET(
           score,
           reasons,
           tenant_interest_at,
+          tenant_verified_at,
           owner_interest_at,
           ready_to_connect_at,
           introduced_at,
