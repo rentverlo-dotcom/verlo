@@ -64,9 +64,6 @@ export async function POST(req:NextRequest) {
     return reply({ok:false,error:"Signatura not enabled in this environment"},404)
   if(!signaturaContractCreationAllowed())
     return reply({ok:false,error:"Contract signing is not yet enabled"},503)
-  // Prevent billable document creation without independently certified identity-to-signer mapping.
-  if(signaturaEnvironment()==="production" && process.env.SIGNATURA_SIGNER_BINDING_CERTIFIED!=="true")
-    return reply({ok:false,error:"Signer identity mapping requires certification before paid creation"},503)
   const actor=await requireSignaturaContractActor(req)
   if(!actor)return reply({ok:false,error:"Unauthorized"},401)
   const body=await req.json().catch(()=>null)
@@ -81,6 +78,9 @@ export async function POST(req:NextRequest) {
   const gate=await checkTraditionalSigningReadiness(actor.db,id,"signatura")
   if(!gate.allowed)return reply({ok:false,error:"Contract not ready",reason:gate.reason},409)
   const {contract,ownerEmail,tenantEmail,guarantor}=participants
+  // Guarantor envelopes require independent three-party identity mapping certification.
+  if(guarantor && signaturaEnvironment()==="production" && process.env.SIGNATURA_SIGNER_BINDING_CERTIFIED!=="true")
+    return reply({ok:false,error:"Three-party signer mapping requires certification before paid creation"},503)
   if(contract.status!=="agreed"||!contract.content)
     return reply({ok:false,error:"Agreement missing"},409)
   if(guarantor) {
