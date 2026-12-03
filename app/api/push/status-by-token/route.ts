@@ -14,16 +14,27 @@ export async function POST(req: Request) {
   if (!token || !endpoint || !["tenant", "owner"].includes(role))
     return NextResponse.json({ok:false,error:"Invalid status request"}, {status:400})
 
-  const table = role === "tenant"
-    ? "tenant_matches_access_tokens" : "owner_candidates_access_tokens"
-  const idColumn = role === "tenant" ? "tenant_lead_id" : "owner_lead_id"
-  const { data, error } = await supabaseAdmin.from(table)
-    .select(idColumn + ",revoked_at,expires_at").eq("token", token).maybeSingle()
-  if (error || !data || data.revoked_at ||
-      (data.expires_at && Date.parse(data.expires_at) < Date.now()))
+  let leadId: string | null = null
+  let revokedAt: string | null = null
+  let expiresAt: string | null = null
+  if (role === "tenant") {
+    const { data, error } = await supabaseAdmin.from("tenant_matches_access_tokens")
+      .select("tenant_lead_id,revoked_at,expires_at").eq("token",token).maybeSingle()
+    if (error || !data) return NextResponse.json({ok:false,error:"Invalid tenant access"},{status:403})
+    leadId = data.tenant_lead_id
+    revokedAt = data.revoked_at
+    expiresAt = data.expires_at
+  } else {
+    const { data, error } = await supabaseAdmin.from("owner_candidates_access_tokens")
+      .select("owner_lead_id,revoked_at,expires_at").eq("token",token).maybeSingle()
+    if (error || !data) return NextResponse.json({ok:false,error:"Invalid owner access"},{status:403})
+    leadId = data.owner_lead_id
+    revokedAt = data.revoked_at
+    expiresAt = data.expires_at
+  }
+  if (!leadId || revokedAt || (expiresAt && Date.parse(expiresAt) < Date.now()))
     return NextResponse.json({ok:false,error:"Invalid or expired access"}, {status:403})
 
-  const leadId = (data as Record<string, unknown>)[idColumn]
   const { data: subscription, error: subError } = await supabaseAdmin
     .from("push_subscriptions").select("lead_id,role,revoked_at")
     .eq("endpoint", endpoint).maybeSingle()
