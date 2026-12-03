@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server"
 import { createClient } from "@supabase/supabase-js"
+import { kickTemporaryOperationalNotifications } from "@/lib/temporarios/dispatch-operational-notifications"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -60,5 +61,11 @@ export async function GET(request: Request) {
     if(rows.error)return answer(503,{ok:false,error:"No pudimos consultar las reservas"})
     reservations=rows.data||[]
   }
+  // Recover a pending notification immediately on authenticated dashboard visits.
+  // Durable outboxes and the daily cron remain the idempotent fallback.
+  const { data: pendingForUser } = await db.from("temporary_notification_outbox")
+    .select("id").eq("recipient_user_id",user.id)
+    .in("status",["pending","failed"]).limit(1)
+  if (pendingForUser?.length) kickTemporaryOperationalNotifications()
   return answer(200,{ok:true,reservations,media,properties:properties.data||[],demands:demands.data||[],ownerMatches:ownerMatches.data||[],tenantMatches:tenantMatches.data||[]})
 }
