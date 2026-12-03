@@ -457,236 +457,40 @@ export async function POST(
     // =========================================================
 
     if (!ready) {
-      const {
-        data:
-          reusableVerification,
-        error:
-          reusableVerificationError,
-      } =
-        await supabase
-          .from(
-            "tenant_verifications"
-          )
-          .select(`
-            id,
-            status
-          `)
-          .eq(
-            "lead_id",
-            tenantLeadId
-          )
-          .is(
-            "match_id",
-            null
-          )
-          .in(
-            "status",
-            [
-              "submitted",
-              "approved",
-            ]
-          )
-          .order(
-            "created_at",
-            {
-              ascending:
-                false,
-            }
-          )
-          .limit(1)
-          .maybeSingle()
-
-      if (
-        reusableVerificationError
-      ) {
-        throw new Error(
-          reusableVerificationError
-            .message
-        )
-      }
-
-      const canReuseVerification =
-        Boolean(
-          currentMatch
-            .tenant_verified_at ||
-          reusableVerification
-            ?.id
-        )
-
-      if (
-        canReuseVerification
-      ) {
-        if (
-          !currentMatch
-            .tenant_verified_at
-        ) {
-          const {
-            error:
-              verifiedMatchError,
-          } =
-            await supabase
-              .from(
-                "lead_matches"
-              )
-              .update({
-                tenant_verified_at:
-                  now,
-              })
-              .eq(
-                "id",
-                currentMatch.id
-              )
-              .eq(
-                "tenant_lead_id",
-                tenantLeadId
-              )
-
-          if (
-            verifiedMatchError
-          ) {
-            throw new Error(
-              verifiedMatchError
-                .message
-            )
-          }
-        }
-
-        let ownerNotification:
-          unknown =
-          null
-
-        if (
-          reusableVerification
-            ?.id
-        ) {
-          const tokenResult =
-            await postInternal(
-              request,
-              "/api/owner-candidates-token",
-              {
-                owner_lead_id:
-                  currentMatch
-                    .owner_lead_id,
-              }
-            )
-
-          const candidatesUrl =
-            tokenResult.ok &&
-            tokenResult
-              .data
-              ?.candidates_url
-              ? clean(
-                  tokenResult
-                    .data
-                    .candidates_url
-                )
-              : ""
-
-          if (
-            candidatesUrl
-          ) {
-            try {
-              ownerNotification =
-                await notifyLeadOnce({
-                  eventKey:
-                    `tenant_verification_submitted:owner:${currentMatch.owner_lead_id}:${reusableVerification.id}:${currentMatch.id}`,
-
-                  eventType:
-                    "tenant_verification_submitted",
-
-                  leadId:
-                    currentMatch
-                      .owner_lead_id,
-
-                  entityType:
-                    "verification",
-
-                  entityId:
-                    reusableVerification
-                      .id,
-
-                  title:
-                    "Verlo · Candidato validado",
-
-                  body:
-                    "Una persona interesada ya tiene su validación lista. Podés revisar el perfil.",
-
-                  url:
-                    candidatesUrl,
-                })
-            } catch (
-              notificationError
-            ) {
-              console.error(
-                "reused tenant verification owner notification error:",
-                notificationError
-              )
-            }
-          }
-        }
-
+      // No legacy uploaded DNI/selfie can certify a tenant. Signatura's
+      // biometric reconciliation is the only new identity verification path.
+      // It updates tenant_verified_at after verified webhook + biometric proof.
+      if (!currentMatch.tenant_verified_at) {
         return NextResponse.json({
-          ok: true,
-
-          match_id:
-            currentMatch.id,
-
-          tenant_interest:
-            true,
-
-          tenant_verified:
-            true,
-
-          verification_reused:
-            true,
-
-          owner_interest:
-            false,
-
-          ready_to_connect:
-            false,
-
-          waiting_for:
-            "owner",
-
-          owner_notification:
-            ownerNotification,
+          ok: true, match_id: currentMatch.id,
+          tenant_interest: true, tenant_verified: false,
+          verification_reused: false, owner_interest: false,
+          ready_to_connect: false, waiting_for: "tenant_verification",
+          verification_url: "/mi-verlo",
+          verification_provider: "signatura",
         })
       }
 
-      const verificationUrl =
-        `/tenant/validacion/${encodeURIComponent(
-          token
-        )}?matches=${encodeURIComponent(
-          currentMatch.id
-        )}`
-
+      let ownerNotification: unknown = null
+      try {
+        ownerNotification = await notifyLeadOnce({
+          eventKey: "signatura_tenant_verified:owner:" + currentMatch.id,
+          eventType: "tenant_verification_submitted",
+          leadId: currentMatch.owner_lead_id,
+          entityType: "match", entityId: currentMatch.id,
+          title: "VERLO · Tenés un candidato validado",
+          body: "Un inquilino manifestó interés y está habilitado para que revises su perfil en Mi VERLO.",
+          url: "https://verlo.lat/mi-verlo",
+        })
+      } catch (error) {
+        console.error("Owner notification after verified tenant interest failed", error)
+      }
       return NextResponse.json({
-        ok: true,
-
-        match_id:
-          currentMatch.id,
-
-        tenant_interest:
-          true,
-
-        tenant_verified:
-          false,
-
-        verification_reused:
-          false,
-
-        owner_interest:
-          false,
-
-        ready_to_connect:
-          false,
-
-        waiting_for:
-          "tenant_verification",
-
-        verification_url:
-          verificationUrl,
+        ok: true, match_id: currentMatch.id,
+        tenant_interest: true, tenant_verified: true,
+        verification_reused: true, owner_interest: false,
+        ready_to_connect: false, waiting_for: "owner",
+        owner_notification: ownerNotification,
       })
     }
 
