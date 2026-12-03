@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import PushNotificationCTA from './PushNotificationCTA'
 import { trackPostHog } from '@/lib/posthog-client'
 
@@ -56,6 +56,29 @@ export default function PushSubscribeByTokenButton({
       'success' |
       'error'
     >('idle')
+
+  useEffect(() => {
+    let cancelled = false
+    async function checkExisting() {
+      try {
+        if (!('Notification' in window) || Notification.permission !== 'granted' ||
+            !('serviceWorker' in navigator) || !('PushManager' in window)) return
+        const registration = await navigator.serviceWorker.ready
+        const existing = await registration.pushManager.getSubscription()
+        if (!existing) return
+        const response = await fetch('/api/push/status-by-token', {
+          method: 'POST', headers: {'Content-Type':'application/json'},
+          body: JSON.stringify({token, role, endpoint:existing.endpoint}), cache:'no-store',
+        })
+        const result = await response.json().catch(() => ({}))
+        if (!cancelled && response.ok && result.ok && result.active) setStatus('success')
+      } catch {
+        // Keep the opt-in available if this browser cannot confirm existing registration.
+      }
+    }
+    void checkExisting()
+    return () => { cancelled = true }
+  }, [token, role])
 
   async function activatePush() {
     try {
