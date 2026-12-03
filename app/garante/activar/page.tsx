@@ -1,6 +1,5 @@
 "use client"
 import { FormEvent, useEffect, useState } from "react"
-import { supabase } from "@/lib/supabase/client"
 import VerloBrand from "@/components/VerloBrand"
 
 export default function GuarantorActivationPage() {
@@ -23,15 +22,8 @@ export default function GuarantorActivationPage() {
      })
      const result=await validated.json().catch(()=>({}))
      if(!validated.ok||!result.ok)throw new Error("Invitación inválida, vencida o email incorrecto")
-     const {error:authError}=await supabase.auth.signInWithOtp({
-       email:address,
-       options:{
-         // Only this verified guarantor invitation flow permits first-time signup.
-         shouldCreateUser:true,
-         emailRedirectTo:window.location.origin+"/login?next=%2Fmi-verlo",
-       },
-     })
-     if(authError)throw new Error("No pudimos enviar el enlace de acceso; verificá el servicio de correo")
+     if(!result.queued && result.action !== "request_account_email_link")
+       throw new Error("No pudimos solicitar el enlace de acceso")
      setSuccess(true)
    }catch(e){setError(e instanceof Error?e.message:"No se pudo completar")}
    finally{setBusy(false)}
@@ -50,7 +42,7 @@ export default function GuarantorActivationPage() {
          {busy?"Verificando…":"Recibir mi enlace de acceso"}
        </button>
        {error&&<p role="alert">{error}</p>}
-       {success&&<p role="status">Solicitamos tu enlace de acceso. Revisá tu correo; después ingresá a Mi VERLO para aceptar la invitación y presentar la documentación.</p>}
+       {success&&<p role="status">Solicitamos tu acceso desde VERLO. Revisá tu correo; al ingresar podrás aceptar la invitación y presentar la documentación.</p>}
        {!invitation&&<p role="alert">Este enlace de invitación está incompleto.</p>}
      </form>
      <p style={{fontSize:13,color:"#666",marginTop:20}}>La invitación no te convierte automáticamente en garante: primero revisás la operación y después firmás el contrato si aceptás sus obligaciones.</p>
