@@ -682,7 +682,7 @@ export async function GET(
         {
           ok: false,
           error:
-            "Lead not found",
+            "User profile not found",
         },
         {
           status: 404,
