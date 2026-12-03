@@ -4,6 +4,7 @@ import { createClient } from "@supabase/supabase-js"
 import { after } from "next/server"
 import { recordOperationalIncident } from "@/lib/monitoring/operational-incidents"
 import { signaturaEnvironment } from "@/lib/signatura/availability"
+import { reconcileSignaturaIdentityWebhook } from "@/lib/signatura/identity-webhook-reconcile"
 import {
   parseSignaturaNotification,
   verifySignaturaWebhook,
@@ -88,6 +89,22 @@ export async function POST(request: NextRequest) {
     return response(false, 503, "storage_unavailable")
   }
 
+  // A completed Signatura declaration must progress even when the signer
+  // does not use the provider's optional "back to VERLO" redirect.
+  // DS and DC are both retriable hints; verification is provider-checked.
+  if (event.notification_action === "DS" || event.notification_action === "DC") {
+    after(async () => {
+      try {
+        await reconcileSignaturaIdentityWebhook(event.document_id)
+      } catch (error) {
+        console.error("Signatura identity webhook reconciliation failed", {
+          documentId: event.document_id,
+          error: error instanceof Error ? error.message : "unknown",
+        })
+        await recordOperationalIncident("signatura_identity_reconcile_failure")
+      }
+    })
+  }
   return response(true, 200, "accepted")
 }
 
