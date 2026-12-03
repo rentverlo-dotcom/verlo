@@ -38,6 +38,10 @@ function clean(
 export async function POST(
   request: NextRequest
 ) {
+  // Legacy self-uploaded DNI / selfie is never an identity verification in production.
+  if (process.env.VERCEL_ENV === "production") {
+    return NextResponse.json({ ok: false, error: "Validá tu identidad mediante Signatura desde Mi VERLO." }, { status: 410 })
+  }
   try {
     const supabaseUrl =
       process.env
