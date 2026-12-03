@@ -73,7 +73,7 @@ export async function POST(req:NextRequest) {
   if(checkError)return reply({ok:false,error:"Unavailable"},503)
   if(existing?.length)return reply({ok:false,error:"Guarantor already registered; review required"},409)
   const previewHost = process.env.VERCEL_BRANCH_URL || process.env.VERCEL_URL || ""
-  if(qa && !/^([a-z0-9-]+\\.)+vercel\\.app$/i.test(previewHost))
+  if(qa && !/^([a-z0-9-]+\.)+vercel\.app$/i.test(previewHost))
     return reply({ok:false,error:"QA preview activation host unavailable"},503)
   const invitation = randomBytes(32).toString("hex")
   const invitationHash = createHash("sha256").update(invitation).digest("hex")
