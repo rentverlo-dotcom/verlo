@@ -99,7 +99,7 @@ if (!dispatchAllowed() && !(request.method === "GET" &&
   }
 
   // Validar configuracion antes de reclamar eventos de la cola.
-  const requiredEvents = ["reservation_confirmed", "temporary_action_required"]
+  const requiredEvents = ["reservation_confirmed", "temporary_action_required", "match_created"]
 
   const { data: queued, error: queueError } = await db
     .from("temporary_notification_outbox")
@@ -229,7 +229,7 @@ if (!dispatchAllowed() && !(request.method === "GET" &&
       }
 
       if (
-        eventType === "reservation_confirmed" &&
+        (eventType === "reservation_confirmed" || eventType === "match_created") &&
         (!checkIn || !checkOut)
       ) {
         throw new Error("Reservation dates unavailable")
@@ -252,9 +252,12 @@ if (!dispatchAllowed() && !(request.method === "GET" &&
         recipientRole: event.recipient_role,
         url: "https://verlo.lat/temporarios/mi-verlo",
         title: eventType === "reservation_confirmed"
-          ? "Reserva temporaria confirmada" : "Tenés una acción pendiente",
+          ? "Reserva temporaria confirmada" : eventType === "match_created"
+          ? "Nueva coincidencia en VERLO Temporarios" : "Tenés una acción pendiente",
         body: eventType === "reservation_confirmed"
           ? `La reserva fue confirmada. Estadía del ${formatDate(checkIn)} al ${formatDate(checkOut)}. Revisá los detalles en VERLO Temporarios.`
+          : eventType === "match_created"
+          ? `Encontramos una coincidencia para tu alquiler temporario. Estadía del ${formatDate(checkIn)} al ${formatDate(checkOut)}. Revisala en Mi VERLO.`
           : `Hay una acción pendiente en tu alquiler temporario: ${actionText}`,
       })
       if (queuedStatus !== "queued" && queuedStatus !== "duplicate") {
