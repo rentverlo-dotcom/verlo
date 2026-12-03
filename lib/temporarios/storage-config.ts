@@ -1,12 +1,9 @@
 /**
  * VERLO Temporarios — independent storage configuration.
  *
- * Deliberately separate from lib/r2.ts: that module defaults to bucket "verlo"
- * and uses the existing production R2_* environment variables.
- * No temporary media route may import it.
- *
- * A dedicated testing bucket and credentials must be provisioned before any
- * upload is allowed. Never fall back to R2_BUCKET or production credentials.
+ * Production shares the same Cloudflare R2 bucket and credentials already
+ * used by traditional rentals, but keeps different key paths and per-owner
+ * authorization. QA remains strictly isolated with separate test credentials.
  */
 export type TemporaryStorageConfig = {
   bucket: string
@@ -25,6 +22,19 @@ export function getTemporaryStorageConfig(
     env.TEMPORARY_PUBLIC_ENABLED === "true" &&
     env.TEMPORARY_DB_WRITES_ENABLED === "true"
   if (!isPreview && !isProduction) return null
+
+  // En producción, Temporarios utiliza exactamente el R2 ya operativo de
+  // Permanentes. No hay un segundo juego de claves ni flag de fotos.
+  // El prefijo de las keys es exclusivo de Temporarios y cada endpoint
+  // comprueba ownership antes de firmar uploads o lecturas.
+  if (isProduction) {
+    const bucket = env.R2_BUCKET?.trim() || "verlo"
+    const accountId = env.R2_ACCOUNT_ID?.trim()
+    const accessKeyId = env.R2_ACCESS_KEY_ID?.trim()
+    const secretAccessKey = env.R2_SECRET_ACCESS_KEY?.trim()
+    if (!bucket || !accountId || !accessKeyId || !secretAccessKey) return null
+    return { bucket, accountId, accessKeyId, secretAccessKey, publicUrl: null }
+  }
   const isQa = env.VERCEL_ENV === "preview" &&
     env.VERCEL_GIT_COMMIT_REF === "qa/verlo-e2e"
   // QA must NEVER inherit shared Preview/feature credentials or upload flags.

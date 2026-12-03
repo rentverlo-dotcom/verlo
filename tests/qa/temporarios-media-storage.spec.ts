@@ -37,12 +37,18 @@ test("Temporarios media: QA bucket requires correct branch, DB, explicit enablem
 
 })
 
-test("Temporarios media: production requires independent credentials and two explicit product flags", () => {
-  const prod = { ...qa, VERCEL_ENV: "production", VERCEL_GIT_COMMIT_REF: "main" }
+test("Temporarios media: production reuses working Permanentes R2 only with both product flags", () => {
+  const prod = { ...qa, VERCEL_ENV: "production", VERCEL_GIT_COMMIT_REF: "main", R2_ACCOUNT_ID: "prod-account" }
   expect(getTemporaryStorageConfig(prod)).toBeNull()
   expect(getTemporaryStorageConfig({ ...prod, TEMPORARY_PUBLIC_ENABLED: "true" })).toBeNull()
-  expect(getTemporaryStorageConfig({ ...prod, TEMPORARY_PUBLIC_ENABLED: "true",
-    TEMPORARY_DB_WRITES_ENABLED: "true" })?.bucket).toBe("verlo-preview-existing")
+  const ready = { ...prod, TEMPORARY_PUBLIC_ENABLED: "true", TEMPORARY_DB_WRITES_ENABLED: "true" }
+  expect(getTemporaryStorageConfig(ready)?.bucket).toBe("verlo")
+  expect(getTemporaryStorageConfig(ready)?.accountId).toBe("prod-account")
+  expect(getTemporaryStorageConfig(ready)?.accessKeyId).toBe("prod-key")
+  expect(getTemporaryStorageConfig(ready)?.secretAccessKey).toBe("prod-secret")
+  expect(getTemporaryStorageConfig({ ...ready, TEMPORARY_R2_UPLOADS_ENABLED: undefined })?.bucket).toBe("verlo")
+  expect(getTemporaryStorageConfig({ ...ready, R2_SECRET_ACCESS_KEY: undefined })).toBeNull()
+  expect(getTemporaryStorageConfig({ ...ready, R2_ACCOUNT_ID: undefined })).toBeNull()
 })
 
 test("Temporarios media: routes preserve owner verification and HEAD before saving objects", () => {
