@@ -13,6 +13,10 @@ function allowed(){
   process.env.NEXT_PUBLIC_SUPABASE_URL===QA_URL
  const prod=process.env.VERCEL_ENV==="production" &&
   process.env.VERLO_GUARANTOR_INVITES_LIVE==="true" &&
+  process.env.VERLO_GUARANTOR_AUTH_MAIL_READY==="true" &&
+  process.env.VERLO_EMAIL_QUEUE_CAPTURE_ENABLED==="true" &&
+  process.env.VERLO_EMAIL_DISPATCH_ENABLED==="true" &&
+  process.env.VERLO_ZEPTO_EMAIL_LIVE==="true" &&
   process.env.VERLO_EMAIL_CUTOVER_APPROVED==="true"
  return qa||prod
 }
