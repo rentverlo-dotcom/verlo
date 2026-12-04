@@ -1906,11 +1906,12 @@ export default function ClosingPage() {
   useEffect(() => {
     if (!showContractForm || !data || data.viewer.role !== "owner" ||
         data.contract.status !== "draft") return
+    if (economicDraftStatus === "error") return
     const serialized = JSON.stringify(contractForm)
     if (serialized === economicDraftSavedRef.current) return
     const timer = window.setTimeout(() => { void saveEconomicDraft(contractForm) }, 900)
     return () => window.clearTimeout(timer)
-  }, [showContractForm, contractForm, data?.contract.id, data?.contract.status, token])
+  }, [showContractForm, contractForm, economicDraftStatus, data?.contract.id, data?.contract.status, token])
 
   function updateTenantLegalField(
     field:
