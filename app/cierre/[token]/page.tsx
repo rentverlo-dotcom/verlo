@@ -14,7 +14,6 @@ import {
 } from "next/navigation"
 
 import VerloBrand from "@/components/VerloBrand"
-import TenantVerificationCard from "@/components/closing/TenantVerificationCard"
 import TenantGuarantorInviteForm from "@/components/guarantors/TenantGuarantorInviteForm"
 import {
   identifyPostHog,
@@ -3322,23 +3321,11 @@ if (
               </div>
             </article>
 
-{!isOwner &&
-  data.tenant.verification_status !==
-    "submitted" && (
-    <TenantVerificationCard
-      token={token}
-      onCompleted={async () => {
-        setSuccessMessage(
-          "Documentación cargada correctamente."
-        )
 
-        await load(false)
-      }}
-    />
-  )}
 
             
-            {!isOwner && ["draft","generated"].includes(data.contract.status) &&
+            {!isOwner && secondDoubleOk &&
+              ["draft","generated"].includes(data.contract.status) &&
               !data.contract.tenant_agreed && !data.contract.owner_agreed && (
                 <TenantGuarantorInviteForm token={token} />
               )}
