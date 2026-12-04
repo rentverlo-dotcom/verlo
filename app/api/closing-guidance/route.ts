@@ -30,7 +30,7 @@ async function context(token: string) {
       (access.expires_at && Date.parse(access.expires_at) < Date.now())) return null
 
   const {data:contract,error:contractError} = await db.from("lead_contracts")
-    .select("id,owner_lead_id,tenant_lead_id,status,content,terms_json,tenant_agreed_at,owner_agreed_at")
+    .select("id,owner_lead_id,tenant_lead_id,status,content,terms_json,tenant_agreed_at,owner_agreed_at,updated_at")
     .eq("id",access.contract_id).maybeSingle()
   if (contractError || !contract) return null
   if (access.lead_id !== (access.role === "owner" ? contract.owner_lead_id : contract.tenant_lead_id))
@@ -66,6 +66,12 @@ async function context(token: string) {
       full_name:guarantor.full_name,
     }:null,
   })
+  // Contract regeneration creates a new milestone, even with the same status.
+  if (generated) {
+    const version = Number.isFinite(Date.parse(contract.updated_at || ""))
+      ? Date.parse(contract.updated_at).toString(36) : "v1"
+    guidance.key = guidance.key + ":" + version
+  }
   return {db,access,contract,guidance}
 }
 
