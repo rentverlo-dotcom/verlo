@@ -971,13 +971,8 @@ export default function ClosingPage() {
       false
     )
 
-  const [
-    showLegalForm,
-    setShowLegalForm,
-  ] =
-    useState(
-      false
-    )
+  const [showLegalForm, setShowLegalForm] = useState(false)
+  const [hasInvitedGuarantor, setHasInvitedGuarantor] = useState(false)
 
   const [
     generating,
@@ -1951,31 +1946,17 @@ export default function ClosingPage() {
   }
 
   function openLegalForm() {
-    setError(
-      ""
-    )
-
-    setSuccessMessage(
-      ""
-    )
-
-    setShowLegalForm(
-      true
-    )
+    setError("")
+    setSuccessMessage("")
+    setShowContractForm(false)
+    setShowLegalForm(true)
   }
 
   function openContractForm() {
-    setError(
-      ""
-    )
-
-    setSuccessMessage(
-      ""
-    )
-
-    setShowContractForm(
-      true
-    )
+    setError("")
+    setSuccessMessage("")
+    setShowLegalForm(false)
+    setShowContractForm(true)
   }
 
   function continueOwnerToContract(
@@ -3249,17 +3230,15 @@ if (
 
                 {isOwner &&
                   secondDoubleOk &&
-                  !contractGenerated && (
+                  !contractLocked &&
+                  !showLegalForm &&
+                  !showContractForm && (
                     <button
                       type="button"
                       className="primary-button closing-main-cta"
-                      onClick={
-                        myLegalComplete
-                          ? openContractForm
-                          : openLegalForm
-                      }
+                      onClick={myLegalComplete ? openContractForm : openLegalForm}
                     >
-                      COMPLETAR CONTRATO
+                      {myLegalComplete ? "DEFINIR CONDICIONES DEL ALQUILER" : "COMPLETAR CONDICIONES DEL ALQUILER"}
                     </button>
                   )}
               </article>
@@ -3327,7 +3306,7 @@ if (
             {!isOwner && secondDoubleOk &&
               ["draft","generated"].includes(data.contract.status) &&
               !data.contract.tenant_agreed && !data.contract.owner_agreed && (
-                <TenantGuarantorInviteForm token={token} />
+                <TenantGuarantorInviteForm token={token} onInvitationStatus={setHasInvitedGuarantor} />
               )}
 
             {secondDoubleOk && (
@@ -3554,11 +3533,11 @@ if (
     .verification_status ===
   "submitted"
     ? "Documentación cargada"
-    : data
-        .review_assets
-        .tenant_profile
-        .verification_status ||
-      "—"
+    : data.review_assets.tenant_profile.verification_status === "verified"
+      ? "Identidad verificada"
+      : data.review_assets.tenant_profile.verification_status === "pending"
+        ? "Identidad pendiente"
+        : "Pendiente"
 }
                     />
                   </div>
@@ -3580,15 +3559,18 @@ if (
                       )
                     )}
                   </div>
+                ) : data.tenant.verification_status === "verified" ? (
+                  <div className="review-confirmation">
+                    <span className="review-check">✓</span>
+                    <div>
+                      <strong>Identidad verificada</strong>
+                      <p>La identidad del inquilino fue validada. No se comparten fotos de su DNI ni su selfie. La documentación adicional del garante se revisa en su propia etapa.</p>
+                    </div>
+                  </div>
                 ) : (
                   <div className="review-warning">
-                    <strong>
-                      No encontramos documentos disponibles.
-                    </strong>
-
-                    <span>
-                      No vas a poder aceptar el contrato hasta que la documentación del inquilino esté disponible para revisión.
-                    </span>
+                    <strong>Identidad pendiente</strong>
+                    <span>La identidad todavía no está validada para avanzar.</span>
                   </div>
                 )}
 
@@ -3612,9 +3594,7 @@ if (
                   </div>
                 )}
 
-                {data
-                  .review_assets
-                  .ready && (
+                {data.review_assets.ready && data.tenant.verification_status !== "verified" && tenantDocuments.length > 0 && (
                   <div className="review-confirmation">
                     <span className="review-check">
                       ✓
@@ -3634,9 +3614,7 @@ if (
               </article>
             )}
 
-            {!data
-              .review_assets
-              .ready && (
+            {!data.review_assets.ready && !(isOwner && data.tenant.verification_status === "verified") && (
               <article className="verlo-card no-print review-blocked-card">
                 <span className="card-kicker">
                   REVISIÓN PENDIENTE
@@ -3675,21 +3653,9 @@ if (
                   </p>
                 </div>
 
-                {!contractLocked && (
-                  <button
-                    type="button"
-                    className={
-                      myLegalComplete
-                        ? "secondary-button"
-                        : "primary-button"
-                    }
-                    onClick={
-                      openLegalForm
-                    }
-                  >
-                    {myLegalComplete
-                      ? "EDITAR DATOS"
-                      : "COMPLETAR DATOS"}
+                {!isOwner && !contractLocked && !showLegalForm && (
+                  <button type="button" className="primary-button" onClick={openLegalForm}>
+                    {myLegalComplete ? "ACTUALIZAR MIS DATOS" : "COMPLETAR MIS DATOS"}
                   </button>
                 )}
               </div>
@@ -4729,21 +4695,7 @@ if (
                   </p>
                 </div>
 
-                {isOwner &&
-                  !showContractForm &&
-                  !contractLocked && (
-                    <button
-                      type="button"
-                      className="primary-button"
-                      onClick={
-                        openContractForm
-                      }
-                    >
-                      {contractGenerated
-                        ? "EDITAR CONDICIONES"
-                        : "ARMAR CONTRATO"}
-                    </button>
-                  )}
+                {/* Las condiciones se abren desde un solo CTA principal arriba. */}
               </div>
 
               {isOwner &&
@@ -6855,9 +6807,16 @@ function Styles() {
       }
 
       .primary-button {
-        border: 0;
-        background: #c37986;
-        color: #ffffff;
+        border: 2px solid #050002;
+        background: #f2a8a9;
+        color: #050002;
+        box-shadow: 0 6px 0 #050002, 0 12px 20px rgba(5,0,2,.14);
+        transition: transform .15s ease, box-shadow .15s ease;
+      }
+
+      .primary-button:active:not(:disabled) {
+        transform: translateY(4px);
+        box-shadow: 0 2px 0 #050002;
       }
 
       .closing-main-cta {
