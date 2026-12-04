@@ -11,6 +11,7 @@ import {
   createR2ReadUrl,
 } from "@/lib/r2"
 import { getVerloContractPricing } from "@/lib/payments/caucion-contract-discount"
+import { resolveVerifiedTenantDni } from "@/lib/signatura/verified-tenant-document"
 
 export const runtime =
   "nodejs"
@@ -902,8 +903,6 @@ export async function GET(
     // Its initial and later uploads all belong to that property, regardless
     // of whether a later owner completion exists.
     if (
-      accessToken.role ===
-        "tenant" &&
       contract.owner_lead_id
     ) {
       const {
@@ -1199,14 +1198,13 @@ export async function GET(
     // 10. TENANT LEGAL
     // =========================================================
 
-    const tenantDni =
-      nullableString(
-        terms
-          .tenant_dni
-      ) ||
-      nullableString(
-        tenantVerification
-          ?.document_number
+    // A signed identity is authoritative only when its DNI was recovered
+    // from the original approved Signatura biometrics. No unverified fallback.
+    const tenantDni = signaturaTenantVerified
+      ? await resolveVerifiedTenantDni(supabase, tenant.email)
+      : (
+        nullableString(terms.tenant_dni) ||
+        nullableString(tenantVerification?.document_number)
       )
 
     const tenantLegal = {
