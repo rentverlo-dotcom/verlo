@@ -3225,6 +3225,7 @@ if (
             {secondDoubleOk && (
               <ClosingNextStep
                 token={token}
+                viewerRole={data.viewer.role}
                 refreshKey={[
                   data.contract.updated_at || "",
                   data.contract.status,
