@@ -3330,7 +3330,7 @@ if (
                 <TenantGuarantorInviteForm token={token} />
               )}
 
-            {!isOwner && (
+            {secondDoubleOk && (
               <article className="verlo-card no-print review-card">
                 <span className="card-kicker">
                   INFORMACIÓN PARA REVISAR
@@ -3341,7 +3341,7 @@ if (
                 </h2>
 
                 <p>
-                  Mirá nuevamente las fotos y videos de la propiedad antes de avanzar con el contrato.
+                  Revisá las fotos y videos de esta propiedad antes de avanzar con el contrato.
                 </p>
 
                 {data
@@ -3671,7 +3671,7 @@ if (
                   <p>
                     {isOwner
                       ? "Confirmá los datos que identifican legalmente a las partes y al inmueble. La dirección contractual debe ser exacta."
-                      : "Confirmá tus datos legales. Tu DNI se completa automáticamente con la información que ya cargaste en Verlo."}
+                      : "Confirmá tus datos legales. Tu DNI se obtiene de tu IDENTIDAD verificada, sin repetir la biometría."}
                   </p>
                 </div>
 
@@ -4310,20 +4310,11 @@ if (
                           </h3>
 
                           <div className="form-grid">
-                            <Field
-                              label="DNI"
-                              value={
-                                tenantLegalForm.dni
-                              }
-                              required
-                              onChange={
-                                value =>
-                                  updateTenantLegalField(
-                                    "dni",
-                                    value
-                                  )
-                              }
-                            />
+                            <div className="reference-box">
+                              <span>DNI ACREDITADO CON IDENTIDAD</span>
+                              <strong>{data.legal.tenant.dni || "Pendiente de recuperar"}</strong>
+                              <p>El número se obtiene de tu validación de IDENTIDAD. No tenés que volver a cargarlo.</p>
+                            </div>
 
                             <SelectField
                               label="Estado civil"
