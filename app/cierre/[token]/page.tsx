@@ -15,6 +15,7 @@ import {
 
 import VerloBrand from "@/components/VerloBrand"
 import TenantGuarantorInviteForm from "@/components/guarantors/TenantGuarantorInviteForm"
+import ClosingNextStep from "@/components/closing/ClosingNextStep"
 import {
   identifyPostHog,
   trackPostHog,
@@ -985,6 +986,7 @@ export default function ClosingPage() {
   const [showLegalForm, setShowLegalForm] = useState(false)
   const [hasInvitedGuarantor, setHasInvitedGuarantor] = useState(false)
   const [economicDraftStatus, setEconomicDraftStatus] = useState<"idle" | "saving" | "saved" | "error">("idle")
+  const [economicFinalizing, setEconomicFinalizing] = useState(false)
 
   const [
     generating,
@@ -1899,6 +1901,30 @@ export default function ClosingPage() {
       return false
     } finally {
       economicDraftSavingRef.current = false
+    }
+  }
+
+  async function finalizeEconomicConditions() {
+    if (!data || !isOwner || economicFinalizing || economicDraftSavingRef.current) return
+    setEconomicFinalizing(true)
+    setError("")
+    try {
+      const res = await fetch("/api/closing-economic-draft", {
+        method:"POST",
+        headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({token, draft:contractForm, finalize:true}),
+      })
+      const result = await res.json().catch(() => ({}))
+      if (!res.ok || !result.ok || !result.finalized)
+        throw new Error(result.error || "No pudimos finalizar las condiciones.")
+      economicDraftSavedRef.current = JSON.stringify(contractForm)
+      setShowContractForm(false)
+      await load(false)
+      setSuccessMessage("¡Tu parte está completa! Las condiciones quedaron guardadas. VERLO te avisará cuando corresponda continuar.")
+    } catch (error) {
+      setError(error instanceof Error ? error.message : "No pudimos finalizar las condiciones.")
+    } finally {
+      setEconomicFinalizing(false)
     }
   }
 
@@ -3221,10 +3247,40 @@ if (
 
         <section className="closing-layout">
           <div className="closing-main">
+            {secondDoubleOk && (
+              <ClosingNextStep
+                token={token}
+                viewerRole={data.viewer.role}
+                refreshKey={[
+                  data.contract.updated_at || "",
+                  data.contract.status,
+                  data.legal.completeness.all ? "complete" : "incomplete",
+                  economicDraftStatus,
+                  hasInvitedGuarantor ? "invited" : "not-invited",
+                ].join(":")}
+                onAction={(action) => {
+                  if (action === "Revisar garantía" || action === "Ver garantía") {
+                    router.push("/mi-verlo")
+                  } else if (action === "Generar contrato" ||
+                    action === "Completar condiciones") {
+                    if (isOwner) {
+                      if (myLegalComplete) openContractForm()
+                      else openLegalForm()
+                    }
+                  } else if (action === "Completar datos legales") {
+                    openLegalForm()
+                  } else if (action === "Invitar garante") {
+                    document.getElementById("guarantor-invitation")?.scrollIntoView({behavior:"smooth"})
+                  } else if (action === "Revisar contrato") {
+                    document.getElementById("closing-contract")?.scrollIntoView({behavior:"smooth"})
+                  }
+                }}
+              />
+            )}
             {!isOwner && secondDoubleOk &&
               ["draft","generated"].includes(data.contract.status) &&
               !data.contract.tenant_agreed && !data.contract.owner_agreed && (
-                <TenantGuarantorInviteForm token={token} onInvitationStatus={setHasInvitedGuarantor} />
+                <div id="guarantor-invitation"><TenantGuarantorInviteForm token={token} onInvitationStatus={setHasInvitedGuarantor} /></div>
               )}
 
             {secondDoubleOk && (
@@ -4740,19 +4796,29 @@ if (
                         GUARDAR BORRADOR
                       </button>
 
-                      <button
-                        type="submit"
-                        className="primary-button"
-                        disabled={
-                          generating
-                        }
-                      >
-                        {generating
-                          ? "GENERANDO..."
-                          : contractGenerated
-                            ? "GUARDAR Y REGENERAR CONTRATO"
-                            : "GENERAR CONTRATO"}
-                      </button>
+                      {!contractGenerated && !data.contract.terms?.owner_economic_finalized_at && (
+                        <button
+                          type="button"
+                          className="primary-button"
+                          disabled={economicFinalizing || economicDraftStatus === "saving"}
+                          onClick={() => { void finalizeEconomicConditions() }}
+                        >
+                          {economicFinalizing ? "FINALIZANDO..." : "FINALIZAR MIS CONDICIONES"}
+                        </button>
+                      )}
+                      {(contractGenerated || Boolean(data.contract.terms?.owner_economic_finalized_at)) && (
+                        <button
+                          type="submit"
+                          className="primary-button"
+                          disabled={generating || economicFinalizing}
+                        >
+                          {generating
+                            ? "GENERANDO..."
+                            : contractGenerated
+                              ? "GUARDAR Y REGENERAR CONTRATO"
+                              : "GENERAR CONTRATO"}
+                        </button>
+                      )}
                     </div>
                   </form>
                 )}
@@ -4919,7 +4985,7 @@ if (
 
 
             {secondDoubleOk && contractGenerated && data.contract.content && (
-            <article className="verlo-card contract-card">
+            <article id="closing-contract" className="verlo-card contract-card">
               <div className="contract-heading no-print">
                 <div>
                   <span className="card-kicker">
