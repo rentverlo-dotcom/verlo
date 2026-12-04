@@ -1029,6 +1029,11 @@ export async function GET(
       }
     }
 
+    // The matched tenant's server-validated identity is authoritative after
+    // Signatura's authenticated webhook and provider verification. Never
+    // require re-uploading biometric photos during contract closing.
+    const signaturaTenantVerified = Boolean(match.tenant_verified_at)
+
     // =========================================================
     // 8. DOCUMENTOS PRIVADOS DEL TENANT
     // =========================================================
@@ -1117,7 +1122,10 @@ export async function GET(
 
       tenantDocuments =
         await Promise.all(
-          rawDocuments.map(
+          rawDocuments
+            .filter(document => !signaturaTenantVerified ||
+              !["dni_front", "dni_back", "selfie"].includes(document.kind))
+            .map(
             async (
               document
             ) => {
@@ -1573,8 +1581,7 @@ const propertyAssetsExpected =
     "tenant"
 
 const tenantDocumentsExpected =
-  accessToken.role ===
-    "owner"
+  accessToken.role === "owner" && !signaturaTenantVerified
 
 // =========================================================
 // 16A. MULTIMEDIA PROPIEDAD
@@ -1815,6 +1822,7 @@ const reviewAssetsReady =
           tenantDni,
 
         verification_status:
+          signaturaTenantVerified ? "verified" :
           tenantVerification
             ?.status ||
           null,
@@ -2001,6 +2009,7 @@ const reviewAssetsReady =
                   humanMoveNotes,
 
                 verification_status:
+                  signaturaTenantVerified ? "verified" :
                   tenantVerification
                     ?.status ||
                   null,
