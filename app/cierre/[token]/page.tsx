@@ -1968,40 +1968,23 @@ export default function ClosingPage() {
     setShowContractForm(true)
   }
 
-  function continueOwnerToContract(
-    event:
-      FormEvent
-  ) {
-    event.preventDefault()
-
+  // Paso 1: persistir el bloque legal antes de abrir las condiciones.
+  // La generacion del documento sigue siendo exclusiva del paso 2.
+  async function continueOwnerToContract(event: FormEvent) {
     if (!isOwner) {
+      event.preventDefault()
       return
     }
-
-    setError(
-      ""
-    )
-
-    setSuccessMessage(
-      ""
-    )
-
-    setShowLegalForm(
-      false
-    )
-
-    setShowContractForm(
-      true
-    )
+    await saveLegalData(event, true)
   }
 
   async function saveLegalData(
-    event:
-      FormEvent
+    event: FormEvent,
+    continueToConditions = false
   ) {
     event.preventDefault()
 
-    if (!data) {
+    if (!data || savingLegal) {
       return
     }
 
@@ -2099,19 +2082,19 @@ export default function ClosingPage() {
         }
       )
 
-      setShowLegalForm(
-        false
-      )
-
+      // La API ya guardo los datos en lead_contracts.terms_json.
+      // Recargar la version de base evita seguir con informacion desactualizada.
+      await load(false)
+      setShowLegalForm(false)
+      if (continueToConditions && isOwner) {
+        setShowContractForm(true)
+      }
       setSuccessMessage(
-        json
-          .contract_invalidated
-          ? "Datos guardados. Como cambió información del contrato, la versión anterior quedó reemplazada y deberá generarse nuevamente."
-          : "Datos guardados correctamente."
-      )
-
-      await load(
-        false
+        json.contract_invalidated
+          ? "Datos guardados. La version anterior del contrato fue invalidada y debera generarse nuevamente."
+          : continueToConditions && isOwner
+            ? "Datos legales y del inmueble guardados. Ahora completa las condiciones economicas."
+            : "Datos guardados correctamente."
       )
     } catch (
       err
@@ -3665,6 +3648,7 @@ if (
                           continueOwnerToContract
                         }
                       >
+                        <p className="economic-stage-description">Paso 1 de 2 · Datos legales y del inmueble.</p>
                         <div className="edit-alert">
                           <strong>
                             Estos datos forman parte del contrato
@@ -4188,8 +4172,9 @@ if (
                           <button
                             type="submit"
                             className="primary-button"
+                            disabled={savingLegal}
                           >
-                            CONTINUAR AL CONTRATO
+                            {savingLegal ? "GUARDANDO..." : "CONTINUAR"}
                           </button>
                         </div>
                       </form>
@@ -4360,29 +4345,13 @@ if (
                       generateContract
                     }
                   >
-                    <div className="edit-alert">
-                      <strong>
-                        Definí el acuerdo final
-                      </strong>
-
-                      <span>
-                        Completá las condiciones que acordaron. Si después necesitás corregir algo, vas a poder editarlo antes de cerrar el alquiler.
-                      </span>
-                    </div>
-
-                    {!data
-                      .legal
-                      .completeness
-                      .all && (
-                      <div className="blocking-alert">
-                        <strong>
-                          Falta completar información
-                        </strong>
-
-                        <span>
-                          Podés avanzar con las condiciones mientras tanto. El contrato estará disponible cuando ambas partes completen los datos necesarios.
-                        </span>
-                      </div>
+                    <p className="economic-stage-description">
+                      Paso 2 de 2 · Condiciones del alquiler. Completá los importes, fechas y demás condiciones acordadas.
+                    </p>
+                    {!data.legal.completeness.all && (
+                      <p className="economic-stage-note">
+                        Aún faltan datos legales de alguna de las partes. Podés definir las condiciones, pero para generar el contrato deben estar completos.
+                      </p>
                     )}
 
                     <div className="form-section">
@@ -6041,6 +6010,20 @@ function Styles() {
       .legal-stage-status {
         margin-top: 14px !important;
         font-size: 13px;
+      }
+
+      .economic-stage-description {
+        margin: 0 0 16px;
+        font-size: 13px;
+        font-weight: 700;
+        color: #292025;
+      }
+
+      .economic-stage-note {
+        margin: 0 0 16px;
+        font-size: 12px;
+        line-height: 1.5;
+        color: #6e5b5f;
       }
 
       .eyebrow,
