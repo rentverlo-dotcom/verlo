@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { createClient } from "@supabase/supabase-js"
 import { economicTermsComplete } from "@/lib/contracts/closing-guidance"
+import { notifyLeadOnce } from "@/lib/lead-notifications"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -65,7 +66,7 @@ export async function POST(request: NextRequest) {
     for (let attempt = 0; attempt < 3; attempt++) {
       const { data: contract, error: loadError } = await db
         .from("lead_contracts")
-        .select("id,owner_lead_id,status,content,terms_json,updated_at")
+        .select("id,owner_lead_id,tenant_lead_id,status,content,terms_json,updated_at")
         .eq("id", access.contract_id).maybeSingle()
       if (loadError || !contract) return reply({ ok: false, error: "Contrato no disponible." }, 404)
       if (contract.owner_lead_id !== access.lead_id)
@@ -100,7 +101,34 @@ export async function POST(request: NextRequest) {
         .eq("updated_at", contract.updated_at)
         .select("id").maybeSingle()
       if (saveError) return reply({ ok: false, error: "No pudimos guardar el borrador." }, 503)
-      if (saved) return reply({ ok: true, saved: true, finalized: finalize })
+      if (saved) {
+        // A meaningful handoff: the owner just completed their part and the
+        // tenant still has to invite a guarantor. Only one transactional
+        // notification per contract, never from ordinary draft autosaves.
+        if (finalize && !current.owner_economic_finalized_at) {
+          const { data: guarantorRows, error: guarantorError } = await db
+            .from("contract_guarantors").select("id")
+            .eq("lead_contract_id",contract.id).limit(1)
+          if (guarantorError) {
+            console.error("Cannot check pending tenant invitation",guarantorError)
+          } else if (!guarantorRows?.length) {
+            try {
+              await notifyLeadOnce({
+                eventKey: "owner_conditions_completed:tenant:" + contract.id,
+                eventType: "owner_conditions_completed",
+                leadId: contract.tenant_lead_id,
+                entityType: "contract", entityId: contract.id,
+                title: "VERLO · El propietario completó sus condiciones",
+                body: "Tu alquiler está avanzando. Invitá a tu garante desde Mi VERLO para continuar.",
+                url: "/mi-verlo",
+              })
+            } catch (error) {
+              console.error("Closing handoff notification failed",error)
+            }
+          }
+        }
+        return reply({ ok: true, saved: true, finalized: finalize })
+      }
     }
     return reply({ ok: false, error: "Los datos cambiaron. Actualizá el cierre antes de guardar." }, 409)
   } catch (error) {
