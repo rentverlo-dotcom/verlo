@@ -898,10 +898,13 @@ export async function GET(
         available: boolean
       }> = []
 
+    // Each Tradicionales owner_new_listing lead identifies ONE property.
+    // Its initial and later uploads all belong to that property, regardless
+    // of whether a later owner completion exists.
     if (
       accessToken.role ===
         "tenant" &&
-      completion?.id
+      contract.owner_lead_id
     ) {
       const {
         data:
@@ -924,8 +927,8 @@ export async function GET(
             position
           `)
           .eq(
-            "completion_id",
-            completion.id
+            "lead_id",
+            contract.owner_lead_id
           )
           .order(
             "position",
