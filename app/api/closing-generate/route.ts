@@ -1,4 +1,5 @@
 import { signaturaEnvironment } from "@/lib/signatura/availability"
+import { resolveVerifiedTenantDni } from "@/lib/signatura/verified-tenant-document"
 import {
   NextRequest,
   NextResponse,
@@ -1558,13 +1559,19 @@ export async function POST(
     // 7. DATOS LEGALES TENANT
     // =========================================================
 
-    let tenantDni =
-      nullableString(
-        currentTerms
-          .tenant_dni
-      )
+    // When biometrics were approved, the original Signatura declaration
+    // must supply the authoritative DNI. Never trust a manual override.
+    const { data: verifiedMatch, error: verificationMatchError } = await supabase
+      .from("lead_matches")
+      .select("tenant_verified_at")
+      .eq("id", contract.lead_match_id)
+      .maybeSingle()
+    if (verificationMatchError) throw new Error("No pudimos consultar la IDENTIDAD del inquilino.")
+    let tenantDni = verifiedMatch?.tenant_verified_at
+      ? await resolveVerifiedTenantDni(supabase, tenant.email)
+      : nullableString(currentTerms.tenant_dni)
 
-    if (!tenantDni) {
+    if (!tenantDni && !verifiedMatch?.tenant_verified_at) {
       const {
         data:
           tenantVerification,
