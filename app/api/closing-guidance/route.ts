@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server"
+import { createHash } from "node:crypto"
 import { createClient } from "@supabase/supabase-js"
 import {
   economicTermsComplete, ownerLegalTermsComplete, tenantLegalTermsComplete,
@@ -70,8 +71,8 @@ async function context(token: string) {
   })
   // Contract regeneration creates a new milestone, even with the same status.
   if (generated) {
-    const version = Number.isFinite(Date.parse(contract.updated_at || ""))
-      ? Date.parse(contract.updated_at).toString(36) : "v1"
+    const version = createHash("sha256").update(String(contract.content || ""))
+      .digest("hex").slice(0,16)
     guidance.key = guidance.key + ":" + version
   }
   return {db,access,contract,guidance}
