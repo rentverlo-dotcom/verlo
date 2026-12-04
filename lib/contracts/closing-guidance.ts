@@ -66,7 +66,7 @@ export function resolveClosingGuidance(s: ClosingGuidanceInput): ClosingGuidance
         "guarantor", null)
     if (g && g.review_status === "rejected")
       return stage("closing:guarantee_rejected:" + revision, "La garantía fue rechazada",
-        "La operación no puede avanzar con esta garantía. Juan deberá resolver la documentación con VERLO.",
+        "La operación no puede avanzar con esta garantía. El inquilino debe resolver la documentación desde VERLO.",
         "tenant", null)
     if (allReady)
       return stage("closing:ready_to_generate:" + revision, "¡Todo listo para generar el contrato!",
@@ -78,18 +78,18 @@ export function resolveClosingGuidance(s: ClosingGuidanceInput): ClosingGuidance
         "owner", "Completar condiciones", false)
     if (!g)
       return stage("closing:owner_waiting_invitation", "¡Tu parte está completa!",
-        "Guardamos las condiciones del alquiler. Juan todavía debe invitar a su garante. Te avisaremos cuando haya documentación para revisar.",
+        "Guardamos las condiciones del alquiler. El inquilino todavía debe invitar a su garante. Te avisaremos cuando haya documentación para revisar.",
         "tenant", null)
     if (guaranteeApproved && !s.tenantLegalComplete)
       return stage("closing:owner_waiting_tenant_legal:" + revision, "¡Tu parte está completa!",
-        "La garantía está aprobada. Estamos esperando que Juan complete sus datos legales para generar el contrato.",
+        "La garantía está aprobada. Estamos esperando que el inquilino complete sus datos legales para generar el contrato.",
         "tenant", null)
     if (guaranteeApproved)
       return stage("closing:owner_ready_after_guarantee:" + revision, "La garantía fue aprobada",
         "Los documentos del garante están aprobados. Revisá que las condiciones estén completas para generar el contrato.",
         "owner", "Completar condiciones")
     return stage("closing:owner_waiting_guarantor:" + revision, "¡Tu parte está completa!",
-      "Guardamos las condiciones del alquiler. Estamos esperando que Alejandro o el garante invitado complete sus documentos. Te avisaremos cuando estén disponibles.",
+      "Guardamos las condiciones del alquiler. Estamos esperando que el garante invitado complete sus documentos. Te avisaremos cuando estén disponibles.",
       "guarantor", null)
   }
 
