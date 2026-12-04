@@ -12,10 +12,11 @@ type Guidance = {
 }
 
 export default function ClosingNextStep({
-  token, refreshKey, onAction,
+  token, refreshKey, viewerRole, onAction,
 }: {
   token: string
   refreshKey: string
+  viewerRole: "tenant" | "owner"
   onAction: (action: string) => void
 }) {
   const [guidance, setGuidance] = useState<Guidance | null>(null)
@@ -89,9 +90,7 @@ export default function ClosingNextStep({
 
   if (!guidance) return null
   const nextActionIsMine = guidance.actor === "both" ||
-    (guidance.actor === "owner" && guidance.action !== null &&
-      !["Invitar garante","Completar datos legales"].includes(guidance.action)) ||
-    (guidance.actor === "tenant" && guidance.action !== null)
+    (guidance.actor === viewerRole && guidance.action !== null)
   return <>
     <section className="verlo-next-step no-print" aria-label="Tu próxima acción">
       <div className="verlo-next-step-icon" aria-hidden="true">✓</div>
@@ -107,7 +106,7 @@ export default function ClosingNextStep({
     </section>
 
     {modal && !acknowledged && (
-      <div className="verlo-next-step-overlay no-print" role="presentation">
+      <div className="verlo-next-step-overlay no-print">
         <div className="verlo-next-step-dialog" role="dialog" aria-modal="true"
           aria-labelledby="closing-milestone-title" aria-describedby="closing-milestone-description">
           <div className="verlo-next-step-brand"><span>VERLO</span><span aria-hidden="true">✓</span></div>
