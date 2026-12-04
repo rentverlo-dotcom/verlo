@@ -6,6 +6,7 @@ import {
 import {
   createClient,
 } from "@supabase/supabase-js"
+import { resolveVerifiedTenantDni } from "@/lib/signatura/verified-tenant-document"
 
 export const runtime =
   "nodejs"
@@ -371,7 +372,8 @@ export async function POST(
           id,
           tenant_lead_id,
           owner_lead_id,
-          ready_to_connect_at
+          ready_to_connect_at,
+          tenant_verified_at
         `)
         .eq(
           "id",
@@ -477,11 +479,15 @@ export async function POST(
           ? body.tenant
           : {}
 
-      const tenantDni =
-        normalizeDocument(
-          tenantData
-            .dni
-        )
+      // When IDENTIDAD has been verified, obtain DNI directly from the
+      // original Signatura biometrics, not from an editable browser field.
+      const { data: tenantLead, error: tenantLeadError } = await supabase
+        .from("lead_intake").select("email")
+        .eq("id", contract.tenant_lead_id).maybeSingle()
+      if (tenantLeadError || !tenantLead?.email) throw new Error("No se pudo identificar al inquilino.")
+      const tenantDni = match.tenant_verified_at
+        ? await resolveVerifiedTenantDni(supabase, tenantLead.email)
+        : normalizeDocument(tenantData.dni)
 
       const tenantCivilStatus =
         clean(
@@ -527,7 +533,7 @@ export async function POST(
           {
             ok: false,
             error:
-              "Falta el DNI del inquilino.",
+              "No pudimos recuperar el DNI verificado desde IDENTIDAD. No es necesario repetir la biometría.",
           },
           {
             status: 400,
