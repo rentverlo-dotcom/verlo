@@ -56,8 +56,10 @@ async function context(token: string) {
     otherAgreed:Boolean(role === "owner" ? contract.tenant_agreed_at : contract.owner_agreed_at),
     ownerLegalComplete:ownerLegalTermsComplete(terms),
     tenantLegalComplete:tenantLegalTermsComplete(terms),
-    ownerEconomicComplete:economicTermsComplete(terms.owner_economic_draft) ||
-      (typeof terms.monthly_price === "number" && Number(terms.monthly_price) > 0),
+    // A saved draft is NOT an owner's completed step. Only an explicit
+    // finalize action can move responsibility to the guarantor or tenant.
+    ownerEconomicComplete:Boolean(terms.owner_economic_finalized_at) &&
+      economicTermsComplete(terms.owner_economic_draft),
     guarantor:guarantor ? {
       status:guarantor.status,
       review_status:guarantor.review_status,
