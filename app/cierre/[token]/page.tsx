@@ -3643,14 +3643,14 @@ if (
 
                   <h2>
                     {isOwner
-                      ? "Tus datos, el inmueble y la celebración"
+                      ? "Condiciones del alquiler"
                       : "Tus datos legales"}
                   </h2>
 
                   <p>
                     {isOwner
-                      ? "Confirmá los datos que identifican legalmente a las partes y al inmueble. La dirección contractual debe ser exacta."
-                      : "Confirmá tus datos legales. Tu DNI se obtiene de tu IDENTIDAD verificada, sin repetir la biometría."}
+                      ? "Completá tus datos, la dirección exacta del inmueble y las condiciones económicas."
+                      : "Tu DNI se obtiene de tu IDENTIDAD verificada, sin repetir la biometría."}
                   </p>
                 </div>
 
@@ -3661,58 +3661,9 @@ if (
                 )}
               </div>
 
-              <div className="legal-status-grid">
-                <LegalStatus
-                  label="Datos del inquilino"
-                  done={
-                    data
-                      .legal
-                      .completeness
-                      .tenant
-                  }
-                />
-
-                <LegalStatus
-                  label="Datos del propietario"
-                  done={
-                    data
-                      .legal
-                      .completeness
-                      .owner
-                  }
-                />
-
-                <LegalStatus
-                  label="Dirección exacta"
-                  done={
-                    data
-                      .legal
-                      .completeness
-                      .property
-                  }
-                />
-
-                <LegalStatus
-                  label="Lugar de celebración"
-                  done={
-                    data
-                      .legal
-                      .completeness
-                      .signing_place
-                  }
-                />
-
-                <LegalStatus
-                  label="Amoblamiento final"
-                  done={
-                    data
-                      .legal
-                      .completeness
-                      .furnishing
-                  }
-                />
-              </div>
-
+              <p className="legal-stage-status">
+                {myLegalComplete ? "Datos legales completos." : "Faltan datos para confeccionar el contrato."}
+              </p>
               {showLegalForm &&
                 !contractLocked && (
                   <div
@@ -4410,197 +4361,6 @@ if (
                     )}
                   </div>
                 )}
-            </article>
-            )}
-
-            {!secondDoubleOk && (
-            <article className="verlo-card no-print post-visit-card">
-              <span className="card-kicker">
-                DESPUÉS DE LA VISITA
-              </span>
-
-              <h2>
-                ¿Querés seguir avanzando con este alquiler?
-              </h2>
-
-              <p>
-                Coordiná la visita directamente con la otra parte. Después, registrá acá tu decisión. Si marcás que no por ahora, el match no se elimina y podés cambiar tu decisión más adelante.
-              </p>
-
-              <div className="visit-details">
-                <Info
-                  label="Dirección"
-                  value={
-                    data
-                      .property
-                      .address ||
-                    "Ver con la otra parte"
-                  }
-                />
-
-                <Info
-                  label="Condiciones de visita"
-                  value={
-                    data
-                      .property
-                      .visit_conditions ||
-                    "Coordinar directamente"
-                  }
-                />
-              </div>
-
-              <div className="post-visit-status-grid">
-                <div className="decision-status">
-                  <span>
-                    TU DECISIÓN
-                  </span>
-
-                  <strong>
-                    {myPostVisitDecision ===
-                    "yes"
-                      ? "Quiero avanzar"
-                      : myPostVisitDecision ===
-                          "no"
-                        ? "No quiero avanzar por ahora"
-                        : "Todavía no decidiste"}
-                  </strong>
-                </div>
-
-                <div className="decision-status">
-                  <span>
-                    OTRA PARTE
-                  </span>
-
-                  <strong>
-                    {otherPostVisitDecision ===
-                    "yes"
-                      ? "Quiere avanzar"
-                      : otherPostVisitDecision ===
-                          "no"
-                        ? "No quiere avanzar por ahora"
-                        : "Todavía no decidió"}
-                  </strong>
-                </div>
-              </div>
-
-              {secondDoubleOk ? (
-                <div className="post-visit-ready">
-                  <strong>
-                    ✓ Los dos quieren avanzar
-                  </strong>
-
-                  <span>
-                    El segundo doble OK está completo. Ya pueden aceptar la versión final del contrato.
-                  </span>
-                </div>
-              ) : (
-                <div className="post-visit-actions">
-                  <button
-                    type="button"
-                    className={
-                      myPostVisitDecision ===
-                      "yes"
-                        ? "primary-button decision-active"
-                        : "primary-button"
-                    }
-                    disabled={
-                      decidingPostVisit ||
-                      contractLocked
-                    }
-                    onClick={
-                      () =>
-                        savePostVisitDecision(
-                          "yes"
-                        )
-                    }
-                  >
-                    {decidingPostVisit
-                      ? "GUARDANDO..."
-                      : myPostVisitDecision ===
-                          "yes"
-                        ? "✓ QUIERO AVANZAR"
-                        : "QUIERO AVANZAR"}
-                  </button>
-
-                  <button
-                    type="button"
-                    className={
-                      myPostVisitDecision ===
-                      "no"
-                        ? "secondary-button decision-active-no"
-                        : "secondary-button"
-                    }
-                    disabled={
-                      decidingPostVisit ||
-                      contractLocked
-                    }
-                    onClick={
-                      () =>
-                        savePostVisitDecision(
-                          "no"
-                        )
-                    }
-                  >
-                    {myPostVisitDecision ===
-                    "no"
-                      ? "✓ NO QUIERO AVANZAR POR AHORA"
-                      : "NO QUIERO AVANZAR POR AHORA"}
-                  </button>
-                </div>
-              )}
-
-              {myPostVisitDecision && (
-                <p className="decision-help">
-                  Podés cambiar esta decisión mientras el alquiler no esté cerrado.
-                </p>
-              )}
-            </article>
-            )}
-
-
-
-            {secondDoubleOk && (isOwner || hasInvitedGuarantor) && (
-            <article className="verlo-card contract-card">
-              <div className="contract-heading no-print">
-                <div>
-                  <span className="card-kicker">
-                    CONTRATO
-                  </span>
-
-                  <h2>
-                    {contractGenerated
-                      ? "Contrato del alquiler"
-                      : isOwner
-                        ? "Definí las condiciones finales"
-                        : "Esperando el contrato definitivo"}
-                  </h2>
-
-                  <p>
-                    {contractGenerated
-                      ? contractLocked
-                        ? "Esta es la versión final aceptada por las dos partes."
-                        : isOwner
-                          ? "Revisá el documento completo. Si necesitás corregir condiciones, podés regenerarlo desde esta misma pantalla."
-                          : "El propietario generó esta versión. Revisala completa antes de aceptarla."
-                      : isOwner
-                        ? data
-                            .legal
-                            .completeness
-                            .all
-                          ? "Los datos legales están completos. Ya podés definir las condiciones económicas y generar el contrato."
-                          : "Antes de generar el contrato deben estar completos los datos necesarios."
-                        : data
-                            .legal
-                            .completeness
-                            .tenant
-                          ? "Tus datos están completos. El propietario debe terminar de definir las condiciones y generar el contrato."
-                          : "Primero completá tus datos legales para poder avanzar."}
-                  </p>
-                </div>
-
-                {/* Las condiciones se abren desde un solo CTA principal arriba. */}
-              </div>
-
               {isOwner &&
                 showContractForm &&
                 !contractLocked && (
@@ -4995,6 +4755,197 @@ if (
                   {successMessage}
                 </div>
               )}
+
+            </article>
+            )}
+
+            {!secondDoubleOk && (
+            <article className="verlo-card no-print post-visit-card">
+              <span className="card-kicker">
+                DESPUÉS DE LA VISITA
+              </span>
+
+              <h2>
+                ¿Querés seguir avanzando con este alquiler?
+              </h2>
+
+              <p>
+                Coordiná la visita directamente con la otra parte. Después, registrá acá tu decisión. Si marcás que no por ahora, el match no se elimina y podés cambiar tu decisión más adelante.
+              </p>
+
+              <div className="visit-details">
+                <Info
+                  label="Dirección"
+                  value={
+                    data
+                      .property
+                      .address ||
+                    "Ver con la otra parte"
+                  }
+                />
+
+                <Info
+                  label="Condiciones de visita"
+                  value={
+                    data
+                      .property
+                      .visit_conditions ||
+                    "Coordinar directamente"
+                  }
+                />
+              </div>
+
+              <div className="post-visit-status-grid">
+                <div className="decision-status">
+                  <span>
+                    TU DECISIÓN
+                  </span>
+
+                  <strong>
+                    {myPostVisitDecision ===
+                    "yes"
+                      ? "Quiero avanzar"
+                      : myPostVisitDecision ===
+                          "no"
+                        ? "No quiero avanzar por ahora"
+                        : "Todavía no decidiste"}
+                  </strong>
+                </div>
+
+                <div className="decision-status">
+                  <span>
+                    OTRA PARTE
+                  </span>
+
+                  <strong>
+                    {otherPostVisitDecision ===
+                    "yes"
+                      ? "Quiere avanzar"
+                      : otherPostVisitDecision ===
+                          "no"
+                        ? "No quiere avanzar por ahora"
+                        : "Todavía no decidió"}
+                  </strong>
+                </div>
+              </div>
+
+              {secondDoubleOk ? (
+                <div className="post-visit-ready">
+                  <strong>
+                    ✓ Los dos quieren avanzar
+                  </strong>
+
+                  <span>
+                    El segundo doble OK está completo. Ya pueden aceptar la versión final del contrato.
+                  </span>
+                </div>
+              ) : (
+                <div className="post-visit-actions">
+                  <button
+                    type="button"
+                    className={
+                      myPostVisitDecision ===
+                      "yes"
+                        ? "primary-button decision-active"
+                        : "primary-button"
+                    }
+                    disabled={
+                      decidingPostVisit ||
+                      contractLocked
+                    }
+                    onClick={
+                      () =>
+                        savePostVisitDecision(
+                          "yes"
+                        )
+                    }
+                  >
+                    {decidingPostVisit
+                      ? "GUARDANDO..."
+                      : myPostVisitDecision ===
+                          "yes"
+                        ? "✓ QUIERO AVANZAR"
+                        : "QUIERO AVANZAR"}
+                  </button>
+
+                  <button
+                    type="button"
+                    className={
+                      myPostVisitDecision ===
+                      "no"
+                        ? "secondary-button decision-active-no"
+                        : "secondary-button"
+                    }
+                    disabled={
+                      decidingPostVisit ||
+                      contractLocked
+                    }
+                    onClick={
+                      () =>
+                        savePostVisitDecision(
+                          "no"
+                        )
+                    }
+                  >
+                    {myPostVisitDecision ===
+                    "no"
+                      ? "✓ NO QUIERO AVANZAR POR AHORA"
+                      : "NO QUIERO AVANZAR POR AHORA"}
+                  </button>
+                </div>
+              )}
+
+              {myPostVisitDecision && (
+                <p className="decision-help">
+                  Podés cambiar esta decisión mientras el alquiler no esté cerrado.
+                </p>
+              )}
+            </article>
+            )}
+
+
+
+            {secondDoubleOk && contractGenerated && data.contract.content && (
+            <article className="verlo-card contract-card">
+              <div className="contract-heading no-print">
+                <div>
+                  <span className="card-kicker">
+                    CONTRATO
+                  </span>
+
+                  <h2>
+                    {contractGenerated
+                      ? "Contrato del alquiler"
+                      : isOwner
+                        ? "Definí las condiciones finales"
+                        : "Esperando el contrato definitivo"}
+                  </h2>
+
+                  <p>
+                    {contractGenerated
+                      ? contractLocked
+                        ? "Esta es la versión final aceptada por las dos partes."
+                        : isOwner
+                          ? "Revisá el documento completo. Si necesitás corregir condiciones, podés regenerarlo desde esta misma pantalla."
+                          : "El propietario generó esta versión. Revisala completa antes de aceptarla."
+                      : isOwner
+                        ? data
+                            .legal
+                            .completeness
+                            .all
+                          ? "Los datos legales están completos. Ya podés definir las condiciones económicas y generar el contrato."
+                          : "Antes de generar el contrato deben estar completos los datos necesarios."
+                        : data
+                            .legal
+                            .completeness
+                            .tenant
+                          ? "Tus datos están completos. El propietario debe terminar de definir las condiciones y generar el contrato."
+                          : "Primero completá tus datos legales para poder avanzar."}
+                  </p>
+                </div>
+
+                {/* El contrato generado aparece después de completar las condiciones. */}
+              </div>
 
               {contractGenerated &&
                 data
