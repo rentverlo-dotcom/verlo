@@ -3180,7 +3180,7 @@ if (
               <span className="closing-progress-step complete">✓ Visita confirmada</span>
               <span className={data.legal.completeness.all ? "closing-progress-step complete" : "closing-progress-step current"}>Condiciones</span>
               <span className={contractGenerated ? "closing-progress-step complete" : "closing-progress-step"}>Contrato</span>
-              <span className={bothAgreed ? "closing-progress-step complete" : "closing-progress-step"}>Firma</span>
+              <span className={data.contract.status === "signed" ? "closing-progress-step complete" : "closing-progress-step"}>Firma</span>
             </nav>
           )}
           {isOwner && secondDoubleOk && !contractGenerated && !contractLocked &&
