@@ -1728,7 +1728,9 @@ const reviewAssetsReady =
           contract
             .adjustment_method,
 
-        terms,
+        // An ungenerated economic draft is private to the owner.
+        terms: accessToken.role === "owner" ? terms
+          : Object.fromEntries(Object.entries(terms).filter(([key]) => key !== "owner_economic_draft")),
 
         content:
           contract.content,

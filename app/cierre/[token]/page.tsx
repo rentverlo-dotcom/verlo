@@ -937,6 +937,8 @@ export default function ClosingPage() {
     >(
       null
     )
+  const economicDraftSavedRef = useRef<string | null>(null)
+  const economicDraftSavingRef = useRef(false)
 
   const [
     data,
@@ -982,6 +984,7 @@ export default function ClosingPage() {
 
   const [showLegalForm, setShowLegalForm] = useState(false)
   const [hasInvitedGuarantor, setHasInvitedGuarantor] = useState(false)
+  const [economicDraftStatus, setEconomicDraftStatus] = useState<"idle" | "saving" | "saved" | "error">("idle")
 
   const [
     generating,
@@ -1384,7 +1387,11 @@ export default function ClosingPage() {
         0
       )
 
-      setContractForm({
+      const draftSource = json.contract.terms?.owner_economic_draft
+      const savedDraft = json.contract.status === "draft" && draftSource &&
+        typeof draftSource === "object" && !Array.isArray(draftSource)
+          ? draftSource as Partial<ContractFormState> : null
+      const restoredEconomicForm: ContractFormState = {
         monthly_price:
           json
             .contract
@@ -1498,7 +1505,15 @@ export default function ClosingPage() {
               .terms
               ?.special_conditions
           ),
-      })
+      }
+      if (savedDraft && json.viewer.role === "owner") {
+        for (const key of Object.keys(restoredEconomicForm) as Array<keyof ContractFormState>) {
+          if (typeof savedDraft[key] === "string") restoredEconomicForm[key] = savedDraft[key]
+        }
+      }
+      economicDraftSavedRef.current = JSON.stringify(restoredEconomicForm)
+      setContractForm(restoredEconomicForm)
+      if (json.viewer.role === "owner") setEconomicDraftStatus(savedDraft ? "saved" : "idle")
 
       setTenantLegalForm({
         dni:
@@ -1855,19 +1870,48 @@ export default function ClosingPage() {
   function updateContractField(
     field:
       keyof ContractFormState,
-
-    value:
-      string
+    value: string
   ) {
-    setContractForm(
-      current => ({
-        ...current,
-
-        [field]:
-          value,
-      })
-    )
+    setEconomicDraftStatus("idle")
+    setContractForm(current => ({ ...current, [field]: value }))
   }
+
+  async function saveEconomicDraft(currentForm: ContractFormState): Promise<boolean> {
+    if (!data || data.viewer.role !== "owner" || data.contract.status !== "draft" ||
+        economicDraftSavingRef.current) return false
+    const serialized = JSON.stringify(currentForm)
+    if (serialized === economicDraftSavedRef.current) return true
+    economicDraftSavingRef.current = true
+    setEconomicDraftStatus("saving")
+    try {
+      const response = await fetch("/api/closing-economic-draft", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({token, draft: currentForm}),
+      })
+      const result = await response.json().catch(() => ({}))
+      if (!response.ok || !result.ok) throw new Error(result.error || "No se pudo guardar el borrador.")
+      economicDraftSavedRef.current = serialized
+      setEconomicDraftStatus("saved")
+      return true
+    } catch {
+      setEconomicDraftStatus("error")
+      return false
+    } finally {
+      economicDraftSavingRef.current = false
+    }
+  }
+
+  // Autosave only while the economic form is being edited. No contract is generated.
+  useEffect(() => {
+    if (!showContractForm || !data || data.viewer.role !== "owner" ||
+        data.contract.status !== "draft") return
+    if (economicDraftStatus === "error") return
+    const serialized = JSON.stringify(contractForm)
+    if (serialized === economicDraftSavedRef.current) return
+    const timer = window.setTimeout(() => { void saveEconomicDraft(contractForm) }, 900)
+    return () => window.clearTimeout(timer)
+  }, [showContractForm, contractForm, economicDraftStatus, data?.contract.id, data?.contract.status, token])
 
   function updateTenantLegalField(
     field:
@@ -1968,40 +2012,23 @@ export default function ClosingPage() {
     setShowContractForm(true)
   }
 
-  function continueOwnerToContract(
-    event:
-      FormEvent
-  ) {
-    event.preventDefault()
-
+  // Paso 1: persistir el bloque legal antes de abrir las condiciones.
+  // La generacion del documento sigue siendo exclusiva del paso 2.
+  async function continueOwnerToContract(event: FormEvent) {
     if (!isOwner) {
+      event.preventDefault()
       return
     }
-
-    setError(
-      ""
-    )
-
-    setSuccessMessage(
-      ""
-    )
-
-    setShowLegalForm(
-      false
-    )
-
-    setShowContractForm(
-      true
-    )
+    await saveLegalData(event, true)
   }
 
   async function saveLegalData(
-    event:
-      FormEvent
+    event: FormEvent,
+    continueToConditions = false
   ) {
     event.preventDefault()
 
-    if (!data) {
+    if (!data || savingLegal) {
       return
     }
 
@@ -2099,19 +2126,19 @@ export default function ClosingPage() {
         }
       )
 
-      setShowLegalForm(
-        false
-      )
-
+      // La API ya guardo los datos en lead_contracts.terms_json.
+      // Recargar la version de base evita seguir con informacion desactualizada.
+      await load(false)
+      setShowLegalForm(false)
+      if (continueToConditions && isOwner) {
+        setShowContractForm(true)
+      }
       setSuccessMessage(
-        json
-          .contract_invalidated
-          ? "Datos guardados. Como cambió información del contrato, la versión anterior quedó reemplazada y deberá generarse nuevamente."
-          : "Datos guardados correctamente."
-      )
-
-      await load(
-        false
+        json.contract_invalidated
+          ? "Datos guardados. La version anterior del contrato fue invalidada y debera generarse nuevamente."
+          : continueToConditions && isOwner
+            ? "Datos legales y del inmueble guardados. Ahora completa las condiciones economicas."
+            : "Datos guardados correctamente."
       )
     } catch (
       err
@@ -3665,6 +3692,7 @@ if (
                           continueOwnerToContract
                         }
                       >
+                        <p className="economic-stage-description">Paso 1 de 2 · Datos legales y del inmueble.</p>
                         <div className="edit-alert">
                           <strong>
                             Estos datos forman parte del contrato
@@ -4188,8 +4216,9 @@ if (
                           <button
                             type="submit"
                             className="primary-button"
+                            disabled={savingLegal}
                           >
-                            CONTINUAR AL CONTRATO
+                            {savingLegal ? "GUARDANDO..." : "CONTINUAR"}
                           </button>
                         </div>
                       </form>
@@ -4360,29 +4389,13 @@ if (
                       generateContract
                     }
                   >
-                    <div className="edit-alert">
-                      <strong>
-                        Definí el acuerdo final
-                      </strong>
-
-                      <span>
-                        Completá las condiciones que acordaron. Si después necesitás corregir algo, vas a poder editarlo antes de cerrar el alquiler.
-                      </span>
-                    </div>
-
-                    {!data
-                      .legal
-                      .completeness
-                      .all && (
-                      <div className="blocking-alert">
-                        <strong>
-                          Falta completar información
-                        </strong>
-
-                        <span>
-                          Podés avanzar con las condiciones mientras tanto. El contrato estará disponible cuando ambas partes completen los datos necesarios.
-                        </span>
-                      </div>
+                    <p className="economic-stage-description">
+                      Paso 2 de 2 · Condiciones del alquiler. Completá los importes, fechas y demás condiciones acordadas.
+                    </p>
+                    {!data.legal.completeness.all && (
+                      <p className="economic-stage-note">
+                        Aún faltan datos legales de alguna de las partes. Podés definir las condiciones, pero para generar el contrato deben estar completos.
+                      </p>
                     )}
 
                     <div className="form-section">
@@ -4700,18 +4713,31 @@ if (
                       </div>
                     </div>
 
+                    <p className="economic-draft-feedback" role="status">
+                      {economicDraftStatus === "saving" ? "Guardando condiciones..." :
+                        economicDraftStatus === "saved" ? "Condiciones guardadas como borrador." :
+                        economicDraftStatus === "error" ? "No se pudo guardar el borrador. Usá GUARDAR BORRADOR antes de salir." :
+                        "Podés guardar las condiciones y retomarlas más adelante."}
+                    </p>
                     <div className="form-actions">
                       <button
                         type="button"
                         className="secondary-button"
-                        onClick={
-                          () =>
-                            setShowContractForm(
-                              false
-                            )
-                        }
+                        onClick={async () => {
+                          const saved = await saveEconomicDraft(contractForm)
+                          if (saved) setShowContractForm(false)
+                          else setError("Antes de salir, guardá las condiciones del alquiler.")
+                        }}
                       >
-                        CANCELAR
+                        GUARDAR BORRADOR Y SALIR
+                      </button>
+
+                      <button
+                        type="button"
+                        className="secondary-button"
+                        onClick={() => { void saveEconomicDraft(contractForm) }}
+                      >
+                        GUARDAR BORRADOR
                       </button>
 
                       <button
@@ -6041,6 +6067,26 @@ function Styles() {
       .legal-stage-status {
         margin-top: 14px !important;
         font-size: 13px;
+      }
+
+      .economic-stage-description {
+        margin: 0 0 16px;
+        font-size: 13px;
+        font-weight: 700;
+        color: #292025;
+      }
+
+      .economic-stage-note {
+        margin: 0 0 16px;
+        font-size: 12px;
+        line-height: 1.5;
+        color: #6e5b5f;
+      }
+
+      .economic-draft-feedback {
+        margin: 12px 0 4px;
+        font-size: 12px;
+        color: #5c5055;
       }
 
       .eyebrow,
