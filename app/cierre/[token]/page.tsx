@@ -650,6 +650,12 @@ function money(
   )
 }
 
+function formatIncomeRange(value: string | null, maximum: number | null): string {
+  const range = String(value || "").match(/^(\d+)\s*-\s*(\d+)$/)
+  if (range) return money(Number(range[1])) + " a " + money(Number(range[2]))
+  return value || money(maximum)
+}
+
 function parseMoneyInput(
   value: string
 ) {
@@ -747,13 +753,16 @@ function humanize(
       "Recibo de sueldo",
 
     monotributo:
-      "Monotributo",
+      "Monotributista",
 
     self_employed:
-      "Autónomo",
+      "Autónomo / socio / director de empresa",
 
     other_formal:
-      "Otros ingresos formales",
+      "Otra demostración formal de ingresos",
+
+    none:
+      "Sin demostración formal de ingresos",
 
     property_guarantee:
       "Garantía propietaria",
@@ -3486,30 +3495,13 @@ if (
                     />
 
                     <Info
-                      label="Situación laboral"
-                      value={
-                        data
-                          .review_assets
-                          .tenant_profile
-                          .employment_status ||
-                        "—"
-                      }
+                      label="Cómo demuestra sus ingresos"
+                      value={humanize(data.review_assets.tenant_profile.income_proof_type)}
                     />
 
                     <Info
-                      label="Ingresos"
-                      value={
-                        data
-                          .review_assets
-                          .tenant_profile
-                          .income_range ||
-                        money(
-                          data
-                            .review_assets
-                            .tenant_profile
-                            .income_max
-                        )
-                      }
+                      label="Ingresos mensuales"
+                      value={formatIncomeRange(data.review_assets.tenant_profile.income_range, data.review_assets.tenant_profile.income_max)}
                     />
 
                     <Info
@@ -4412,6 +4404,7 @@ if (
             </article>
             )}
 
+            {!secondDoubleOk && (
             <article className="verlo-card no-print post-visit-card">
               <span className="card-kicker">
                 DESPUÉS DE LA VISITA
@@ -4553,6 +4546,7 @@ if (
                 </p>
               )}
             </article>
+            )}
 
             <article className="verlo-card no-print">
               <span className="card-kicker">
@@ -5455,144 +5449,7 @@ if (
             )}
           </div>
 
-          <aside className="closing-sidebar no-print">
-            <div className="sidebar-card">
-              <span className="card-kicker">
-                ESTADO DEL CIERRE
-              </span>
-
-              <div className="steps">
-                <Step
-                  label="Match confirmado"
-                  done
-                />
-
-                <Step
-                  label={
-                    isOwner
-                      ? "Documentación disponible"
-                      : "Multimedia disponible"
-                  }
-                  done={
-                    data
-                      .review_assets
-                      .ready
-                  }
-                />
-
-                <Step
-                  label="Datos inquilino"
-                  done={
-                    data
-                      .legal
-                      .completeness
-                      .tenant
-                  }
-                />
-
-                <Step
-                  label="Datos propietario"
-                  done={
-                    data
-                      .legal
-                      .completeness
-                      .owner
-                  }
-                />
-
-                <Step
-                  label="Datos del inmueble"
-                  done={
-                    data
-                      .legal
-                      .completeness
-                      .property
-                  }
-                />
-
-                <Step
-                  label="Contrato generado"
-                  done={
-                    contractGenerated
-                  }
-                />
-
-                <Step
-                  label="Post-visita inquilino"
-                  done={
-                    data
-                      .match
-                      .tenant_post_visit_decision ===
-                    "yes"
-                  }
-                />
-
-                <Step
-                  label="Post-visita propietario"
-                  done={
-                    data
-                      .match
-                      .owner_post_visit_decision ===
-                    "yes"
-                  }
-                />
-
-                <Step
-                  label="Aceptado por inquilino"
-                  done={
-                    data
-                      .contract
-                      .tenant_agreed
-                  }
-                />
-
-                <Step
-                  label="Aceptado por propietario"
-                  done={
-                    data
-                      .contract
-                      .owner_agreed
-                  }
-                />
-
-                <Step
-                  label="Alquiler cerrado"
-                  done={
-                    bothAgreed
-                  }
-                />
-              </div>
-
-              {!bothAgreed &&
-                viewerAgreed && (
-                  <div className="waiting-box">
-                    <strong>
-                      Tu parte está lista
-                    </strong>
-
-                    <span>
-                      Esperamos la confirmación de la otra parte.
-                    </span>
-                  </div>
-                )}
-
-              {bothAgreed && (
-                <div className="complete-box">
-                  <strong>
-                    Alquiler cerrado
-                  </strong>
-
-                  <span>
-                    Las dos partes aceptaron el contrato.
-                  </span>
-                </div>
-              )}
-
-              <p className="sidebar-note">
-                Este enlace es privado y corresponde únicamente a este cierre.
-              </p>
-            </div>
-          </aside>
+          <p className="closing-notification-note no-print">Te avisaremos por email y notificaciones cuando haya novedades de esta operación.</p>
         </section>
 
         {isOwner &&
@@ -6337,18 +6194,25 @@ function Styles() {
       }
 
       .closing-layout {
-        width: min(1160px, calc(100% - 40px));
+        width: min(860px, calc(100% - 28px));
         margin: 0 auto;
-        padding: 0 0 90px;
+        padding: 0 0 58px;
         display: grid;
-        grid-template-columns: minmax(0, 1fr) 320px;
-        gap: 28px;
+        grid-template-columns: minmax(0, 1fr);
+        gap: 16px;
         align-items: start;
       }
 
       .closing-main {
         display: grid;
-        gap: 22px;
+        gap: 16px;
+      }
+
+      .closing-notification-note {
+        color: #756b6d;
+        font-size: 13px;
+        line-height: 1.5;
+        padding: 8px 4px;
       }
 
       .verlo-card,
