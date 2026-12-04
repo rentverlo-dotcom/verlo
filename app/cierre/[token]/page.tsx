@@ -15,6 +15,7 @@ import {
 
 import VerloBrand from "@/components/VerloBrand"
 import TenantGuarantorInviteForm from "@/components/guarantors/TenantGuarantorInviteForm"
+import ClosingNextStep from "@/components/closing/ClosingNextStep"
 import {
   identifyPostHog,
   trackPostHog,
@@ -3221,10 +3222,39 @@ if (
 
         <section className="closing-layout">
           <div className="closing-main">
+            {secondDoubleOk && (
+              <ClosingNextStep
+                token={token}
+                refreshKey={[
+                  data.contract.updated_at || "",
+                  data.contract.status,
+                  data.legal.completeness.all ? "complete" : "incomplete",
+                  economicDraftStatus,
+                  hasInvitedGuarantor ? "invited" : "not-invited",
+                ].join(":")}
+                onAction={(action) => {
+                  if (action === "Revisar garantía" || action === "Ver garantía") {
+                    router.push("/mi-verlo")
+                  } else if (action === "Generar contrato" ||
+                    action === "Completar condiciones") {
+                    if (isOwner) {
+                      if (myLegalComplete) openContractForm()
+                      else openLegalForm()
+                    }
+                  } else if (action === "Completar datos legales") {
+                    openLegalForm()
+                  } else if (action === "Invitar garante") {
+                    document.getElementById("guarantor-invitation")?.scrollIntoView({behavior:"smooth"})
+                  } else if (action === "Revisar contrato") {
+                    document.getElementById("closing-contract")?.scrollIntoView({behavior:"smooth"})
+                  }
+                }}
+              />
+            )}
             {!isOwner && secondDoubleOk &&
               ["draft","generated"].includes(data.contract.status) &&
               !data.contract.tenant_agreed && !data.contract.owner_agreed && (
-                <TenantGuarantorInviteForm token={token} onInvitationStatus={setHasInvitedGuarantor} />
+                <div id="guarantor-invitation"><TenantGuarantorInviteForm token={token} onInvitationStatus={setHasInvitedGuarantor} /></div>
               )}
 
             {secondDoubleOk && (
@@ -4919,7 +4949,7 @@ if (
 
 
             {secondDoubleOk && contractGenerated && data.contract.content && (
-            <article className="verlo-card contract-card">
+            <article id="closing-contract" className="verlo-card contract-card">
               <div className="contract-heading no-print">
                 <div>
                   <span className="card-kicker">
