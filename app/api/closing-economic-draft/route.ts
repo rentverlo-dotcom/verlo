@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server"
 import { createClient } from "@supabase/supabase-js"
+import { economicTermsComplete } from "@/lib/contracts/closing-guidance"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -27,6 +28,7 @@ export async function POST(request: NextRequest) {
     const body = await request.json().catch(() => null)
     const token = typeof body?.token === "string" ? body.token.trim() : ""
     const proposed = body?.draft
+    const finalize = body?.finalize === true
     if (token.length < 20 || token.length > 300 ||
         !proposed || typeof proposed !== "object" || Array.isArray(proposed))
       return reply({ ok: false, error: "Borrador inválido." }, 400)
@@ -40,6 +42,8 @@ export async function POST(request: NextRequest) {
     }
     if (JSON.stringify(draft).length > 30000)
       return reply({ ok: false, error: "Borrador demasiado extenso." }, 400)
+    if (finalize && !economicTermsComplete(draft))
+      return reply({ ok: false, error: "Completá alquiler, depósito, fechas y actualización para finalizar tus condiciones." }, 400)
 
     const url = process.env.NEXT_PUBLIC_SUPABASE_URL
     const key = process.env.SUPABASE_SERVICE_ROLE_KEY
@@ -72,13 +76,22 @@ export async function POST(request: NextRequest) {
       const current = contract.terms_json &&
         typeof contract.terms_json === "object" && !Array.isArray(contract.terms_json)
           ? contract.terms_json as Record<string, unknown> : {}
-      if (JSON.stringify(current.owner_economic_draft) === JSON.stringify(draft))
-        return reply({ ok: true, saved: true, unchanged: true })
+      if (JSON.stringify(current.owner_economic_draft) === JSON.stringify(draft) &&
+          (!finalize || (current.owner_economic_finalized_at &&
+            economicTermsComplete(current.owner_economic_draft))))
+        return reply({ ok: true, saved: true, finalized: Boolean(current.owner_economic_finalized_at), unchanged: true })
+
+      const unchanged = JSON.stringify(current.owner_economic_draft) === JSON.stringify(draft)
+      const finalizedAt = finalize ? new Date().toISOString()
+        : unchanged ? current.owner_economic_finalized_at || null : null
 
       const { data: saved, error: saveError } = await db
         .from("lead_contracts")
         .update({
-          terms_json: { ...current, owner_economic_draft: draft },
+          terms_json: {
+            ...current, owner_economic_draft: draft,
+            owner_economic_finalized_at: finalizedAt,
+          },
           updated_at: new Date().toISOString(),
         })
         .eq("id", contract.id)
@@ -87,7 +100,7 @@ export async function POST(request: NextRequest) {
         .eq("updated_at", contract.updated_at)
         .select("id").maybeSingle()
       if (saveError) return reply({ ok: false, error: "No pudimos guardar el borrador." }, 503)
-      if (saved) return reply({ ok: true, saved: true })
+      if (saved) return reply({ ok: true, saved: true, finalized: finalize })
     }
     return reply({ ok: false, error: "Los datos cambiaron. Actualizá el cierre antes de guardar." }, 409)
   } catch (error) {
