@@ -3632,7 +3632,7 @@ if (
               </article>
             )}
 
-            {secondDoubleOk && (
+            {secondDoubleOk && (isOwner || hasInvitedGuarantor) && (
             <article className="verlo-card no-print">
               <div className="section-heading">
                 <div>
@@ -4656,7 +4656,7 @@ if (
               </div>
             </article>
 
-            {secondDoubleOk && (
+            {secondDoubleOk && (isOwner || hasInvitedGuarantor) && (
             <article className="verlo-card contract-card">
               <div className="contract-heading no-print">
                 <div>
