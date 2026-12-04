@@ -3654,6 +3654,7 @@ if (
               </article>
             )}
 
+            {secondDoubleOk && (
             <article className="verlo-card no-print">
               <div className="section-heading">
                 <div>
@@ -4452,6 +4453,7 @@ if (
                   </div>
                 )}
             </article>
+            )}
 
             <article className="verlo-card no-print post-visit-card">
               <span className="card-kicker">
@@ -4697,6 +4699,7 @@ if (
               </div>
             </article>
 
+            {secondDoubleOk && (
             <article className="verlo-card contract-card">
               <div className="contract-heading no-print">
                 <div>
@@ -5506,6 +5509,7 @@ if (
                   </>
                 )}
             </article>
+            )}
           </div>
 
           <aside className="closing-sidebar no-print">
