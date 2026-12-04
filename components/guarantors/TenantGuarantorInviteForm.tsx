@@ -7,9 +7,16 @@ type Status = {
 }
 type Kind = "property" | "salary"
 
-export default function TenantGuarantorInviteForm({ token }: { token: string }) {
+export default function TenantGuarantorInviteForm({
+  token,
+  onInvitationStatus,
+}: {
+  token: string
+  onInvitationStatus?: (hasGuarantor: boolean) => void
+}) {
   const [existing, setExisting] = useState<Status | null>(null)
   const [loaded, setLoaded] = useState(false)
+  const [expanded, setExpanded] = useState(false)
   const [fullName, setFullName] = useState("")
   const [dni, setDni] = useState("")
   const [email, setEmail] = useState("")
@@ -27,9 +34,10 @@ export default function TenantGuarantorInviteForm({ token }: { token: string }) 
       if (res.ok && data.ok) {
         setExisting(data.guarantor || null)
         setLoaded(true)
+        onInvitationStatus?.(Boolean(data.guarantor))
       }
     } catch { setError("No pudimos consultar las invitaciones. Actualizá la página.") }
-  }, [token])
+  }, [token, onInvitationStatus])
   useEffect(() => { void load() }, [load])
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -65,7 +73,10 @@ export default function TenantGuarantorInviteForm({ token }: { token: string }) 
       <span>Documentación: {existing.reviewStatus === "approved" && existing.approved
         ? "Aprobada por el propietario" : existing.reviewStatus || "Pendiente"}</span>
       <p>El garante presenta sus documentos desde su propia cuenta. El propietario los revisa antes de habilitar la firma.</p>
-    </div> : loaded ? <form onSubmit={e => void submit(e)} className="guarantor-invite-form">
+    </div> : loaded && !expanded ? (
+      <button type="button" className="guarantor-invite-button guarantor-open-button"
+        onClick={() => setExpanded(true)}>INVITAR AL GARANTE</button>
+    ) : loaded ? <form onSubmit={e => void submit(e)} className="guarantor-invite-form">
       <fieldset>
         <legend>Tipo de garantía</legend>
         <label className="kind-choice">
@@ -85,7 +96,7 @@ export default function TenantGuarantorInviteForm({ token }: { token: string }) 
         <label>Domicilio del garante<input autoComplete="street-address" value={legalAddress} onChange={e => setLegalAddress(e.target.value)}/></label>
       </div>
       <button type="submit" className="guarantor-invite-button" disabled={busy}>
-        {busy ? "REGISTRANDO..." : "INVITAR AL GARANTE"}
+        {busy ? "ENVIANDO..." : "ENVIAR INVITACIÓN"}
       </button>
     </form> : <p>Consultando si ya hay un garante registrado...</p>}
     {error && <p role="alert" className="guarantor-error">{error}</p>}
@@ -97,7 +108,7 @@ export default function TenantGuarantorInviteForm({ token }: { token: string }) 
       legend {font-size:14px;font-weight:800;margin-bottom:10px}
       .kind-choice {display:flex;gap:12px;align-items:flex-start;border:1px solid #e1d9db;border-radius:14px;padding:14px;cursor:pointer}
       .kind-choice:has(input:checked) {border-color:#1c1719;background:#faf6f7}
-      .kind-choice input {width:18px;height:18px;margin:2px 0 0;accent-color:#1c1719;flex-shrink:0}
+      .kind-choice input {width:18px;height:18px;margin:2px 0 0;accent-color:#F2A8A9;flex-shrink:0}
       .kind-choice span {display:grid;gap:5px;min-width:0}
       .kind-choice strong {font-size:14px;line-height:1.4}
       .kind-choice small {font-size:12px;color:#6f6669;line-height:1.5}
@@ -105,7 +116,9 @@ export default function TenantGuarantorInviteForm({ token }: { token: string }) 
       .guarantor-fields label {display:flex;flex-direction:column;gap:7px;font-size:13px;font-weight:700;min-width:0}
       .guarantor-fields input {display:block;width:100%;min-width:0;box-sizing:border-box;min-height:46px;padding:11px 12px;border:1px solid #ddd5d7;border-radius:12px;background:white;color:#1d171a;font-size:16px}
       .guarantor-fields input:focus-visible {outline:2px solid #3f393a;outline-offset:1px}
-      .guarantor-invite-button {width:100%;min-height:48px;border:0;border-radius:999px;background:#080507;color:#fff;font-size:13px;font-weight:800;letter-spacing:.045em;padding:14px 20px;cursor:pointer}
+      .guarantor-invite-button {width:100%;min-height:52px;border:2px solid #050002;border-radius:18px;background:#F2A8A9;color:#050002;font-size:13px;font-weight:900;letter-spacing:.045em;padding:14px 20px;cursor:pointer;box-shadow:0 6px 0 #050002,0 12px 20px rgba(5,0,2,.15);transition:transform .15s ease,box-shadow .15s ease}
+      .guarantor-invite-button:active:not(:disabled) {transform:translateY(4px);box-shadow:0 2px 0 #050002}
+      .guarantor-open-button {margin-top:20px}
       .guarantor-invite-button:disabled {opacity:.55;cursor:wait}
       .guarantor-existing {display:flex;flex-direction:column;gap:8px;padding:16px;background:#faf7f8;border-radius:14px}
       .guarantor-existing span {overflow-wrap:anywhere;font-size:14px}
