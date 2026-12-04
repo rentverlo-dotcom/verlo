@@ -3170,41 +3170,26 @@ if (
         </header>
 
         <section className="closing-hero no-print">
-          <span className="eyebrow">
-            ESPACIO DE CIERRE
-          </span>
-
-          {bothAgreed ? (
-            <>
-              <h1>
-                Alquiler cerrado.
-                <br />
-
-                <em>
-                  Acuerdo confirmado.
-                </em>
-              </h1>
-
-              <p>
-                Las dos partes aceptaron esta versión del contrato. El cierre quedó registrado en Verlo.
-              </p>
-            </>
-          ) : (
-            <>
-              <h1>
-                Coincidieron.
-                <br />
-
-                <em>
-                  Ahora cierren el alquiler.
-                </em>
-              </h1>
-
-              <p>
-                Revisá la información de la otra parte y de la propiedad, completá lo necesario y avanzá con el contrato.
-              </p>
-            </>
+          <span className="eyebrow">CIERRE DEL ALQUILER</span>
+          <h1>{secondDoubleOk ? "Los dos quieren avanzar." : "Coordiná el siguiente paso."}</h1>
+          <p>{secondDoubleOk
+            ? "La visita quedó confirmada por ambas partes."
+            : "Después de la visita, confirmá si querés continuar con esta operación."}</p>
+          {secondDoubleOk && (
+            <nav className="closing-progress" aria-label="Progreso del cierre">
+              <span className="closing-progress-step complete">✓ Visita confirmada</span>
+              <span className={data.legal.completeness.all ? "closing-progress-step complete" : "closing-progress-step current"}>Condiciones</span>
+              <span className={contractGenerated ? "closing-progress-step complete" : "closing-progress-step"}>Contrato</span>
+              <span className={bothAgreed ? "closing-progress-step complete" : "closing-progress-step"}>Firma</span>
+            </nav>
           )}
+          {isOwner && secondDoubleOk && !contractGenerated && !contractLocked &&
+            !showLegalForm && !showContractForm && (
+              <button type="button" className="primary-button closing-main-cta"
+                onClick={myLegalComplete ? openContractForm : openLegalForm}>
+                {myLegalComplete ? "DEFINIR CONDICIONES DEL ALQUILER" : "COMPLETAR CONDICIONES DEL ALQUILER"}
+              </button>
+            )}
         </section>
 
         <section className="closing-layout">
@@ -3662,7 +3647,9 @@ if (
               </div>
 
               <p className="legal-stage-status">
-                {myLegalComplete ? "Datos legales completos." : "Faltan datos para confeccionar el contrato."}
+                {myLegalComplete ? "Datos legales completos." : isOwner
+                  ? "Faltan datos para confeccionar el contrato."
+                  : "Completá tu domicilio y estado civil."}
               </p>
               {showLegalForm &&
                 !contractLocked && (
@@ -5312,20 +5299,7 @@ if (
           <p className="closing-notification-note no-print">Te avisaremos por email y notificaciones cuando haya novedades de esta operación.</p>
         </section>
 
-        {isOwner &&
-          contractGenerated &&
-          !contractLocked &&
-          !showContractForm && (
-            <button
-              type="button"
-              className="floating-edit-button no-print"
-              onClick={
-                openContractForm
-              }
-            >
-              EDITAR CONDICIONES
-            </button>
-          )}
+
       </main>
 
       <Styles />
@@ -6018,7 +5992,55 @@ function Styles() {
       .closing-hero {
         width: min(860px, calc(100% - 28px));
         margin: 0 auto;
-        padding: 30px 0 18px;
+        padding: 26px 0 18px;
+      }
+
+      .closing-progress {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-top: 16px;
+      }
+
+      .closing-progress-step {
+        padding: 8px 10px;
+        border-radius: 999px;
+        background: #f0ebeb;
+        color: #75686d;
+        font-size: 11px;
+        font-weight: 700;
+      }
+
+      .closing-progress-step.complete {
+        background: #f4dee4;
+        color: #23171d;
+      }
+
+      .closing-progress-step.current {
+        color: #050002;
+        background: white;
+        border: 1px solid #b98091;
+      }
+
+      .property-summary-inline {
+        margin: 12px 0 6px;
+      }
+
+      .property-summary-inline h2 {
+        font-size: 20px;
+      }
+
+      .closing-counterpart-mini {
+        margin-top: 16px;
+        padding-top: 16px;
+        border-top: 1px solid #e8dedf;
+      }
+
+      .closing-counterpart-mini > strong { font-size: 14px; }
+
+      .legal-stage-status {
+        margin-top: 14px !important;
+        font-size: 13px;
       }
 
       .eyebrow,
