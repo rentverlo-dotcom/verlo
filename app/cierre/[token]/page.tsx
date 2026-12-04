@@ -3209,109 +3209,6 @@ if (
 
         <section className="closing-layout">
           <div className="closing-main">
-            {bothAgreed ? (
-              <article className="verlo-card final-card no-print">
-                <span className="card-kicker">
-                  CIERRE COMPLETADO
-                </span>
-
-                <h2>
-                  El alquiler quedó cerrado.
-                </h2>
-
-                <p>
-                  El propietario y el inquilino confirmaron la misma versión del contrato.
-                </p>
-              </article>
-            ) : (
-              <article className="verlo-card success-card no-print">
-                <span className="card-kicker">
-                  INTERÉS MUTUO
-                </span>
-
-                <h2>
-                  Los dos quieren avanzar.
-                </h2>
-
-                <p>
-                  Ahora tienen acceso a la información necesaria para revisar el acuerdo antes de aceptar el contrato.
-                </p>
-
-                {isOwner &&
-                  secondDoubleOk &&
-                  !contractLocked &&
-                  !showLegalForm &&
-                  !showContractForm && (
-                    <button
-                      type="button"
-                      className="primary-button closing-main-cta"
-                      onClick={myLegalComplete ? openContractForm : openLegalForm}
-                    >
-                      {myLegalComplete ? "DEFINIR CONDICIONES DEL ALQUILER" : "COMPLETAR CONDICIONES DEL ALQUILER"}
-                    </button>
-                  )}
-              </article>
-            )}
-
-            <article className="verlo-card no-print">
-              <span className="card-kicker">
-                SEGUÍ EL CIERRE DESDE VERLO
-              </span>
-
-              <h2>
-                Mantenete atento a las notificaciones. 
-              </h2>
-
-              <p>
-                A partir de ahora, las novedades de esta operación te van a llegar por notificaciones de Verlo. Mantenelas activadas para no perderte ningún paso.
-              </p>
-            </article>
-
-            <article className="verlo-card no-print">
-              <span className="card-kicker">
-                LA OTRA PARTE
-              </span>
-
-              <div className="person-title">
-                <div>
-                  <h2>
-                    {counterpart.full_name}
-                  </h2>
-
-                  <span>
-                    {isOwner
-                      ? "Inquilino"
-                      : "Propietario"}
-                  </span>
-                </div>
-
-                <div className="verified">
-                  ✓ Match confirmado
-                </div>
-              </div>
-
-              <div className="info-grid two">
-                <Info
-                  label="Email"
-                  value={
-                    counterpart.email ||
-                    "—"
-                  }
-                />
-
-                <Info
-                  label="Teléfono"
-                  value={
-                    counterpart.phone ||
-                    "—"
-                  }
-                />
-              </div>
-            </article>
-
-
-
-            
             {!isOwner && secondDoubleOk &&
               ["draft","generated"].includes(data.contract.status) &&
               !data.contract.tenant_agreed && !data.contract.owner_agreed && (
@@ -3321,16 +3218,108 @@ if (
             {secondDoubleOk && (
               <article className="verlo-card no-print review-card">
                 <span className="card-kicker">
-                  INFORMACIÓN PARA REVISAR
+                  LA PROPIEDAD
                 </span>
 
-                <h2>
-                  Multimedia de la propiedad
-                </h2>
+                <h2>La propiedad</h2>
+                <p>Fotos e información del inmueble de esta operación.</p>
+                <div className="property-summary-inline">
+              <h2>
+                {data
+                  .legal
+                  .property
+                  .street &&
+                data
+                  .legal
+                  .property
+                  .number
+                  ? `${data.legal.property.street} ${data.legal.property.number}`
+                  : data
+                      .property
+                      .address ||
+                    "Dirección contractual pendiente"}
+              </h2>
 
-                <p>
-                  Revisá las fotos y videos de esta propiedad antes de avanzar con el contrato.
-                </p>
+              <div className="info-grid">
+                <Info
+                  label="Zona"
+                  value={
+                    propertyLegalForm.city ||
+                    data
+                      .legal
+                      .property
+                      .city ||
+                    data
+                      .property
+                      .neighborhood ||
+                    "—"
+                  }
+                />
+
+                <Info
+                  label="Tipo"
+                  value={
+                    humanize(
+                      data
+                        .property
+                        .property_type
+                    )
+                  }
+                />
+
+                <Info
+                  label="Ambientes"
+                  value={
+                    data
+                      .property
+                      .rooms ||
+                    "—"
+                  }
+                />
+
+                <Info
+                  label="Precio publicado"
+                  value={
+                    data
+                      .property
+                      .approx_price ||
+                    money(
+                      data
+                        .property
+                        .approx_price_number
+                    )
+                  }
+                />
+
+                <Info
+                  label="Expensas"
+                  value={
+                    data
+                      .property
+                      .expenses_amount !==
+                    null
+                      ? money(
+                          data
+                            .property
+                            .expenses_amount
+                        )
+                      : "A definir"
+                  }
+                />
+
+                <Info
+                  label="Amoblamiento final"
+                  value={
+                    furnishingLabel(
+                      data
+                        .legal
+                        .furnishing
+                        .status
+                    )
+                  }
+                />
+              </div>
+                </div>
 
                 {data
                   .review_assets
@@ -3451,27 +3440,47 @@ if (
                     </span>
                   </div>
                 )}
+                {!isOwner && (
+                  <div className="closing-counterpart-mini">
+                    <strong>Propietario: {counterpart.full_name}</strong>
+              <div className="info-grid two">
+                <Info
+                  label="Email"
+                  value={
+                    counterpart.email ||
+                    "—"
+                  }
+                />
+
+                <Info
+                  label="Teléfono"
+                  value={
+                    counterpart.phone ||
+                    "—"
+                  }
+                />
+              </div>
+
+                  </div>
+                )}
               </article>
             )}
 
             {isOwner && (
               <article className="verlo-card no-print review-card">
                 <span className="card-kicker">
-                  INFORMACIÓN PARA REVISAR
+                  EL INQUILINO
                 </span>
 
-                <h2>
-                  Documentación del inquilino
-                </h2>
-
-                <p>
-                  Revisá la identidad, los ingresos y la documentación cargada antes de aceptar el contrato.
-                </p>
+                <h2>Tu futuro inquilino</h2>
+                <p>Identidad, ingresos y documentación para esta operación.</p>
 
                 {data
                   .review_assets
                   .tenant_profile && (
                   <div className="tenant-review-profile">
+                    <Info label="Email" value={counterpart.email || "—"} />
+                    <Info label="Teléfono" value={counterpart.phone || "—"} />
                     <Info
                       label="Nombre completo"
                       value={
@@ -4548,107 +4557,7 @@ if (
             </article>
             )}
 
-            <article className="verlo-card no-print">
-              <span className="card-kicker">
-                PROPIEDAD
-              </span>
 
-              <h2>
-                {data
-                  .legal
-                  .property
-                  .street &&
-                data
-                  .legal
-                  .property
-                  .number
-                  ? `${data.legal.property.street} ${data.legal.property.number}`
-                  : data
-                      .property
-                      .address ||
-                    "Dirección contractual pendiente"}
-              </h2>
-
-              <div className="info-grid">
-                <Info
-                  label="Zona"
-                  value={
-                    propertyLegalForm.city ||
-                    data
-                      .legal
-                      .property
-                      .city ||
-                    data
-                      .property
-                      .neighborhood ||
-                    "—"
-                  }
-                />
-
-                <Info
-                  label="Tipo"
-                  value={
-                    humanize(
-                      data
-                        .property
-                        .property_type
-                    )
-                  }
-                />
-
-                <Info
-                  label="Ambientes"
-                  value={
-                    data
-                      .property
-                      .rooms ||
-                    "—"
-                  }
-                />
-
-                <Info
-                  label="Precio publicado"
-                  value={
-                    data
-                      .property
-                      .approx_price ||
-                    money(
-                      data
-                        .property
-                        .approx_price_number
-                    )
-                  }
-                />
-
-                <Info
-                  label="Expensas"
-                  value={
-                    data
-                      .property
-                      .expenses_amount !==
-                    null
-                      ? money(
-                          data
-                            .property
-                            .expenses_amount
-                        )
-                      : "A definir"
-                  }
-                />
-
-                <Info
-                  label="Amoblamiento final"
-                  value={
-                    furnishingLabel(
-                      data
-                        .legal
-                        .furnishing
-                        .status
-                    )
-                  }
-                />
-              </div>
-            </article>
 
             {secondDoubleOk && (isOwner || hasInvitedGuarantor) && (
             <article className="verlo-card contract-card">
@@ -6156,9 +6065,9 @@ function Styles() {
       }
 
       .closing-hero {
-        width: min(1160px, calc(100% - 40px));
+        width: min(860px, calc(100% - 28px));
         margin: 0 auto;
-        padding: 72px 0 52px;
+        padding: 30px 0 18px;
       }
 
       .eyebrow,
@@ -6173,7 +6082,7 @@ function Styles() {
       .closing-hero h1 {
         max-width: 900px;
         margin: 14px 0 20px;
-        font-size: clamp(48px, 7vw, 88px);
+        font-size: clamp(30px, 5vw, 44px);
         line-height: 0.94;
         letter-spacing: -0.055em;
         font-weight: 800;
