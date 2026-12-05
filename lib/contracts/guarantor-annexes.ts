@@ -27,7 +27,7 @@ export function annexDescription(items:AnnexMeta[]):string{
  return [
   "ANEXOS DE GARANTÍA APROBADOS - PARTE DE ESTA VERSIÓN CONTRACTUAL",
   "Estos documentos aprobados se incorporan íntegros como archivos adjuntos al PDF firmado y se identifican mediante su huella SHA-256:",
-  ...items.map((x,i)=>String(i+1)+". "+x.filename+" - "+x.kind+" - Nombre original: "+x.originalName.replace(/[\r\n]/g," ")+". SHA-256: "+x.sha256),
+  ...items.map((x,i)=>String(i+1)+". "+x.filename+" - "+x.kind+" - Nombre original: "+x.originalName.replace(/[^\x20-\x7e\xa0-\xff]/g," ")+". SHA-256: "+x.sha256),
   "No se incluyen fotografías de DNI, selfies ni datos biométricos.",
  ].join("\n")
 }
