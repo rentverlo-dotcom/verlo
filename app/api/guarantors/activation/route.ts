@@ -68,7 +68,9 @@ export async function POST(req: NextRequest) {
     return reply({ ok: false, error: "No pudimos preparar el acceso seguro" }, 503)
   }
 
-  const destination = "https://verlo.lat/garante/confirmar?token_hash=" +
+  // Keep the one-use code as an explicit path segment. Email link wrappers
+  // sometimes strip query strings; the browser confirms OTP on user click.
+  const destination = "https://verlo.lat/garante/confirmar/" +
     encodeURIComponent(tokenHash)
   try {
     const state = await enqueueVerloEmail({
