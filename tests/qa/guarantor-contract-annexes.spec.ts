@@ -2,7 +2,7 @@ import {test,expect} from "@playwright/test"
 import {createHash} from "node:crypto"
 import {readFileSync} from "node:fs"
 import {createCaucionContractPdf} from "../../lib/powermarket/contract-pdf"
-import {manifestMatches,annexManifest} from "../../lib/contracts/guarantor-annexes"
+import {manifestMatches,annexManifest,annexDescription} from "../../lib/contracts/guarantor-annexes"
 const read=(p:string)=>readFileSync(p,"utf8")
 
 test("guarantor annexes are bound to generated contract and current dossier revision",()=>{
@@ -46,4 +46,20 @@ test("signed PDF reconciliation verifies approved original bytes, not filenames 
  expect(route).toContain("loadApprovedAnnexes")
  expect(route).toContain("manifestMatches(recordedAnnexes,annexManifest(originals))")
  expect(route).toContain("pdf.includes(item.content)")
+})
+
+test("contract-facing annex titles remain clean, while technical hashes stay internal",()=>{
+ const item={
+  id:"11111111-1111-4111-8111-111111111111",
+  kind:"deed",filename:"ANEXO_01.pdf",originalName:"escritura.pdf",
+  mimeType:"application/pdf",bytes:1024,sha256:"a".repeat(64)
+ }
+ const printable=annexDescription([item])
+ expect(printable).toContain("ANEXOS DOCUMENTALES DE LA GARANTÍA")
+ expect(printable).toContain("Anexo 1. Escritura o título de propiedad.")
+ expect(printable).not.toContain(item.sha256)
+ expect(printable).not.toMatch(/SHA[- ]?256|huella|hash/i)
+ expect(printable).not.toContain("ANEXO_01.pdf")
+ expect(annexManifest([{...item,content:Buffer.alloc(1024)}])[0].sha256).toBe(item.sha256)
+ expect(read("app/api/closing-generate/route.ts")).not.toContain("identificados mediante SHA-256")
 })

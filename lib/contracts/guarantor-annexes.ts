@@ -24,11 +24,17 @@ export function annexManifest(items:Annex[]):AnnexMeta[]{
  return items.map(({content,...fields})=>fields)
 }
 export function annexDescription(items:AnnexMeta[]):string{
+ const labels:Record<string,string>={
+  deed:"Escritura o título de propiedad",
+  income:"Comprobante de ingresos",
+  ownership_report:"Informe de dominio",
+  inhibition_report:"Informe de inhibiciones",
+ }
  return [
-  "ANEXOS DE GARANTÍA APROBADOS - PARTE DE ESTA VERSIÓN CONTRACTUAL",
-  "Estos documentos aprobados se incorporan íntegros como archivos adjuntos al PDF firmado y se identifican mediante su huella SHA-256:",
-  ...items.map((x,i)=>String(i+1)+". "+x.filename+" - "+x.kind+" - Nombre original: "+x.originalName.replace(/[^\x20-\x7e\xa0-\xff]/g," ")+". SHA-256: "+x.sha256),
-  "No se incluyen fotografías de DNI, selfies ni datos biométricos.",
+  "ANEXOS DOCUMENTALES DE LA GARANTÍA",
+  "Integran este contrato los siguientes documentos respaldatorios de la garantía, revisados y aprobados por el propietario:",
+  ...items.map((item,index)=>"Anexo "+String(index+1)+". "+(labels[item.kind]||"Documento de garantía")+"."),
+  "Los documentos se encuentran adjuntos al archivo PDF de esta versión del contrato.",
  ].join("\n")
 }
 export async function loadApprovedAnnexes(db:SupabaseClient,guarantorId:string,revision:number):Promise<Annex[]>{
