@@ -1,4 +1,5 @@
 import { signaturaEnvironment } from "@/lib/signatura/availability"
+import {loadApprovedAnnexes,annexManifest,annexDescription,type AnnexMeta} from "@/lib/contracts/guarantor-annexes"
 import { resolveVerifiedTenantDni } from "@/lib/signatura/verified-tenant-document"
 import {
   NextRequest,
@@ -17,6 +18,7 @@ import { traditionalContractPurpose, traditionalContractTitle, traditionalContra
 
 export const runtime =
   "nodejs"
+export const maxDuration = 60
 
 export const dynamic =
   "force-dynamic"
@@ -2196,10 +2198,12 @@ export async function POST(
       (signaturaEnvironment() === "qa" || process.env.VERLO_GUARANTOR_INVITES_LIVE === "true")
     let guarantorText = ""
     let guarantorSummary = ""
+    let approvedAnnexes: AnnexMeta[] = []
+    let approvedAnnexRevision: number | null = null
     if (guarantorQaEnabled) {
       const { data: signers, error: signerError } = await supabase
         .from("contract_guarantors")
-        .select("full_name,dni,email,phone,legal_address,guarantee_kind,status,auth_user_id,review_status,approved_revision,document_revision,collateral_address,collateral_jurisdiction,collateral_registration,collateral_owner")
+        .select("id,full_name,dni,email,phone,legal_address,guarantee_kind,status,auth_user_id,review_status,approved_revision,document_revision,collateral_address,collateral_jurisdiction,collateral_registration,collateral_owner")
         .eq("lead_contract_id", contract.id).limit(2)
       if (signerError) throw new Error("Cannot verify guarantor participation")
       if ((signers || []).length > 1) return NextResponse.json({
@@ -2222,7 +2226,14 @@ export async function POST(
         finalGuaranteeType = signer.guarantee_kind === "property" ? "Garantía propietaria" : "Garante con recibo de sueldo"
         finalGuaranteeDetails = "Garante identificado y documentación aceptada en el expediente privado de VERLO."
         guaranteeClause = "La garantía aceptada es: " + finalGuaranteeType + ". La obligación del garante se regirá por el contrato definitivo que deberá firmar."
-        guarantorText = `Se identifica como garante participante a ${signer.full_name}, DNI ${signer.dni}, domicilio ${signer.legal_address || "a completar"}, correo ${signer.email}, teléfono ${signer.phone}. Respaldo declarado: ${signer.guarantee_kind === "property" ? "garantía propietaria" : signer.guarantee_kind === "salary" ? "ingresos laborales" : "fianza personal"}. ${signer.guarantee_kind === "property" ? `Inmueble ofrecido como respaldo: ${signer.collateral_address}; jurisdicción ${signer.collateral_jurisdiction}; matrícula ${signer.collateral_registration}; titular declarado ${signer.collateral_owner}.` : ""} La documentación presentada y los informes de revisión permanecen en el expediente privado de VERLO y no se incorporan automáticamente como anexos. La obligación del garante requiere definición expresa de su alcance y firma individual sobre el texto definitivo. La aceptación digital de participar no sustituye esa firma.`
+        try {
+          const attachmentFiles = await loadApprovedAnnexes(supabase,signer.id,signer.document_revision)
+          approvedAnnexes = annexManifest(attachmentFiles)
+          approvedAnnexRevision = signer.document_revision
+        } catch {
+          return NextResponse.json({ok:false,error:"Los documentos aprobados del garante no están disponibles, exceden el tamaño permitido o requieren revisión."},{status:409})
+        }
+        guarantorText = `Se identifica como garante participante a ${signer.full_name}, DNI ${signer.dni}, domicilio ${signer.legal_address || "a completar"}, correo ${signer.email}, teléfono ${signer.phone}. Respaldo declarado: ${signer.guarantee_kind === "property" ? "garantía propietaria" : signer.guarantee_kind === "salary" ? "ingresos laborales" : "fianza personal"}. ${signer.guarantee_kind === "property" ? `Inmueble ofrecido como respaldo: ${signer.collateral_address}; jurisdicción ${signer.collateral_jurisdiction}; matrícula ${signer.collateral_registration}; titular declarado ${signer.collateral_owner}.` : ""} Los documentos de garantía aprobados se incluyen como anexos dentro del PDF contractual, identificados mediante SHA-256. No se incorporan fotos de DNI ni datos biométricos. La obligación del garante requiere definición expresa de su alcance y firma individual sobre el texto definitivo. La aceptación digital de participar no sustituye esa firma.`
         guarantorSummary = `GARANTE PROPUESTO:
 ${signer.full_name}
 DNI ${signer.dni}
@@ -2268,6 +2279,7 @@ La obligación del garante sólo se formaliza mediante su firma sobre la versió
     const contractTitle = traditionalContractTitle(purpose)
     const destination = traditionalContractDestination(purpose)
 
+    const legalAnnexDescription = approvedAnnexes.length ? annexDescription(approvedAnnexes) : ""
     const content = `
 ${contractTitle}
 
@@ -2496,6 +2508,8 @@ Teléfono: ${tenantPhone || "no informado"}
 
 ${guarantorSummary}
 
+${legalAnnexDescription}
+
 PLAZO:
 Desde ${formatDateAR(
       startDate
@@ -2560,6 +2574,8 @@ El presente documento fue generado en Verlo a partir de los datos y condiciones 
 
       guarantee_details:
         finalGuaranteeDetails,
+      guarantor_annex_manifest:approvedAnnexes,
+      guarantor_annex_revision:approvedAnnexRevision,
 
       pets_policy:
         finalPetsPolicy,

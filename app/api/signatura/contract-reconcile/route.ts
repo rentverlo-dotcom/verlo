@@ -88,6 +88,17 @@ export async function POST(req:NextRequest) {
   }catch{
     return reply({ok:false,error:"Provider verification unavailable"},502)
   }
+  // Provider must return the signed PDF with its embedded approved attachments.
+  // Do not archive as completed if Signatura stripped one.
+  const annexes=participants.contract.terms_json?.guarantor_annex_manifest
+  if(Array.isArray(annexes)&&annexes.length){
+    const raw=pdf.toString("latin1")
+    if(!raw.includes("/EmbeddedFiles")||!raw.includes("/AF [")||
+      annexes.some((item:any)=>!item || typeof item.filename!=="string" ||
+        !/^ANEXO_[0-9]{2}\.(pdf|jpg|png)$/.test(item.filename)||
+        !raw.includes("("+item.filename+")")))
+      return reply({ok:false,error:"El PDF firmado perdió anexos. Requiere revisión antes de archivar."},409)
+  }
   const maxSize=50*1024*1024
   if(pdf.length<100 || pdf.length>maxSize ||
     !pdf.subarray(0,5).equals(Buffer.from("%PDF-")) ||
