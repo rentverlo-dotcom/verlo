@@ -5,6 +5,7 @@
  * Branding matches components/VerloBrand.tsx and public/logo-verlo.png.
  */
 import { readFileSync } from "node:fs"
+import {createHash} from "node:crypto"
 import { join } from "node:path"
 import { deflateSync, inflateSync } from "node:zlib"
 
@@ -199,6 +200,7 @@ function streamObject(dictionary: string, data: Buffer): Buffer {
 }
 export function createCaucionContractPdf(args: {
   documentText: string; version: number; sha256: string; contractId: string; headingOverride?: string
+  attachments?: Array<{filename:string;mimeType:string;content:Buffer;sha256:string}>
 }): Buffer {
   // Validation and preserved hash: never alter legal clauses or trust changed PDF text.
   latin1(args.documentText.replace(/\r\n?/g, "").replace(/\n/g, " "))
@@ -253,8 +255,30 @@ export function createCaucionContractPdf(args: {
     pageIds.push(add("<< /Type /Page /Parent " + rootPages + " 0 R /MediaBox [0 0 595 842] /Resources " + res + " /Contents " + contentId + " 0 R >>"))
   })
   objects[rootPages - 1] = Buffer.from("<< /Type /Pages /Kids [" + pageIds.map(id => id + " 0 R").join(" ") + "] /Count " + total + " >>", "ascii")
-  const catalogId = add("<< /Type /Catalog /Pages " + rootPages + " 0 R >>")
-  const buffers: Buffer[] = [Buffer.from("%PDF-1.4\n%\xe2\xe3\xcf\xd3\n", "latin1")]
+  const attachmentSpecs:number[]=[]
+  const attachmentNames:string[]=[]
+  for(const item of args.attachments||[]){
+    if(!/^ANEXO_[0-9]{2}\.(pdf|jpg|png)$/.test(item.filename)||
+      !["application/pdf","image/jpeg","image/png"].includes(item.mimeType)||
+      !Buffer.isBuffer(item.content)||item.content.length<100||
+      createHash("sha256").update(item.content).digest("hex")!==item.sha256)
+      throw new Error("Anexo alterado o inválido")
+    const embeddedId=add(streamObject("/Type /EmbeddedFile /Subtype /"+
+      item.mimeType.replace("/","#2F"),item.content))
+    const specId=add("<< /Type /Filespec /F "+pdfString(item.filename)+
+      " /UF "+pdfString(item.filename)+
+      " /Desc "+pdfString("Anexo documental aprobado")+" /EF << /F "+
+      embeddedId+" 0 R >> /AFRelationship /Supplement >>")
+    attachmentSpecs.push(specId)
+    attachmentNames.push(pdfString(item.filename)+" "+specId+" 0 R")
+  }
+  const embedded=attachmentSpecs.length?
+    " /Names << /EmbeddedFiles << /Names ["+attachmentNames.join(" ")+"] >> >>":""
+  const associated=attachmentSpecs.length?
+    " /AF ["+attachmentSpecs.map(x=>x+" 0 R").join(" ")+"]":""
+  const catalogId = add("<< /Type /Catalog /Pages " + rootPages + " 0 R"+
+    embedded+associated+" >>")
+  const buffers: Buffer[] = [Buffer.from(args.attachments?.length ? "%PDF-1.7\n%\xe2\xe3\xcf\xd3\n" : "%PDF-1.4\n%\xe2\xe3\xcf\xd3\n", "latin1")]
   const offsets = [0]
   let length = buffers[0].length
   objects.forEach((o, i) => {

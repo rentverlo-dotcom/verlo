@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server"
 import { createHash } from "node:crypto"
+import {loadApprovedAnnexes,annexManifest,manifestMatches} from "@/lib/contracts/guarantor-annexes"
 import { after } from "next/server"
 import { recordOperationalIncident } from "@/lib/monitoring/operational-incidents"
 import { requireSignaturaContractActor } from "@/lib/signatura/contract-auth"
@@ -87,6 +88,27 @@ export async function POST(req:NextRequest) {
     ])
   }catch{
     return reply({ok:false,error:"Provider verification unavailable"},502)
+  }
+  // Signed output must still include the EXACT bytes of all approved originals,
+  // not merely a name in a PDF dictionary. If the provider rewrites/compresses
+  // EmbeddedFiles in a way VERLO cannot independently verify, stop for review.
+  const recordedAnnexes=participants.contract.terms_json?.guarantor_annex_manifest
+  if(record.guarantor_email){
+    if(!participants.guarantor || !Array.isArray(recordedAnnexes) || !recordedAnnexes.length)
+      return reply({ok:false,error:"Falta el manifiesto de anexos contractuales del garante."},409)
+    const revision=participants.contract.terms_json?.guarantor_annex_revision
+    if(!Number.isInteger(revision) || revision!==participants.guarantor.document_revision ||
+      revision!==participants.guarantor.approved_revision)
+      return reply({ok:false,error:"La revisión de documentos cambió desde la firma."},409)
+    let originals
+    try {originals=await loadApprovedAnnexes(actor.db,participants.guarantor.id,revision)}
+    catch {return reply({ok:false,error:"Los documentos originales del garante no están disponibles."},503)}
+    if(!manifestMatches(recordedAnnexes,annexManifest(originals)))
+      return reply({ok:false,error:"El manifiesto del contrato no coincide con los documentos originales."},409)
+    const raw=pdf.toString("latin1")
+    if(!raw.includes("/EmbeddedFiles")||!raw.includes("/AF [")||
+       originals.some(item=>!raw.includes("("+item.filename+")") || !pdf.includes(item.content)))
+      return reply({ok:false,error:"El PDF firmado perdió o modificó anexos. Requiere revisión antes de archivar."},409)
   }
   const maxSize=50*1024*1024
   if(pdf.length<100 || pdf.length>maxSize ||

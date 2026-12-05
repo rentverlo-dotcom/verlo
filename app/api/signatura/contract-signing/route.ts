@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { createHash } from "node:crypto"
 import { createCaucionContractPdf } from "@/lib/powermarket/contract-pdf"
+import {loadApprovedAnnexes,annexManifest,manifestMatches,type Annex} from "@/lib/contracts/guarantor-annexes"
 import { createSignaturaDocument, getSignaturaDocument, getSignaturaSigningUrl } from "@/lib/signatura/client"
 import { checkTraditionalSigningReadiness } from "@/lib/identik/traditional-signing-preflight"
 import { requireSignaturaContractActor } from "@/lib/signatura/contract-auth"
@@ -101,6 +102,28 @@ export async function POST(req:NextRequest) {
   const signerSpecs=expectedSigners(ownerEmail,tenantEmail,contract.terms_json,guarantor)
   if(!signerSpecs)return reply({ok:false,error:"DNI o identidad de firmantes incompletos o duplicados; revisá los datos legales del contrato"},409)
   const hash=createHash("sha256").update(contract.content,"utf8").digest("hex")
+  // Verify each approved annex before any reserved or billable signing action.
+  let attachments:Annex[] = []
+  if(guarantor){
+    const rev=guarantor.document_revision
+    if(!Number.isInteger(rev)||rev!==guarantor.approved_revision)
+      return reply({ok:false,error:"La documentación cambió y requiere nueva aprobación."},409)
+    try {attachments=await loadApprovedAnnexes(actor.db,guarantor.id,rev)}
+    catch{return reply({ok:false,error:"No están disponibles los anexos aprobados o exceden el tamaño permitido."},409)}
+    if(!manifestMatches(contract.terms_json?.guarantor_annex_manifest,annexManifest(attachments))||
+      contract.terms_json?.guarantor_annex_revision!==rev)
+      return reply({ok:false,error:"Los anexos no coinciden con la versión del contrato aceptada. Regenerá el contrato."},409)
+  }
+  let preparedPdf:Buffer
+  try {
+    preparedPdf=createCaucionContractPdf({
+      documentText:contract.content,version:1,sha256:hash,contractId:id,
+      attachments:attachments.map(item=>({filename:item.filename,mimeType:item.mimeType,
+        content:item.content,sha256:item.sha256})),
+    })
+    if(preparedPdf.length>45*1024*1024)
+      return reply({ok:false,error:"El PDF con anexos supera 45 MB. Reducí su tamaño."},409)
+  }catch{return reply({ok:false,error:"No se pudo preparar el PDF con los anexos."},503)}
   // Unique DB reservation precedes all external requests, preventing double charges.
   const {data:reservation,error:reserveError}=await actor.db.from("signatura_contract_signings")
     .insert({lead_contract_id:id,document_sha256:hash,owner_email:ownerEmail,
@@ -109,8 +132,7 @@ export async function POST(req:NextRequest) {
     .select("id").single()
   if(reserveError||!reservation)return reply({ok:false,error:"Session already reserved; check Mi VERLO"},409)
   try {
-    const pdf=createCaucionContractPdf({documentText:contract.content,
-      version:1,sha256:hash,contractId:id})
+    const pdf=preparedPdf
     // All participants can sign in parallel on the prepaid-credit plan.
     // EM binds the invitation to the verified account email; BI is pinned to
     // the DNI already present in the agreed contract.

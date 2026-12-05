@@ -17,7 +17,7 @@ export async function loadSignaturaContractParticipants(
   const ownerEmail=canonicalEmail(owner.email)
   const tenantEmail=canonicalEmail(tenant.email)
   const {data:guarantors,error:guarantorError}=await db.from("contract_guarantors")
-    .select("id,email,full_name,dni,status,auth_user_id")
+    .select("id,email,full_name,dni,status,auth_user_id,review_status,document_revision,approved_revision")
     .eq("lead_contract_id",id).limit(2)
   if(guarantorError||(guarantors||[]).length>1)return null
   const guarantor=guarantors?.[0]||null

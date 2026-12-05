@@ -78,10 +78,14 @@ export async function POST(req:NextRequest){
  if(!["draft","generated"].includes(contract.status)||
     contract.tenant_agreed_at||contract.owner_agreed_at)
    return reply({ok:false,error:"El contrato ya fue aceptado; requiere revisión"},409)
- const {data:owner}=await db.from("lead_intake").select("email")
+ const {data:owner}=await db.from("lead_intake").select("email,accepted_guarantee_types")
   .eq("id",contract.owner_lead_id).maybeSingle()
  if(owner?.email?.trim().toLowerCase()===email)
    return reply({ok:false,error:"El propietario no puede ser el garante de su propio contrato"},422)
+ const accepted = Array.isArray(owner?.accepted_guarantee_types) ? owner.accepted_guarantee_types : []
+ const code = kind === "property" ? "property_guarantee" : "salary_guarantors"
+ if(accepted.length && !accepted.includes("any") && !accepted.includes(code))
+   return reply({ok:false,error:"Esta garantía no figura entre las aceptadas por el propietario."},409)
  const {data:existing,error:existingError}=await db.from("contract_guarantors")
   .select("id").eq("lead_contract_id",contract.id).limit(1)
  if(existingError)return reply({ok:false,error:"No se pudo verificar la invitación"},503)

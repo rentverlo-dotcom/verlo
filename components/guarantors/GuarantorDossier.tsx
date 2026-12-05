@@ -70,7 +70,7 @@ export default function GuarantorDossier({guarantorId}:{guarantorId:string}) {
  }
  async function upload(){
    if(!file)throw new Error("Seleccioná un archivo")
-   if(file.size>10*1024*1024||file.size<100)throw new Error("Máximo 10 MB; archivo vacío no permitido")
+   if(file.size>20*1024*1024||file.size<100)throw new Error("Máximo 20 MB; archivo vacío no permitido")
    const type=file.type
    if(!["application/pdf","image/jpeg","image/png"].includes(type))
      throw new Error("Se admiten PDF, JPG o PNG")
@@ -144,7 +144,7 @@ export default function GuarantorDossier({guarantorId}:{guarantorId:string}) {
      <label>Tipo de documento<select value={selectedKind} onChange={e=>setKind(e.target.value)}>
        {choices.map(k=><option key={k} value={k}>{labels[k]}</option>)}
      </select></label>
-     <label>Archivo PDF, JPG o PNG (máximo 10 MB)
+     <label>Archivo PDF, JPG o PNG (máximo 20 MB)
        <input type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"
          onChange={e=>setFile(e.target.files?.[0]||null)}/>
      </label>

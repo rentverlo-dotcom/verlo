@@ -39,12 +39,15 @@ export async function POST(request: NextRequest) {
       const value = proposed[field]
       if (typeof value !== "string" || value.length > 5000)
         return reply({ ok: false, error: "Revisá los datos del borrador." }, 400)
-      draft[field] = value
+      draft[field] = field === "guarantee_type" || field === "guarantee_details" ? "" : value
     }
     if (JSON.stringify(draft).length > 30000)
       return reply({ ok: false, error: "Borrador demasiado extenso." }, 400)
     if (finalize && !economicTermsComplete(draft))
       return reply({ ok: false, error: "Completá alquiler, depósito, fechas y actualización para finalizar tus condiciones." }, 400)
+    if(finalize && ["expenses","services","payment_method","pets_policy","insurance_terms"]
+      .some(key=>!draft[key]?.trim()))
+      return reply({ok:false,error:"Completá los campos de gastos, servicios, pago, mascotas y seguro antes de finalizar."},400)
 
     const url = process.env.NEXT_PUBLIC_SUPABASE_URL
     const key = process.env.SUPABASE_SERVICE_ROLE_KEY

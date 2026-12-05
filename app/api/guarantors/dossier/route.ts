@@ -6,7 +6,7 @@ import { enqueueVerloEmailSafely } from "@/lib/notifications/verlo-email-outbox"
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
 const BUCKET = "private-documents"
-const MAX_BYTES = 10 * 1024 * 1024
+const MAX_BYTES = 20 * 1024 * 1024
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i
 const TYPES = new Set(["application/pdf", "image/png", "image/jpeg"])
 const GUARANTOR_KINDS = new Set(["deed", "identity", "income", "other"])
@@ -101,7 +101,7 @@ export async function POST(req:NextRequest) {
     const name=safeName(String(body?.name||""))
     if(!TYPES.has(mime)||!Number.isInteger(size)||size<100||size>MAX_BYTES ||
        !name || !(role==="guarantor"?GUARANTOR_KINDS:OWNER_KINDS).has(kind))
-      return reply({ok:false,error:"Invalid document type or size; PDF/JPG/PNG, max 10 MB"},400)
+      return reply({ok:false,error:"Invalid document type or size; PDF/JPG/PNG, max 20 MB"},400)
     if(role==="guarantor"&&g.status!=="accepted")return reply({ok:false,error:"Accept invitation first"},409)
     if(role==="owner"&&g.review_status==="awaiting_documents")return reply({ok:false,error:"Guarantor documents pending"},409)
     const ext=mime==="application/pdf"?"pdf":mime==="image/png"?"png":"jpg"

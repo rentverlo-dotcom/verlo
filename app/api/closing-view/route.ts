@@ -645,7 +645,8 @@ export async function GET(
           income_proof_type,
           income_range,
           income_max,
-          guarantee_types
+          guarantee_types,
+          accepted_guarantee_types
         `)
         .in(
           "id",
@@ -1887,6 +1888,7 @@ const reviewAssetsReady =
       },
 
       property: {
+        accepted_guarantee_types: Array.isArray(owner.accepted_guarantee_types) ? owner.accepted_guarantee_types : [],
         address:
           completion
             ?.private_address ||
