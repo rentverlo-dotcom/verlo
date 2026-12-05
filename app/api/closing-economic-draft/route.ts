@@ -39,7 +39,7 @@ export async function POST(request: NextRequest) {
       const value = proposed[field]
       if (typeof value !== "string" || value.length > 5000)
         return reply({ ok: false, error: "Revisá los datos del borrador." }, 400)
-      draft[field] = value
+      draft[field] = field === "guarantee_type" || field === "guarantee_details" ? "" : value
     }
     if (JSON.stringify(draft).length > 30000)
       return reply({ ok: false, error: "Borrador demasiado extenso." }, 400)

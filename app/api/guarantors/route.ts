@@ -67,10 +67,14 @@ export async function POST(req:NextRequest) {
   if(!["draft","generated"].includes(contract.status) ||
     contract.tenant_agreed_at || contract.owner_agreed_at)
     return reply({ok:false,error:"Contract already accepted: changes are locked"},409)
-  const {data:owner}=await actor.db.from("lead_intake").select("email")
+  const {data:owner}=await actor.db.from("lead_intake").select("email,accepted_guarantee_types")
     .eq("id",contract.owner_lead_id).maybeSingle()
   if(owner && canonicalEmail(owner.email||"")===email)
     return reply({ok:false,error:"Owner cannot be their own guarantor"},422)
+  const accepted = Array.isArray(owner?.accepted_guarantee_types) ? owner.accepted_guarantee_types : []
+  const code = kind === "property" ? "property_guarantee" : "salary_guarantors"
+  if(accepted.length && !accepted.includes("any") && !accepted.includes(code))
+    return reply({ok:false,error:"El propietario no acepta esta garantía."},409)
   const {data:existing,error:checkError}=await actor.db.from("contract_guarantors")
     .select("id").eq("lead_contract_id",contractId).limit(2)
   if(checkError)return reply({ok:false,error:"Unavailable"},503)

@@ -359,6 +359,7 @@ type ClosingData = {
   }
 
   property: {
+    accepted_guarantee_types: string[]
     address:
       string | null
 
@@ -1877,6 +1878,17 @@ export default function ClosingPage() {
     setEconomicDraftStatus("idle")
     setContractForm(current => ({ ...current, [field]: value }))
   }
+  const serviceLabels = ["Luz", "Gas", "Agua", "Internet"] as const
+  function serviceValue(name:string):string {
+    const line=contractForm.services.split("\n").find(x=>x.startsWith(name+": "))||""
+    return line.slice(name.length+2).replace(/\.$/,"").trim()
+  }
+  function setService(name:string,person:string) {
+    updateContractField("services",serviceLabels.map(label=>{
+      const responsible=label===name?person:serviceValue(label)
+      return responsible?label+": "+responsible+".":""
+    }).filter(Boolean).join("\n"))
+  }
 
   async function saveEconomicDraft(currentForm: ContractFormState): Promise<boolean> {
     if (!data || data.viewer.role !== "owner" || data.contract.status !== "draft" ||
@@ -1906,6 +1918,7 @@ export default function ClosingPage() {
 
   async function finalizeEconomicConditions() {
     if (!data || !isOwner || economicFinalizing || economicDraftSavingRef.current) return
+    if (!contractFormRef.current?.reportValidity()) { setError("Completá los selectores y datos de pago."); return }
     setEconomicFinalizing(true)
     setError("")
     try {
@@ -2288,14 +2301,7 @@ export default function ClosingPage() {
                   contractForm
                     .payment_details,
 
-                guarantee_type:
-                  contractForm
-                    .guarantee_type,
-
-                guarantee_details:
-                  contractForm
-                    .guarantee_details,
-
+                // Garantía derivada del expediente del garante aprobado en servidor.
                 pets_policy:
                   contractForm
                     .pets_policy,
@@ -4534,161 +4540,90 @@ if (
                       </p>
                     </div>
 
-                    <div className="form-section">
-                      <h3>
-                        Actualización
-                      </h3>
 
-                      <TextAreaField
-                        label="Mecanismo de actualización"
-                        value={
-                          contractForm.adjustment_method
-                        }
-                        required
-                        onChange={
-                          value =>
-                            updateContractField(
-                              "adjustment_method",
-                              value
-                            )
-                        }
-                      />
+                    <div className="form-section">
+                      <h3>Actualización del alquiler</h3><p>Elegí el índice y cada cuánto se actualiza. VERLO redacta la cláusula.</p>
+                      <label style={{display:"grid",gap:8,fontWeight:800,fontSize:13,color:"#050002"}}>Índice y periodicidad
+  <select required value={contractForm.adjustment_method} style={{padding:13,minHeight:48,fontSize:15,borderRadius:12,border:"1px solid #d3c5ca",background:"#fff",color:"#050002"}} onChange={e=>updateContractField("adjustment_method",e.target.value)}>
+    <option value="" disabled>Elegí una opción</option>
+    {!["Sin actualización durante el contrato.","Actualización cada 3 meses según IPC.","Actualización cada 4 meses según IPC.","Actualización cada 6 meses según IPC.","Actualización cada 12 meses según IPC.","Actualización cada 3 meses según ICL.","Actualización cada 4 meses según ICL.","Actualización cada 6 meses según ICL.","Actualización cada 12 meses según ICL."].includes(contractForm.adjustment_method) && contractForm.adjustment_method && <option value={contractForm.adjustment_method}>Condición previamente guardada</option>}
+    <option value="Sin actualización durante el contrato.">Sin actualización</option>
+<option value="Actualización cada 3 meses según IPC.">IPC · Cada 3 meses</option>
+<option value="Actualización cada 4 meses según IPC.">IPC · Cada 4 meses</option>
+<option value="Actualización cada 6 meses según IPC.">IPC · Cada 6 meses</option>
+<option value="Actualización cada 12 meses según IPC.">IPC · Cada 12 meses</option>
+<option value="Actualización cada 3 meses según ICL.">ICL · Cada 3 meses</option>
+<option value="Actualización cada 4 meses según ICL.">ICL · Cada 4 meses</option>
+<option value="Actualización cada 6 meses según ICL.">ICL · Cada 6 meses</option>
+<option value="Actualización cada 12 meses según ICL.">ICL · Cada 12 meses</option>
+  </select>
+</label>
                     </div>
-
                     <div className="form-section">
-                      <h3>
-                        Forma de pago
-                      </h3>
-
-                      <TextAreaField
-                        label="Modalidad"
-                        value={
-                          contractForm.payment_method
-                        }
-                        onChange={
-                          value =>
-                            updateContractField(
-                              "payment_method",
-                              value
-                            )
-                        }
-                      />
-
-                      <TextAreaField
-                        label="Datos / instrucciones de pago"
-                        value={
-                          contractForm.payment_details
-                        }
-                        onChange={
-                          value =>
-                            updateContractField(
-                              "payment_details",
-                              value
-                            )
-                        }
-                      />
+                      <h3>Forma de pago</h3>
+                      <label style={{display:"grid",gap:8,fontWeight:800,fontSize:13,color:"#050002"}}>¿Cómo se paga?
+  <select required value={contractForm.payment_method} style={{padding:13,minHeight:48,fontSize:15,borderRadius:12,border:"1px solid #d3c5ca",background:"#fff",color:"#050002"}} onChange={e=>updateContractField("payment_method",e.target.value)}>
+    <option value="" disabled>Elegí una opción</option>
+    {!["Transferencia bancaria","Efectivo contra recibo","Otro medio de pago acordado"].includes(contractForm.payment_method) && contractForm.payment_method && <option value={contractForm.payment_method}>Condición previamente guardada</option>}
+    <option value="Transferencia bancaria">Transferencia bancaria</option>
+<option value="Efectivo contra recibo">Efectivo (con recibo)</option>
+<option value="Otro medio de pago acordado">Otro medio acordado</option>
+  </select>
+</label>
+                      <label style={{display:"grid",gap:8,marginTop:12,fontWeight:700,fontSize:13}}>Datos de pago (alias, CBU, titular o instrucciones)
+                        <input type="text" value={contractForm.payment_details} maxLength={600} placeholder="Ej.: Alias ALQUILER.CASA, titular..."
+                          required={Boolean(contractForm.payment_method && contractForm.payment_method !== "Efectivo contra recibo")}
+                          onChange={e=>updateContractField("payment_details",e.target.value)}
+                          style={{padding:13,fontSize:16,border:"1px solid #d3c5ca",borderRadius:12}}/>
+                      </label>
                     </div>
-
                     <div className="form-section">
-                      <h3>
-                        Gastos y servicios
-                      </h3>
-
-                      <TextAreaField
-                        label="Expensas, impuestos, tasas y gastos"
-                        value={
-                          contractForm.expenses
-                        }
-                        onChange={
-                          value =>
-                            updateContractField(
-                              "expenses",
-                              value
-                            )
-                        }
-                      />
-
-                      <TextAreaField
-                        label="Servicios"
-                        value={
-                          contractForm.services
-                        }
-                        onChange={
-                          value =>
-                            updateContractField(
-                              "services",
-                              value
-                            )
-                        }
-                      />
+                      <h3>Expensas e impuestos</h3><p>Seleccioná quién paga cada tipo de gasto, de acuerdo con la normativa aplicable.</p>
+                      <label style={{display:"grid",gap:8,fontWeight:800,fontSize:13,color:"#050002"}}>Distribución de gastos
+  <select required value={contractForm.expenses} style={{padding:13,minHeight:48,fontSize:15,borderRadius:12,border:"1px solid #d3c5ca",background:"#fff",color:"#050002"}} onChange={e=>updateContractField("expenses",e.target.value)}>
+    <option value="" disabled>Elegí una opción</option>
+    {!["El inquilino abona expensas ordinarias y el propietario expensas extraordinarias e impuestos sobre el inmueble, conforme la normativa aplicable.","El propietario abona todas las expensas ordinarias y extraordinarias, además de los tributos sobre el inmueble.","No se generan expensas. Los tributos sobre el inmueble corresponden al propietario."].includes(contractForm.expenses) && contractForm.expenses && <option value={contractForm.expenses}>Condición previamente guardada</option>}
+    <option value="El inquilino abona expensas ordinarias y el propietario expensas extraordinarias e impuestos sobre el inmueble, conforme la normativa aplicable.">Inquilino: ordinarias · Propietario: extraordinarias e impuestos</option>
+<option value="El propietario abona todas las expensas ordinarias y extraordinarias, además de los tributos sobre el inmueble.">Propietario: todas las expensas</option>
+<option value="No se generan expensas. Los tributos sobre el inmueble corresponden al propietario.">No hay expensas</option>
+  </select>
+</label>
                     </div>
-
                     <div className="form-section">
-                      <h3>
-                        Garantía
-                      </h3>
-
-                      <Field
-                        label="Tipo de garantía"
-                        value={
-                          contractForm.guarantee_type
-                        }
-                        onChange={
-                          value =>
-                            updateContractField(
-                              "guarantee_type",
-                              value
-                            )
-                        }
-                      />
-
-                      <TextAreaField
-                        label="Detalle de la garantía"
-                        value={
-                          contractForm.guarantee_details
-                        }
-                        onChange={
-                          value =>
-                            updateContractField(
-                              "guarantee_details",
-                              value
-                            )
-                        }
-                      />
+                      <h3>Servicios de la vivienda</h3><p>Elegí quién paga luz, gas, agua e internet. No tenés que redactar una cláusula.</p>
+                      <div className="form-grid">{serviceLabels.map(name=><label key={name} style={{display:"grid",gap:8,fontWeight:700,fontSize:13}}>{name}
+  <select required value={serviceValue(name)} style={{padding:13,minHeight:48,fontSize:15,borderRadius:12,border:"1px solid #d3c5ca",background:"#fff",color:"#050002"}} onChange={e=>setService(name,e.target.value)}>
+    <option value="" disabled>¿Quién lo paga?</option>
+    <option value="inquilino">Inquilino</option><option value="propietario">Propietario</option><option value="no disponible">No disponible / no incluido</option>
+  </select>
+</label>)}</div>
                     </div>
-
                     <div className="form-section">
-                      <h3>
-                        Mascotas y seguro
-                      </h3>
-
-                      <TextAreaField
-                        label="Condición sobre mascotas"
-                        value={
-                          contractForm.pets_policy
-                        }
-                        onChange={
-                          value =>
-                            updateContractField(
-                              "pets_policy",
-                              value
-                            )
-                        }
-                      />
-
-                      <TextAreaField
-                        label="Seguro"
-                        value={
-                          contractForm.insurance_terms
-                        }
-                        onChange={
-                          value =>
-                            updateContractField(
-                              "insurance_terms",
-                              value
-                            )
-                        }
-                      />
+                      <h3>Garantía</h3><p>Este paso ya no requiere completar garantías. VERLO tomará la que el inquilino presente y vos apruebes, siempre que coincida con tu publicación.</p>
+                      <p style={{fontSize:13,color:"#6b5b62"}}>Aceptadas al publicar: {data.property.accepted_guarantee_types.length ? data.property.accepted_guarantee_types.map(humanize).join(" · ") : "No se registró una selección; se verificará antes de generar."}</p>
+                    </div>
+                    <div className="form-section">
+                      <h3>Mascotas y seguro del inmueble</h3>
+                      <label style={{display:"grid",gap:8,fontWeight:800,fontSize:13,color:"#050002"}}>Condiciones sobre mascotas
+  <select required value={contractForm.pets_policy} style={{padding:13,minHeight:48,fontSize:15,borderRadius:12,border:"1px solid #d3c5ca",background:"#fff",color:"#050002"}} onChange={e=>updateContractField("pets_policy",e.target.value)}>
+    <option value="" disabled>Elegí una opción</option>
+    {!["Se permiten mascotas respetando las normas de convivencia y el reglamento del inmueble.","No se permiten mascotas, salvo acuerdo posterior por escrito y conforme la normativa aplicable.","La tenencia de mascotas requiere acuerdo específico por escrito."].includes(contractForm.pets_policy) && contractForm.pets_policy && <option value={contractForm.pets_policy}>Condición previamente guardada</option>}
+    <option value="Se permiten mascotas respetando las normas de convivencia y el reglamento del inmueble.">Se permiten mascotas</option>
+<option value="No se permiten mascotas, salvo acuerdo posterior por escrito y conforme la normativa aplicable.">No se permiten mascotas</option>
+<option value="La tenencia de mascotas requiere acuerdo específico por escrito.">Sujeto a acuerdo por escrito</option>
+  </select>
+</label>
+                      <p>Seguro del inmueble (no es seguro de caución).</p>
+                      <label style={{display:"grid",gap:8,fontWeight:800,fontSize:13,color:"#050002"}}>Seguro del inmueble
+  <select required value={contractForm.insurance_terms} style={{padding:13,minHeight:48,fontSize:15,borderRadius:12,border:"1px solid #d3c5ca",background:"#fff",color:"#050002"}} onChange={e=>updateContractField("insurance_terms",e.target.value)}>
+    <option value="" disabled>Elegí una opción</option>
+    {!["No se exige seguro adicional, sin perjuicio de las obligaciones legales.","El propietario contrata y paga el seguro de incendio del inmueble.","El inquilino contrata y paga seguro de responsabilidad civil por el uso del inmueble.","Las partes definirán la cobertura y el responsable de pago por escrito antes de firmar."].includes(contractForm.insurance_terms) && contractForm.insurance_terms && <option value={contractForm.insurance_terms}>Condición previamente guardada</option>}
+    <option value="No se exige seguro adicional, sin perjuicio de las obligaciones legales.">No se exige seguro adicional</option>
+<option value="El propietario contrata y paga el seguro de incendio del inmueble.">Incendio a cargo del propietario</option>
+<option value="El inquilino contrata y paga seguro de responsabilidad civil por el uso del inmueble.">Responsabilidad civil a cargo del inquilino</option>
+<option value="Las partes definirán la cobertura y el responsable de pago por escrito antes de firmar.">Se acuerda por escrito</option>
+  </select>
+</label>
                     </div>
 
                     <div className="form-section">
@@ -4697,7 +4632,7 @@ if (
                       </h3>
 
                       <TextAreaField
-                        label="Acuerdos adicionales"
+                        label="Otra condición particular (opcional)"
                         value={
                           contractForm.special_conditions
                         }

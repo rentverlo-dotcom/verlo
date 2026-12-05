@@ -1495,7 +1495,8 @@ export async function POST(
           phone,
           phone_normalized,
           property_type,
-          property_rooms
+          property_rooms,
+          accepted_guarantee_types
         `)
         .in(
           "id",
@@ -2037,21 +2038,8 @@ export async function POST(
       ) ||
       ""
 
-    const finalGuaranteeType =
-      guaranteeType ||
-      nullableString(
-        currentTerms
-          .guarantee_type
-      ) ||
-      ""
-
-    const finalGuaranteeDetails =
-      guaranteeDetails ||
-      nullableString(
-        currentTerms
-          .guarantee_details
-      ) ||
-      ""
+    let finalGuaranteeType = ""
+    let finalGuaranteeDetails = ""
 
     const finalPetsPolicy =
       petsPolicy ||
@@ -2200,25 +2188,7 @@ export async function POST(
           )
         : "Los consumos y servicios derivados del uso del inmueble estarán a cargo de EL LOCATARIO, salvo aquellos que por acuerdo expreso o disposición aplicable correspondan a EL LOCADOR."
 
-    const guaranteeClause =
-      finalGuaranteeType ||
-      finalGuaranteeDetails
-        ? [
-            finalGuaranteeType
-              ? `La garantía acordada para la presente locación es: ${sentence(
-                  finalGuaranteeType
-                )}`
-              : "",
-
-            finalGuaranteeDetails
-              ? `Detalle de la garantía: ${sentence(
-                  finalGuaranteeDetails
-                )}`
-              : "",
-          ]
-            .filter(Boolean)
-            .join(" ")
-        : "Las partes dejan constancia de que las condiciones de garantía serán las expresamente acordadas entre ellas y documentadas como parte de la presente relación locativa."
+    let guaranteeClause = "La garantía de la operación será la presentada por el inquilino y aceptada por el propietario antes de la firma."
 
     // Contractual guarantors are kept separate from rental leads.
     // The historical production workflow is unchanged until this QA flow is certified.
@@ -2245,8 +2215,13 @@ export async function POST(
           (!signer.collateral_address || !signer.collateral_registration ||
            !signer.collateral_jurisdiction || !signer.collateral_owner))
           return NextResponse.json({ok:false,error:"Faltan datos registrales de la propiedad ofrecida en garantía."},{status:409})
-        if (!finalGuaranteeType || /cauci[oó]n|seguro/i.test(finalGuaranteeType))
-          return NextResponse.json({ok:false,error:"La garantía seleccionada no corresponde a un garante personal."},{status:409})
+        const acceptedTypes: string[] = Array.isArray(owner.accepted_guarantee_types) ? owner.accepted_guarantee_types : []
+        const code = signer.guarantee_kind === "property" ? "property_guarantee" : "salary_guarantors"
+        if (acceptedTypes.length && !acceptedTypes.includes("any") && !acceptedTypes.includes(code))
+          return NextResponse.json({ok:false,error:"La garantía del garante no coincide con las aceptadas por el propietario al publicar."},{status:409})
+        finalGuaranteeType = signer.guarantee_kind === "property" ? "Garantía propietaria" : "Garante con recibo de sueldo"
+        finalGuaranteeDetails = "Garante identificado y documentación aceptada en el expediente privado de VERLO."
+        guaranteeClause = "La garantía aceptada es: " + finalGuaranteeType + ". La obligación del garante se regirá por el contrato definitivo que deberá firmar."
         guarantorText = `Se identifica como garante participante a ${signer.full_name}, DNI ${signer.dni}, domicilio ${signer.legal_address || "a completar"}, correo ${signer.email}, teléfono ${signer.phone}. Respaldo declarado: ${signer.guarantee_kind === "property" ? "garantía propietaria" : signer.guarantee_kind === "salary" ? "ingresos laborales" : "fianza personal"}. ${signer.guarantee_kind === "property" ? `Inmueble ofrecido como respaldo: ${signer.collateral_address}; jurisdicción ${signer.collateral_jurisdiction}; matrícula ${signer.collateral_registration}; titular declarado ${signer.collateral_owner}.` : ""} La documentación presentada y los informes de revisión permanecen en el expediente privado de VERLO y no se incorporan automáticamente como anexos. La obligación del garante requiere definición expresa de su alcance y firma individual sobre el texto definitivo. La aceptación digital de participar no sustituye esa firma.`
         guarantorSummary = `GARANTE PROPUESTO:
 ${signer.full_name}
