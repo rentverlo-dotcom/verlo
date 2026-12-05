@@ -185,7 +185,7 @@ test("tenant closing page sends invitation intent from the form, not Mi VERLO",(
  expect(endpoint).toContain('invitationEmail:queueStatus==="queued"')
  expect(endpoint).toContain('emailDeliveryConfirmed:false')
  expect(endpoint).not.toContain('enqueueVerloEmailSafely(')
- expect(form).toContain('result.invitationEmail==="queued"')
+ expect(form).toContain('result.invitationEmail === "queued"')
  expect(migration).toContain("invited_by_lead_id")
 })
 
@@ -199,7 +199,7 @@ test("first guarantor account activation requires matching email and non-expired
  expect(verify).toContain('type: "magiclink", email')
  expect(verify).toContain('db.auth.admin.generateLink')
  expect(page).toContain('fetch("/api/guarantors/activation"')
- expect(page).toContain("Mi VERLO")
+ expect(source("app/garante/confirmar/page.tsx")).toContain('router.replace("/mi-verlo")')
 })
 
 test("neither tenant nor owner can accept a contract with unapproved or stale guarantor",()=>{
