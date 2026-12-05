@@ -40,3 +40,10 @@ test("manifest checks exact document revision and excludes private identity phot
  expect(manifestMatches([{...meta,sha256:"b".repeat(64)}],[meta])).toBe(false)
  expect(annexManifest([{...meta,content:Buffer.alloc(200)}])).toEqual([meta])
 })
+
+test("signed PDF reconciliation verifies approved original bytes, not filenames alone",()=>{
+ const route=read("app/api/signatura/contract-reconcile/route.ts")
+ expect(route).toContain("loadApprovedAnnexes")
+ expect(route).toContain("manifestMatches(recordedAnnexes,annexManifest(originals))")
+ expect(route).toContain("pdf.includes(item.content)")
+})

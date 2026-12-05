@@ -149,7 +149,7 @@ test("Push for guarantor is opt-in and never piggybacks a tenant lead",()=>{
   expect(push).not.toContain("sendPushToLead(")
 })
 
-test("private dossier stays separate from contract PDF and requires owner approval",()=>{
+test("private dossier is approved before embedding non-identity annexes in the signed contract",()=>{
  const sql=source("supabase/migrations/20261126_guarantor_private_dossier_review.sql")
  const route=source("app/api/guarantors/dossier/route.ts")
  const preflight=source("lib/identik/traditional-signing-preflight.ts")
@@ -164,7 +164,8 @@ test("private dossier stays separate from contract PDF and requires owner approv
  expect(route).toContain('guarantor_documents_submitted')
  expect(generate).toContain('signer.review_status !== "approved"')
  expect(generate).toContain('signer.approved_revision !== signer.document_revision')
- expect(generate).toContain("no se incorporan automáticamente como anexos")
+ expect(generate).toContain("loadApprovedAnnexes")
+ expect(generate).toContain("guarantor_annex_manifest:approvedAnnexes")
  expect(preflight).toContain("guarantor_owner_review_pending")
 })
 

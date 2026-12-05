@@ -65,7 +65,7 @@ export async function loadApprovedAnnexes(db:SupabaseClient,guarantorId:string,r
   if(d.mime_type==="image/jpeg"&&content.subarray(0,3).toString("hex")!=="ffd8ff")
    throw new Error("La imagen JPG anexa es inválida")
   items.push({id:d.id,kind:d.kind,filename:"ANEXO_"+String(i+1).padStart(2,"0")+"."+extensions[d.mime_type],
-   originalName:String(d.original_name||"Documento").slice(0,140),mimeType:d.mime_type,
+   originalName:String(d.original_name||"Documento").replace(/[^\x20-\x7e\xa0-\xff]/g," ").slice(0,140),mimeType:d.mime_type,
    bytes:d.bytes,sha256:createHash("sha256").update(content).digest("hex"),content})
  }
  return items
