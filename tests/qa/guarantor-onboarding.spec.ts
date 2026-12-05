@@ -48,7 +48,8 @@ test("guarantor forces the former two-signer signing route to fail closed",()=>{
 
 test("no real invitation delivery is attempted in QA",()=>{
   const route=source("app/api/guarantors/route.ts")
-  expect(route).toContain("enqueueVerloEmailSafely")
+  expect(route).toContain("enqueueVerloEmail")
+  expect(route).toContain("qa && !isSyntheticGuarantorEmail(email)")
   expect(route).not.toContain("sendWithZeptoMail(")
   expect(route).not.toContain("sendZohoEmail(")
   expect(route).not.toContain("sendPushToLead(")
@@ -172,7 +173,7 @@ test("tenant closing page sends invitation intent from the form, not Mi VERLO",(
  const form=source("components/guarantors/TenantGuarantorInviteForm.tsx")
  const endpoint=source("app/api/closing-guarantor-invite/route.ts")
  const migration=source("supabase/migrations/20261126_guarantor_tenant_closing_invite.sql")
- expect(page).toContain("<TenantGuarantorInviteForm token={token}")
+ expect(page).toContain("<TenantGuarantorInviteForm token={token} onInvitationStatus={setHasInvitedGuarantor} />")
  expect(form).toContain('fetch("/api/closing-guarantor-invite"')
  expect(endpoint).toContain('.eq("token",token)')
  expect(endpoint).toContain('access.role!=="tenant"')
@@ -184,7 +185,7 @@ test("tenant closing page sends invitation intent from the form, not Mi VERLO",(
  expect(endpoint).toContain('invitationEmail:queueStatus==="queued"')
  expect(endpoint).toContain('emailDeliveryConfirmed:false')
  expect(endpoint).not.toContain('enqueueVerloEmailSafely(')
- expect(form).toContain('result.invitationEmail==="queued"')
+ expect(form).toContain('result.invitationEmail === "queued"')
  expect(migration).toContain("invited_by_lead_id")
 })
 
@@ -194,10 +195,11 @@ test("first guarantor account activation requires matching email and non-expired
  expect(verify).toContain("invitation_token_hash")
  expect(verify).toContain("invitation_expires_at")
  expect(verify).toContain('VERLO_GUARANTOR_AUTH_MAIL_READY')
- expect(verify).toContain("g.email.toLowerCase()!==email")
- expect(page).toContain('shouldCreateUser:true')
+ expect(verify).toContain("g.email.toLowerCase() !== email")
+ expect(verify).toContain('type: "magiclink", email')
+ expect(verify).toContain('db.auth.admin.generateLink')
  expect(page).toContain('fetch("/api/guarantors/activation"')
- expect(page).toContain("Mi VERLO")
+ expect(source("app/garante/confirmar/page.tsx")).toContain('router.replace("/mi-verlo")')
 })
 
 test("neither tenant nor owner can accept a contract with unapproved or stale guarantor",()=>{
