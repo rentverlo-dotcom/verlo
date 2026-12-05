@@ -43,7 +43,7 @@ export default function GuarantorActivationPage() {
        </button>
        {error&&<p role="alert">{error}</p>}
        {success&&<p role="status">Solicitamos tu acceso desde VERLO. Revisá tu correo; al ingresar podrás aceptar la invitación y presentar la documentación.</p>}
-       {!invitation&&<p role="alert">Este enlace de invitación está incompleto.</p>}
+       {!invitation&&<p role="alert">Este enlace de invitación está incompleto. <a href="/garante/confirmar" style={{color:"#050002",textDecoration:"underline",fontWeight:700}}>Recibir otro acceso sin repetir la invitación</a></p>}
      </form>
      <p style={{fontSize:13,color:"#666",marginTop:20}}>La invitación no te convierte automáticamente en garante: primero revisás la operación y después firmás el contrato si aceptás sus obligaciones.</p>
    </section>
