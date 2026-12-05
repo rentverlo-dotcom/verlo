@@ -33,7 +33,7 @@ test("manifest checks exact document revision and excludes private identity phot
  expect(helper).toContain('["deed","income","ownership_report","inhibition_report"]')
  expect(helper).not.toContain('"identity","income"')
  expect(helper).toContain("35*1024*1024")
- expect(source).toContain("El PDF firmado perdió anexos")
+ expect(source).toContain("El PDF firmado perdió o modificó anexos")
  const meta={id:"abc",kind:"income",filename:"ANEXO_01.pdf",
   originalName:"test.pdf",mimeType:"application/pdf",bytes:200,sha256:"a".repeat(64)}
  expect(manifestMatches([meta],[meta])).toBe(true)
