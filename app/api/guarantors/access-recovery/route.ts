@@ -16,6 +16,8 @@ const generic = () => NextResponse.json({
  * Recovery for ALL invited guarantors, new or existing accounts.
  * Does not re-invite, accept guarantee, expose a token, or create a contract.
  * A single email is queued at most once per invitation per 10-minute window.
+ * Even when the original invitation URL has expired, recovery is allowed
+ * after the invited mailbox is verified, provided the contract is still active.
  */
 export async function POST(req: NextRequest) {
   try {
@@ -42,13 +44,11 @@ export async function POST(req: NextRequest) {
     const db = createClient(url, key, {
       auth:{persistSession:false,autoRefreshToken:false},
     })
-    const now = new Date().toISOString()
     const {data:guarantors, error:lookupError} = await db
       .from("contract_guarantors")
       .select("id,email,lead_contract_id")
       .eq("email",email)
       .in("status",["invited","accepted"])
-      .gt("invitation_expires_at",now)
       .order("invited_at",{ascending:false})
       .limit(1)
     if (lookupError || !guarantors?.length) return generic()
