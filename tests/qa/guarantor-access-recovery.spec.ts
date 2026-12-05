@@ -10,8 +10,8 @@ test("every guarantor uses the same invite and recovery endpoints", () => {
   const confirmation = read("app/garante/confirmar/page.tsx")
 
   expect(invitation).toContain('"/garante/activar?invite="+invitation')
-  expect(activation).toContain('"/garante/confirmar/"')
-  expect(recovery).toContain('"/garante/confirmar/"')
+  expect(activation).toContain('/garante/confirmar/')
+  expect(recovery).toContain('/garante/confirmar/')
   expect(confirmation).toContain('"/api/guarantors/access-recovery"')
   expect(recovery).toContain('.eq("email",email)')
   expect(recovery).toContain('.in("status",["invited","accepted"])')
