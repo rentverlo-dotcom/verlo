@@ -133,7 +133,8 @@ export async function POST(req: NextRequest) {
       title: signaturaEnvironment() === "production"
         ? "VERLO - Contrato de estadía temporaria" : "VERLO QA - Contrato de estadía temporaria",
       pdf,
-      signatures: specs.map(s => ({ validations: { BI: "AR:" + s.dni, EM: s.email } })),
+      // Only the biometric DNI verification is required. VERLO owns all invitations.
+      signatures: specs.map(s => ({ validations: { BI: "AR:" + s.dni } })),
       complete_url: returnUrl,
     })
     if (!uuid.test(created.id || "")) return reply({ ok: false, error: "Documento externo pendiente de recuperación manual" }, 503)
