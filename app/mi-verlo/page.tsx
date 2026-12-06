@@ -1559,25 +1559,31 @@ const styles = `
       0 20px;
 
     border:
-      none;
+      2px solid #050002;
 
     border-radius:
-      999px;
+      18px;
 
     background:
-      var(--black);
+      #F2A8A9;
 
     color:
-      white;
+      #050002;
+
+    box-shadow:
+      0 6px 0 #050002, 0 12px 20px rgba(5,0,2,.14);
 
     font-family:
       inherit;
 
     font-size:
-      14px;
+      13px;
 
     font-weight:
-      950;
+      900;
+
+    letter-spacing:
+      .03em;
 
     cursor:
       pointer;
@@ -1593,6 +1599,16 @@ const styles = `
 
     text-decoration:
       none;
+  }
+
+  .mv-action:active:not(.disabled) {
+    transform: translateY(4px);
+    box-shadow: 0 2px 0 #050002;
+  }
+
+  .mv-action:focus-visible {
+    outline: 3px solid #050002;
+    outline-offset: 4px;
   }
 
   .mv-action.disabled {
