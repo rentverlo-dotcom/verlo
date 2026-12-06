@@ -229,3 +229,18 @@ test("guarantor revision requires owner consent and retains prior agreement as a
   expect(closing).toContain("await load(false)")
   expect(closing).toContain("setShowContractForm(true)")
 })
+
+test("new contract signatures use biometric DNI alone and preserve the provider return URL",()=>{
+  const create=source("app/api/signatura/contract-signing/route.ts")
+  const adapter=source("lib/signatura/client.ts")
+  expect(create).toContain('validations:{BI:"AR:"+signer.dni}')
+  expect(create).not.toContain('validations:{BI:"AR:"+signer.dni,EM:signer.email}')
+  expect(create).toContain("complete_url:completeUrl")
+  expect(adapter).toContain('...(args.complete_url ? { complete_url: args.complete_url } : {})')
+  expect(create).toContain('eq("notification_action","DS")')
+  expect(create).toContain("signedByYou:true")
+  const view=source("components/signatura/MySignaturaContractSigning.tsx")
+  expect(view).toContain("signedByYou")
+  expect(view).toContain("window.setInterval")
+  expect(view).toContain("No necesitás repetirla")
+})
