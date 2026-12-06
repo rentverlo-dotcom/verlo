@@ -988,6 +988,9 @@ export default function ClosingPage() {
   const [hasInvitedGuarantor, setHasInvitedGuarantor] = useState(false)
   const [economicDraftStatus, setEconomicDraftStatus] = useState<"idle" | "saving" | "saved" | "error">("idle")
   const [economicFinalizing, setEconomicFinalizing] = useState(false)
+  const [ownerNextStep, setOwnerNextStep] = useState<{
+    title: string; message: string; action: string | null; actor: string
+  } | null>(null)
 
   const [
     generating,
@@ -1931,15 +1934,41 @@ export default function ClosingPage() {
       if (!res.ok || !result.ok || !result.finalized)
         throw new Error(result.error || "No pudimos finalizar las condiciones.")
       economicDraftSavedRef.current = JSON.stringify(contractForm)
-      setShowContractForm(false)
+      // Preserve the form's action area. No passive success notice far below it.
       await load(false)
-      setSuccessMessage("¡Tu parte está completa! Las condiciones quedaron guardadas. VERLO te avisará cuando corresponda continuar.")
+      setSuccessMessage("")
+      requestAnimationFrame(() => {
+        document.getElementById("owner-contract-next-action")?.scrollIntoView({
+          behavior: "smooth", block: "center",
+        })
+      })
     } catch (error) {
       setError(error instanceof Error ? error.message : "No pudimos finalizar las condiciones.")
     } finally {
       setEconomicFinalizing(false)
     }
   }
+
+  // Use the same server-calculated current state as the closing guidance card.
+  // Failure is not permission to generate: the final CTA fails closed.
+  useEffect(() => {
+    if (!isOwner || !showContractForm || !token ||
+        ["generated","agreed","signed"].includes(data?.contract.status || "")) {
+      setOwnerNextStep(null)
+      return
+    }
+    let active = true
+    setOwnerNextStep(null)
+    void fetch("/api/closing-guidance?token=" + encodeURIComponent(token), {
+      cache:"no-store",
+    }).then(async response => {
+      const result = await response.json().catch(() => null)
+      if (active && response.ok && result?.ok) setOwnerNextStep(result.guidance)
+    }).catch(() => {
+      // Guidance is not available; the generation action remains unavailable.
+    })
+    return () => { active = false }
+  }, [isOwner, showContractForm, token, data?.contract.status, data?.contract.updated_at])
 
   // Autosave only while the economic form is being edited. No contract is generated.
   useEffect(() => {
@@ -3260,6 +3289,7 @@ if (
               <ClosingNextStep
                 token={token}
                 viewerRole={data.viewer.role}
+                hideAction={isOwner && showContractForm}
                 refreshKey={[
                   data.contract.updated_at || "",
                   data.contract.status,
@@ -4709,11 +4739,35 @@ if (
                     </div>
 
                     <p className="economic-draft-feedback" role="status">
-                      {economicDraftStatus === "saving" ? "Guardando condiciones..." :
+                      {data.contract.terms?.owner_economic_finalized_at
+                        ? "Condiciones finalizadas y guardadas."
+                        : economicDraftStatus === "saving" ? "Guardando condiciones..." :
                         economicDraftStatus === "saved" ? "Condiciones guardadas como borrador." :
                         economicDraftStatus === "error" ? "No se pudo guardar el borrador. Usá GUARDAR BORRADOR antes de salir." :
                         "Podés guardar las condiciones y retomarlas más adelante."}
                     </p>
+                    {!contractGenerated && data.contract.terms?.owner_economic_finalized_at && (
+                      <div id="owner-contract-next-action" role="status"
+                        style={{margin:"16px 0",padding:"18px",border:"1px solid #cbded2",
+                          background:"#f4faf6",borderRadius:16,color:"#16382a"}}>
+                        <strong style={{display:"block",fontSize:17,marginBottom:8}}>
+                          Condiciones finalizadas correctamente
+                        </strong>
+                        {ownerNextStep ? (
+                          <>
+                            <p style={{margin:"0 0 8px",lineHeight:1.5}}>{ownerNextStep.message}</p>
+                            {ownerNextStep.actor === "owner" &&
+                              ownerNextStep.action === "Generar contrato" && (
+                              <p style={{margin:0,fontWeight:800}}>
+                                Siguiente paso: tocá GENERAR CONTRATO aquí abajo.
+                              </p>
+                            )}
+                          </>
+                        ) : (
+                          <p style={{margin:0}}>Verificando el siguiente paso de esta operación…</p>
+                        )}
+                      </div>
+                    )}
                     <div className="form-actions">
                       <button
                         type="button"
@@ -4745,7 +4799,9 @@ if (
                           {economicFinalizing ? "FINALIZANDO..." : "FINALIZAR MIS CONDICIONES"}
                         </button>
                       )}
-                      {(contractGenerated || Boolean(data.contract.terms?.owner_economic_finalized_at)) && (
+                      {(contractGenerated || (Boolean(data.contract.terms?.owner_economic_finalized_at) &&
+                        ownerNextStep?.actor === "owner" &&
+                        ownerNextStep.action === "Generar contrato")) && (
                         <button
                           type="submit"
                           className="primary-button"
