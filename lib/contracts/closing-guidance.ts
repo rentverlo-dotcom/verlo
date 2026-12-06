@@ -105,15 +105,20 @@ export function resolveClosingGuidance(s: ClosingGuidanceInput): ClosingGuidance
     return stage("closing:tenant_guarantee_update:" + revision, "Hay una novedad sobre tu garantía",
       "El propietario pidió una corrección o rechazó la documentación. Revisá el estado desde Mi VERLO.",
       "tenant", "Ver garantía")
-  if (guaranteeApproved)
+  if (guaranteeApproved) {
+    if (!s.tenantLegalComplete)
+      return stage("closing:tenant_legal_pending_after_guarantee:" + revision,
+        "¡Tu garantía está aprobada! Completá tus datos legales",
+        "Todavía tenés que completar tu domicilio y estado civil en la sección Tus datos legales de este cierre. El contrato no puede generarse hasta que lo hagas. Después te avisaremos cuando esté listo para revisar.",
+        "tenant", "Completar mis datos")
     return stage(ownerDone ? "closing:tenant_guarantee_approved_ready:" + revision :
       "closing:tenant_guarantee_approved_waiting_owner:" + revision,
       "¡Tu garantía está aprobada!",
       ownerDone
-        ? "Estamos terminando la preparación del contrato. Te avisaremos cuando esté listo para revisar."
-        : "Tu garantía fue aprobada. Ahora esperamos que el propietario complete las condiciones del alquiler.",
-      ownerDone ? (s.tenantLegalComplete ? "owner" : "tenant") : "owner",
-      s.tenantLegalComplete ? null : "Completar datos legales")
+        ? "Tus datos legales ya están completos. Ahora esperamos la preparación del contrato y te avisaremos cuando esté listo para revisar."
+        : "Tus datos legales ya están completos. Ahora esperamos que el propietario complete las condiciones del alquiler.",
+      "owner", null)
+  }
   if (g.status !== "accepted")
     return stage("closing:tenant_waiting_guarantor_accept:" + revision, "Invitación registrada",
       "Invitaste a tu garante. Estamos esperando que acepte y presente su documentación. Te avisaremos cuando haya novedades.",
