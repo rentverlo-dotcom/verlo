@@ -69,7 +69,7 @@ export async function checkTraditionalSigningReadiness(
   // A guarantee-backed contract must never silently become a two-signer
   // document simply because its invited guarantor record is missing.
   const guaranteeLabel = String(contract.terms_json?.guarantee_type || "").normalize("NFD")
-    .replace(/[\\u0300-\\u036f]/g, "").toLowerCase()
+    .replace(/[\u0300-\u036f]/g, "").toLowerCase()
   const needsPersonalGuarantor = /garantia propietaria|garante|recibo de sueldo/.test(guaranteeLabel)
   if (needsPersonalGuarantor && guarantors?.length !== 1)
     return { allowed: false, reason: "guarantor_acceptance_pending" }
