@@ -860,8 +860,8 @@ export async function GET(
               body:
                 role ===
                 'tenant'
-                  ? `En esta búsqueda tenés ${count} propiedades compatibles para revisar.`
-                  : `En esta publicación tenés ${count} candidatos compatibles. Pueden estar pendientes de validación.`,
+                  ? `En esta búsqueda tenés ${count} ${count === 1 ? 'propiedad compatible' : 'propiedades compatibles'} para revisar.`
+                  : `En esta publicación tenés ${count} ${count === 1 ? 'candidato compatible' : 'candidatos compatibles'}. Pueden estar pendientes de validación.`,
 
               url,
 
