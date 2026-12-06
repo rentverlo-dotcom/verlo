@@ -164,3 +164,16 @@ test("Checkout Pro reuses open attempts and returns through the verified webhook
   expect(webhook).toContain('decideMpContractPayment({')
   expect(webhook).toContain('.is("tenant_paid_at", null)')
 })
+
+test("reconcile payments only from verified Mercado Pago API, never redirect status", () => {
+  const reconcile = readFileSync("app/api/payments/reconcile/route.ts", "utf8")
+  const closing = readFileSync("app/cierre/[token]/page.tsx", "utf8")
+  expect(reconcile).toContain('https://api.mercadopago.com/v1/payments/search')
+  expect(reconcile).toContain('String(mp.external_reference || "") !== attempt.id')
+  expect(reconcile).toContain('String(mp.currency_id || "") !== attempt.currency')
+  expect(reconcile).toContain('Number(mp.transaction_amount) !== Number(attempt.amount)')
+  expect(reconcile).toContain('mp.status !== "approved"')
+  expect(reconcile).toContain('.is("tenant_paid_at", null)')
+  expect(closing).toContain('fetch("/api/payments/reconcile"')
+  expect(closing).toContain('Ya podés aceptar el contrato.')
+})
