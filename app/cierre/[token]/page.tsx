@@ -3215,7 +3215,9 @@ if (json.both_agreed) {
                   CONTINUAR A LAS FIRMAS
                 </button>
               </div>
-              {isOwner && (
+              {isOwner && /garant[ií]a propietaria|garante|recibo de sueldo/i.test(
+                String(data.contract.terms?.guarantee_type || "")
+              ) && (
                 <div style={{marginTop: 20, padding: 16, border: "1px solid #e8dfe1", borderRadius: 16}}>
                   <strong>Contrato con garante: revisión de la cláusula</strong>
                   <p>La versión ya aceptada se conserva. Para incorporar la cláusula corregida hay que generar una nueva versión y solicitar nuevamente la aceptación del propietario y del inquilino. El pago ya realizado permanece acreditado.</p>
