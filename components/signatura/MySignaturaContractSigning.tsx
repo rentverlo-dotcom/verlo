@@ -1,6 +1,7 @@
 "use client"
 import { useEffect, useState } from "react"
 import { supabase } from "@/lib/supabase/client"
+import styles from "@/components/guarantors/GuarantorControls.module.css"
 
 type Status={id:string;status:string;role?:string;reason?:string|null;signingUrl?:string}
 type Contract={id:string}
@@ -16,8 +17,8 @@ async function requestContract(id:string,method:"GET"|"POST"="GET"){
   if(!result.ok)throw new Error(body.error||"No se pudo consultar la firma")
   return body
 }
-export default function MySignaturaContractSigning({contracts,canPrepare=true}:{
-  contracts:Contract[],canPrepare?:boolean
+export default function MySignaturaContractSigning({contracts,canPrepare=true,variant="default"}:{
+  contracts:Contract[],canPrepare?:boolean,variant?:"default"|"guarantor"
 }){
   const [items,setItems]=useState<Status[]>([])
   const [busy,setBusy]=useState("")
@@ -89,6 +90,39 @@ export default function MySignaturaContractSigning({contracts,canPrepare=true}:{
     ambiguous_caucion:"Estamos revisando tu solicitud de garantía.",
   }
   if(!items.length)return null
+  if(variant==="guarantor"){
+    // The guarantor should focus on presenting evidence until a contract can
+    // actually be reviewed or signed. Never show a disabled signing CTA.
+    const actionable=items.filter(item=>item.signingUrl||
+      ["ready","pending","completed","manual_review_required"].includes(item.status))
+    if(!actionable.length)return null
+    return <section className={styles.panel} aria-label="Firma del contrato">
+      <span className={styles.kicker}>ETAPA FINAL</span>
+      <h2 className={styles.panelTitle}>Revisar y firmar el contrato</h2>
+      <p className={styles.para}>La firma es una etapa distinta de presentar la documentación. Vas a validar tu identidad y aceptar el contrato definitivo cuando esté disponible.</p>
+      {actionable.map(item=><div key={item.id} className={styles.step}>
+        {item.status==="completed"?<>
+          <p className={styles.notice+" "+styles.noticeGood}>El contrato ya está firmado.</p>
+          <button className={styles.primary} type="button" onClick={()=>void download(item.id)}>DESCARGAR CONTRATO FIRMADO</button>
+          <div className={styles.actionRow}>
+            <button className={styles.secondary} type="button" onClick={()=>void download(item.id,"pdf-certificate")}>DESCARGAR CERTIFICADO</button>
+            <button className={styles.secondary} type="button" onClick={()=>void download(item.id,"zipfile")}>DESCARGAR EVIDENCIAS</button>
+          </div>
+        </>:item.signingUrl?<>
+          <p className={styles.notice}>Tu contrato está disponible. Leé el documento completo antes de firmarlo.</p>
+          <a className={styles.primary} href={item.signingUrl} target="_blank"
+            rel="noopener noreferrer" referrerPolicy="no-referrer">REVISAR Y FIRMAR CONTRATO</a>
+        </>:item.status==="pending"?<>
+          <p className={styles.para}>La firma del contrato está en curso. Podés comprobar si todas las partes terminaron.</p>
+          <button className={styles.secondary} type="button" disabled={busy===item.id}
+            onClick={()=>void reconcile(item.id)}>{busy===item.id?"COMPROBANDO…":"COMPROBAR FIRMAS"}</button>
+        </>:item.status==="manual_review_required"?
+          <p className={styles.notice}>Estamos verificando el resultado de la firma. No necesitás repetirla.</p>:
+          <p className={styles.para}>VERLO te avisará cuando el contrato esté listo para tu firma.</p>}
+      </div>)}
+      {error&&<p className={styles.feedbackError} role="alert">{error}</p>}
+    </section>
+  }
   return <section style={{padding:20,border:"1px solid #e8dfe1",borderRadius:16,background:"white",margin:"18px 0",color:"#050002"}}>
     <h2>Firmas de contratos · Signatura</h2>
     <div style={{background:"#f2ebec",border:"1px solid #e8dfe1",borderRadius:14,padding:"14px 16px",lineHeight:1.6}}>
