@@ -34,7 +34,7 @@ test("owner and guarantor may complete their work in either order", () => {
   expect(reviewAfterConditions.action).toBe("Revisar garantía")
 
   const waitingForOwner=resolveClosingGuidance({...base,role:"tenant",
-    ownerLegalComplete:false,ownerEconomicComplete:false,guarantor:approved})
+    tenantLegalComplete:true,ownerLegalComplete:false,ownerEconomicComplete:false,guarantor:approved})
   expect(waitingForOwner.actor).toBe("owner")
   expect(waitingForOwner.message).toContain("propietario complete")
 
@@ -87,4 +87,55 @@ test("guidance cannot generate contract or send its own alerts", () => {
   const economic=readFileSync("app/api/closing-economic-draft/route.ts","utf8")
   expect(economic).toContain("finalize")
   expect(economic).toContain("owner_economic_finalized_at")
+})
+
+test("approved guarantee: next action follows current completion state regardless of task order", () => {
+  for (const ownerDone of [false,true]) {
+    for (const tenantDone of [false,true]) {
+      const state={...base,guarantor:approved,
+        ownerLegalComplete:ownerDone,ownerEconomicComplete:ownerDone,
+        tenantLegalComplete:tenantDone}
+      const tenant=resolveClosingGuidance({...state,role:"tenant"})
+      const owner=resolveClosingGuidance({...state,role:"owner"})
+      if (!tenantDone) {
+        expect(tenant.actor).toBe("tenant")
+        expect(tenant.action).toBe("Completar mis datos")
+        expect(tenant.message).toContain("domicilio y estado civil")
+      } else {
+        expect(tenant.action).toBeNull()
+        expect(tenant.message).toContain("Tus datos legales ya están completos")
+      }
+      if (ownerDone && tenantDone) {
+        expect(owner.action).toBe("Generar contrato")
+      } else if (!ownerDone) {
+        expect(owner.action).toBe("Completar condiciones")
+      } else {
+        expect(owner.actor).toBe("tenant")
+        expect(owner.action).toBeNull()
+      }
+    }
+  }
+})
+
+test("generated, awaiting other signature and agreed contract supersede earlier tasks", () => {
+  for (const role of ["tenant","owner"] as const) {
+    const generated=resolveClosingGuidance({...base,role,guarantor:approved,
+      generated:true,contractStatus:"generated"})
+    expect(generated.action).toBe("Revisar contrato")
+    expect(generated.message).not.toContain("domicilio y estado civil")
+    const accepted=resolveClosingGuidance({...base,role,guarantor:approved,
+      generated:true,contractStatus:"generated",viewerAgreed:true})
+    expect(accepted.action).toBeNull()
+    expect(accepted.actor).toBe(role==="owner"?"tenant":"owner")
+    const agreed=resolveClosingGuidance({...base,role,contractStatus:"agreed"})
+    expect(agreed.action).toBeNull()
+  }
+})
+
+test("tenant next-step button opens the existing legal form", () => {
+  const closing=readFileSync("app/cierre/[token]/page.tsx","utf8")
+  expect(closing).toContain('action === "Completar mis datos"')
+  expect(closing).toContain("openLegalForm()")
+  const client=readFileSync("components/closing/ClosingNextStep.tsx","utf8")
+  expect(client).toContain("onClick={() => onAction(guidance.action!)}")
 })
