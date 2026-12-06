@@ -121,6 +121,7 @@ const traditionalCopy: Record<string, [string, string]> = {
   guarantor_signature_ready: ["Tu firma como garante está pendiente", "Ingresá a Mi VERLO para revisar las obligaciones que asumís y firmar el contrato mediante validación de identidad."],
   signature_ready: ["Tu contrato está listo para firmar", "Ingresá a Mi VERLO y pulsá Firmar contrato. Vas a validar tu identidad y firmar en una sesión segura; al terminar, volvés a Mi VERLO."],
   contract_accept_waiting: ["Tu contrato necesita una acción", "Revisá el estado del contrato en Mi VERLO."],
+  contract_agreed_pending_signature: ["Contrato aceptado: falta la firma electrónica", "Tu contrato ya fue aceptado por ambas partes, pero todavía falta firmar con Signatura. Ingresá a Mi VERLO para continuar."],
   rental_confirmed: ["Alquiler confirmado", "Podés consultar el estado de tu alquiler en Mi VERLO."],
   owner_match_digest: ["Tenés novedades de tus candidatos", "Revisá las coincidencias de tu publicación."],
   match_digest_tenant: ["Tenés novedades de propiedades", "Revisá tus coincidencias disponibles."],
