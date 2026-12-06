@@ -436,8 +436,30 @@ export async function GET(
     // MATCHES
     // ========================================================
 
-    const matches =
-      await activeProductionMatches()
+    const eligibleMatches = await activeProductionMatches()
+
+    // A match already connected to a contractual closing must never reappear
+    // in acquisition digests. Query by exact lead_match_id, not by participant,
+    // so OTHER active matches for the same user remain eligible.
+    // Fail closed on lookup error rather than sending a misleading digest.
+    const matchIdsInClosing = new Set<string>()
+    for (let start = 0; start < eligibleMatches.length; start += 300) {
+      const batch = eligibleMatches.slice(start, start + 300).map(item => item.id)
+      if (!batch.length) continue
+      const {data: contracts, error: contractsError} = await supabaseAdmin
+        .from('lead_contracts')
+        .select('lead_match_id')
+        .in('lead_match_id', batch)
+      if (contractsError) throw contractsError
+      for (const contract of contracts || []) {
+        if (contract.lead_match_id) matchIdsInClosing.add(contract.lead_match_id)
+      }
+    }
+    const matches = eligibleMatches.filter(match => !matchIdsInClosing.has(match.id))
+    console.log('MATCH DIGEST CONTRACTUAL MATCHES EXCLUDED', {
+      excluded: matchIdsInClosing.size,
+      remaining: matches.length,
+    })
 
     console.log(
       'MATCH DIGEST MATCHES',
