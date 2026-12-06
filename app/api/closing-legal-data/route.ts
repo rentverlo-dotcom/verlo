@@ -7,6 +7,8 @@ import {
   createClient,
 } from "@supabase/supabase-js"
 import { resolveVerifiedTenantDni } from "@/lib/signatura/verified-tenant-document"
+import { tenantLegalTermsComplete } from "@/lib/contracts/closing-guidance"
+import { notifyLeadOnce } from "@/lib/lead-notifications"
 
 export const runtime =
   "nodejs"
@@ -1337,6 +1339,28 @@ export async function POST(
           ?.message ||
           "Could not save legal contract data"
       )
+    }
+
+    // Notify the owner once when the tenant FINISHES legal data (not on
+    // subsequent edits or no-op saves). No contract generation is implied.
+    // Notification failures must not undo a successfully saved legal form.
+    if (accessToken.role === "tenant" &&
+        !tenantLegalTermsComplete(currentTerms) &&
+        tenantLegalTermsComplete(nextTerms)) {
+      try {
+        await notifyLeadOnce({
+          eventKey: "tenant_legal_completed:owner:" + contract.id,
+          eventType: "tenant_legal_completed",
+          leadId: contract.owner_lead_id,
+          entityType: "contract",
+          entityId: contract.id,
+          title: "VERLO · El inquilino completó sus datos",
+          body: "Los datos legales del inquilino están completos. Entrá a Mi VERLO para consultar el siguiente paso del contrato.",
+          url: "/mi-verlo",
+        })
+      } catch (notificationError) {
+        console.error("Tenant legal completion notification failed", notificationError)
+      }
     }
 
     // =========================================================
