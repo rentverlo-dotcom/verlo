@@ -59,6 +59,7 @@ export type SignaturaSigner = {
   validations: Record<"BI" | "EM" | "PH" | "AF", string | null> |
     Partial<Record<"BI" | "EM" | "PH" | "AF", string | null>>
   invite_channel?: Array<"EM" | "PH">
+  message?: string
   order?: number
 }
 
