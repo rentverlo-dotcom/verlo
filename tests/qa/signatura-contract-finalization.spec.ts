@@ -199,7 +199,7 @@ test("caucion without personal guarantor has exactly 2 signers and requires part
  expect(policy).toContain("payment_confirmed_at")
  expect(policy).toContain("payment_confirmed_by")
  expect(policy).toContain('.eq("lead_contract_id", params.contractId)')
- expect(sign).toContain("...(guarantor?[[")
+ expect(sign).toContain("guarantor?ids[2]:null")
  const signers=expectedSigners("owner@verlo.lat","tenant@verlo.lat",
    {owner_dni:"12345678",tenant_dni:"23456789"})
  expect(signers?.map(item=>item.role)).toEqual(["owner","tenant"])
