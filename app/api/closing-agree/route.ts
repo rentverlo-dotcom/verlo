@@ -707,8 +707,9 @@ export async function POST(
                 contract
                   .owner_lead_id,
 
+              // No active rental until all Signatura signatures are verified.
               status:
-                "active",
+                "pending_signature",
 
               start_date:
                 contract
@@ -719,7 +720,7 @@ export async function POST(
                   .end_date,
 
               activated_at:
-                now,
+                null,
 
               updated_at:
                 now,
@@ -1313,30 +1314,29 @@ export async function POST(
           tenantPush =
             await notifyLeadOnce({
               eventKey:
-                `rental_confirmed:tenant:${contract.id}:${contractVersion}`,
+                `contract_agreed_pending_signature:tenant:${contract.id}:${contractVersion}`,
 
               eventType:
-                "rental_confirmed",
+                "contract_agreed_pending_signature",
 
               leadId:
                 contract
                   .tenant_lead_id,
 
               entityType:
-                "rental",
+                "contract",
 
               entityId:
-                rentalId ||
                 contract.id,
 
               title:
-                "Contrato aceptado por ambas partes",
+                "Contrato aceptado: falta la firma electrónica",
 
               body:
-                "Ambas partes aceptaron las condiciones. Revisá Mi VERLO para continuar con la firma cuando se habilite.",
+                "El pago y las aceptaciones están registrados. Todavía deben firmar todas las partes en Signatura. Continuá desde Mi VERLO.",
 
               url:
-                tenantFinalUrl,
+                "/mi-verlo",
 
               skipWhatsApp:
                 true,
@@ -1358,30 +1358,29 @@ export async function POST(
           ownerPush =
             await notifyLeadOnce({
               eventKey:
-                `rental_confirmed:owner:${contract.id}:${contractVersion}`,
+                `contract_agreed_pending_signature:owner:${contract.id}:${contractVersion}`,
 
               eventType:
-                "rental_confirmed",
+                "contract_agreed_pending_signature",
 
               leadId:
                 contract
                   .owner_lead_id,
 
               entityType:
-                "rental",
+                "contract",
 
               entityId:
-                rentalId ||
                 contract.id,
 
               title:
-                "Contrato aceptado por ambas partes",
+                "Contrato aceptado: falta la firma electrónica",
 
               body:
-                "Ambas partes aceptaron las condiciones. Revisá Mi VERLO para continuar con la firma cuando se habilite.",
+                "El pago y las aceptaciones están registrados. Todavía deben firmar todas las partes en Signatura. Continuá desde Mi VERLO.",
 
               url:
-                ownerFinalUrl,
+                "/mi-verlo",
 
               skipWhatsApp:
                 true,
