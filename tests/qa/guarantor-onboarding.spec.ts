@@ -286,7 +286,7 @@ test("owner review is responsive, owner can add official reports, observations a
  const dossier=source("components/guarantors/GuarantorDossier.tsx")
  const owner=source("components/guarantors/OwnerGuarantorReview.tsx")
  const css=source("components/guarantors/GuarantorControls.module.css")
- expect(dossier).toContain('canOwnerAddReport=owner&&g.status==="accepted"')
+ expect(dossier).toContain('canOwnerAddReport=owner&&g.guaranteeKind==="property"')
  expect(dossier).toContain('ownerReportKinds.map(reportKind=>')
  expect(dossier).toContain('const [ownerFiles,setOwnerFiles]')
  expect(dossier).toContain("GUARDAR INFORME DE DOMINIO")
