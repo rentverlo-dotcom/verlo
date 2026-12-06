@@ -106,6 +106,7 @@ const traditionalCopy: Record<string, [string, string]> = {
   post_visit_waiting: ["Seguimiento de tu visita", "Revisá el próximo paso de tu alquiler."],
   double_ok_2: ["Tu alquiler avanzó", "Revisá los próximos pasos para el contrato."],
   owner_conditions_completed: ["El propietario completó las condiciones", "Ya podés continuar con los pasos pendientes de tu alquiler. Revisá Mi VERLO para avanzar."],
+  tenant_legal_completed: ["El inquilino completó sus datos legales", "Los datos legales del inquilino están completos. Ingresá a Mi VERLO para consultar el siguiente paso del contrato."],
   contract_generated: ["Tu contrato está disponible", "Ingresá a Mi VERLO para revisar el contrato."],
   guarantor_invited: ["Te invitaron a ser garante de un alquiler", "Ingresá a Mi VERLO con este correo para revisar y aceptar tu participación. No estarás obligado hasta revisar y firmar el contrato definitivo."],
   guarantor_auth_link: ["Ingresá de forma segura a Mi VERLO como garante", "Solicitaste un enlace de acceso a tu expediente de garantía. Usá este enlace una sola vez; vence pronto. Si no lo solicitaste, ignorá el mensaje."],
