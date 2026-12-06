@@ -125,7 +125,7 @@ export default function ClosingNextStep({
       .verlo-next-step-kicker{color:#876b75;font-size:10px;font-weight:800;letter-spacing:.09em}
       .verlo-next-step-content strong{font-size:18px;line-height:1.3;color:#050002}
       .verlo-next-step-content p{font-size:13px;line-height:1.55;color:#594f52;margin:0}
-      .verlo-next-step-link{align-self:flex-start;padding:9px 0;border:0;background:none;color:#6b334b;font-size:13px;font-weight:800;text-decoration:underline;cursor:pointer}
+      .verlo-next-step-link{align-self:flex-start;min-height:48px;padding:11px 18px;border:2px solid #050002;border-radius:14px;background:#F2A8A9;color:#050002;box-shadow:0 5px 0 #050002;font-size:13px;font-weight:900;text-decoration:none;cursor:pointer;text-align:center}.verlo-next-step-link:active{transform:translateY(3px);box-shadow:0 2px 0 #050002}
       .verlo-next-step-overlay{position:fixed;inset:0;z-index:1000;background:rgba(5,0,2,.48);display:flex;align-items:center;justify-content:center;padding:18px}
       .verlo-next-step-dialog{width:min(440px,100%);max-height:90vh;overflow:auto;background:#fff;border:2px solid #050002;border-radius:22px;padding:26px;box-shadow:0 12px 0 #050002}
       .verlo-next-step-brand{display:flex;justify-content:space-between;color:#050002;font-size:13px;font-weight:900;letter-spacing:.15em}
