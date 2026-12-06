@@ -174,3 +174,33 @@ test("three-party uncertified signer binding and legal clause cannot create a pa
  expect(sign.indexOf("signatura_three_party_certification_pending")).toBeLessThan(sign.indexOf('createSignaturaDocument({'))
  expect(sign).toContain('guarantor_signature_ready')
 })
+
+test("personal guarantee requires 3 different Signatura signers and approved dossier",()=>{
+ const preflight=source("lib/identik/traditional-signing-preflight.ts")
+ const signing=source("app/api/signatura/contract-signing/route.ts")
+ expect(preflight).toContain("needsPersonalGuarantor && guarantors?.length !== 1")
+ expect(preflight).toContain('guarantors[0].review_status !== "approved"')
+ expect(signing).toContain("guarantor?ids[2]:null")
+ const signers=expectedSigners("owner@verlo.lat","tenant@verlo.lat",
+   {owner_dni:"12345678",tenant_dni:"23456789"},
+   {email:"garante@verlo.lat",dni:"34567890"})
+ expect(signers?.map(item=>item.role)).toEqual(["owner","tenant","guarantor"])
+ expect(expectedSigners("owner@verlo.lat","tenant@verlo.lat",
+   {owner_dni:"12345678",tenant_dni:"23456789"},
+   {email:"garante@verlo.lat",dni:"23456789"})).toBeNull()
+})
+
+test("caucion without personal guarantor has exactly 2 signers and requires partner payment",()=>{
+ const preflight=source("lib/identik/traditional-signing-preflight.ts")
+ const policy=source("lib/powermarket/signing-approval.ts")
+ const sign=source("app/api/signatura/contract-signing/route.ts")
+ expect(preflight).toContain("checkPowerMarketSigningApproval")
+ expect(policy).toContain('"payment_confirmed", "issued"')
+ expect(policy).toContain("payment_confirmed_at")
+ expect(policy).toContain("payment_confirmed_by")
+ expect(policy).toContain('.eq("lead_contract_id", params.contractId)')
+ expect(sign).toContain("...(guarantor?[[")
+ const signers=expectedSigners("owner@verlo.lat","tenant@verlo.lat",
+   {owner_dni:"12345678",tenant_dni:"23456789"})
+ expect(signers?.map(item=>item.role)).toEqual(["owner","tenant"])
+})
