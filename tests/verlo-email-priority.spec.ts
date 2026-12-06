@@ -65,3 +65,13 @@ test("daily match digest dispatches its queued messages after the digest, no per
   const matchRoute = readFileSync("app/api/push/match-created/route.ts", "utf8")
   expect(matchRoute).not.toContain("notifyLeadOnce")
 })
+
+test("daily digest excludes contractual matches without suppressing a user's other matches", () => {
+  const digest = readFileSync("app/api/cron/match-digest/route.ts", "utf8")
+  expect(digest).toContain(".from('lead_contracts')")
+  expect(digest).toContain(".in('lead_match_id', batch)")
+  expect(digest).toContain("matchIdsInClosing.add(contract.lead_match_id)")
+  expect(digest).toContain("eligibleMatches.filter(match => !matchIdsInClosing.has(match.id))")
+  expect(digest.indexOf("eligibleMatches.filter")).toBeLessThan(digest.indexOf("const safeMatches"))
+  expect(digest).toContain("if (contractsError) throw contractsError")
+})
