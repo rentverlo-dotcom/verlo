@@ -78,7 +78,7 @@ test("commercial payment/caucion controls still run before billable document cre
   expect(route).toContain("signerSpecs.map")
   expect(route).toContain('BI:"AR:"+signer.dni')
   expect(route).not.toContain("order:1")
-  expect(route).not.toContain("invite_channel")
+  expect(route).toContain('invite_channel:["EM" as const]')
 })
 
 test("completion keeps full immutable archive and privacy of all proofs",()=>{
