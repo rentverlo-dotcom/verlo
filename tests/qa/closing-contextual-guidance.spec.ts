@@ -152,3 +152,13 @@ test("finalizing owner conditions keeps next action beside the form and no dupli
  expect(page).toContain("await load(false)")
  expect(page).toContain('document.getElementById("owner-contract-next-action")?.scrollIntoView')
 })
+
+test("tenant's review contract action has a visible document target before other long cards", () => {
+  const page=readFileSync("app/cierre/[token]/page.tsx","utf8")
+  expect(page).toContain('tenant-contract-priority')
+  expect(page).toContain('className="closing-next-step"')
+  expect(page).toContain('.tenant-contract-priority > #closing-contract')
+  expect(page).toContain('id="closing-contract"')
+  expect(page).toContain('target.scrollIntoView({behavior:"smooth",block:"start"})')
+  expect(page).toContain('void load(false).then(')
+})
