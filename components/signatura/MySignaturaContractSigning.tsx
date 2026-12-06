@@ -86,6 +86,8 @@ export default function MySignaturaContractSigning({contracts,canPrepare=true,va
     guarantor_acceptance_pending:"Falta la aceptación del garante.",
     guarantor_owner_review_pending:"Falta la aprobación de la documentación del garante.",
     guarantor_signature_flow_pending:"Estamos preparando el contrato para que también pueda firmarlo tu garante.",
+    signatura_creation_disabled:"La firma contractual todavía no está habilitada. El pago y las aceptaciones permanecen registrados.",
+    signatura_three_party_certification_pending:"Falta certificar el mapeo de identidades y la cláusula del garante antes de enviar las tres invitaciones. No tenés que volver a pagar.",
     caucion_expired:"La precalificación de caución venció.",
     ambiguous_caucion:"Estamos revisando tu solicitud de garantía.",
   }
@@ -135,7 +137,7 @@ export default function MySignaturaContractSigning({contracts,canPrepare=true,va
       <p>Tu contrato: {item.status==="completed"?"firmado":item.status==="ready"?"listo para preparar":item.status==="pending"?"pendiente de firmas":item.status==="blocked"?"pendiente de requisitos":"requiere revisión"}</p>
       {item.status==="blocked"&&<p role="status">{blockedReasons[item.reason||""]||"Estamos verificando los requisitos de tu contrato antes de habilitar la firma."}</p>}
       {item.signingUrl&&<a href={item.signingUrl} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer"
-        style={{display:"inline-block",background:"#050002",color:"white",padding:"12px 18px",borderRadius:22,textDecoration:"none"}}>Validar identidad y firmar</a>}
+        style={{display:"inline-block",background:"#f2a8a9",color:"#050002",padding:"12px 18px",borderRadius:22,textDecoration:"none"}}>Validar identidad y firmar</a>}
       {item.status==="pending"&&<button type="button" onClick={()=>void reconcile(item.id)} disabled={busy===item.id}
         style={{padding:"11px 18px",borderRadius:22,marginLeft:8}}>Actualizar firmas</button>}
       {item.status==="completed"&&<button type="button" onClick={()=>void download(item.id)}
@@ -145,7 +147,7 @@ export default function MySignaturaContractSigning({contracts,canPrepare=true,va
       {item.status==="completed"&&<button type="button" onClick={()=>void download(item.id,"zipfile")}
         style={{padding:"11px 18px",borderRadius:22}}>Descargar evidencias de firma</button>}
       {canPrepare&&item.status==="ready"&&<button type="button" disabled={busy===item.id} onClick={()=>void prepare(item.id)}
-        style={{background:"#050002",color:"white",padding:"12px 18px",borderRadius:22,cursor:"pointer"}}>
+        style={{background:"#f2a8a9",color:"#050002",padding:"12px 18px",borderRadius:22,cursor:"pointer"}}>
         {busy===item.id?"Preparando…":"Preparar firma"}
       </button>}
       {item.status==="manual_review_required"&&<p>Estamos revisando tu firma. No necesitás repetirla ni iniciar otra solicitud.</p>}
