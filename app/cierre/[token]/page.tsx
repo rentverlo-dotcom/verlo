@@ -6932,13 +6932,29 @@ function Styles() {
       .agree-button {
         width: 100%;
         margin-top: 20px;
-        border: 0;
-        background: #c37986;
-        color: white;
+        min-height: 52px;
+        padding: 12px 20px;
+        border: 2px solid #050002;
+        border-radius: 14px;
+        background: #f2a8a9;
+        color: #050002;
+        box-shadow: 0 6px 0 #050002, 0 12px 20px rgba(5,0,2,.14);
+        transition: transform .15s ease, box-shadow .15s ease;
+      }
+
+      .agree-button:active:not(:disabled) {
+        transform: translateY(4px);
+        box-shadow: 0 2px 0 #050002;
+      }
+
+      .agree-button:focus-visible {
+        outline: 3px solid #050002;
+        outline-offset: 4px;
       }
 
       .agree-button.agreed {
-        background: #050002;
+        background: #f2e8eb;
+        color: #050002;
       }
 
       .agreement-complete {
