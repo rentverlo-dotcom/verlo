@@ -63,6 +63,14 @@ export async function GET(req:NextRequest) {
   const signerId=participants.role==="owner"?signing.owner_signature_id:
     participants.role==="tenant"?signing.tenant_signature_id:signing.guarantor_signature_id
   if(!signerId)return reply({ok:false,error:"Signer missing; reconciliation required"},503)
+  // A verified webhook for this exact signer proves their own signature step.
+  // Never send an already signed participant back through the provider flow.
+  const {data:signatureDone,error:signatureEventError}=await actor.db.from("signatura_webhook_events")
+    .select("id").eq("document_id",signing.document_id)
+    .eq("signature_id",signerId).eq("notification_action","DS")
+    .limit(1).maybeSingle()
+  if(signatureEventError)return reply({ok:false,error:"Signature status unavailable"},503)
+  if(signatureDone)return reply({ok:true,status:"pending",role:participants.role,signedByYou:true})
   try {
     const signingUrl=await getSignaturaSigningUrl(signing.document_id,signerId)
     if(!signingUrl)return reply({ok:true,status:"pending",role:participants.role})
@@ -145,12 +153,11 @@ export async function POST(req:NextRequest) {
   try {
     const pdf=preparedPdf
     // All participants can sign in parallel on the prepaid-credit plan.
-    // EM binds the invitation to the verified account email; BI is pinned to
-    // the DNI already present in the agreed contract.
-    // VERLO alone sends email and push invitations. Signatura provides each
-    // signer-specific URL and executes the signature, not outreach.
+    // Use biometric DNI ONLY. Never request a Signatura e-mail/SMS OTP.
+    // VERLO sends email and push invitations, not the signing provider.
+    // Existing pending documents remain immutable and are never recreated.
     const signatures=signerSpecs.map(signer=>({
-      validations:{BI:"AR:"+signer.dni,EM:signer.email},
+      validations:{BI:"AR:"+signer.dni},
     }))
     const created=await createSignaturaDocument({
       title:signaturaEnvironment() === "production"
