@@ -3156,7 +3156,7 @@ if (json.both_agreed) {
               </h1>
 
               <p className="final-lead">
-                Las dos partes aceptaron las condiciones. El alquiler todavía NO está firmado ni activo: deben firmar propietario, inquilino y garante mediante Signatura.
+                Las dos partes aceptaron las condiciones. El alquiler todavía NO está firmado ni activo: deben firmar todos los participantes que correspondan, incluido el garante cuando exista, mediante Signatura.
               </p>
 
               <div className="final-signature-note">
@@ -3195,7 +3195,7 @@ if (json.both_agreed) {
                 </h2>
 
                 <p>
-                  El contrato todavía no tiene validez de documento firmado. Juan, Guillermo y el garante deben completar la firma en Signatura.
+                  El contrato todavía no es un documento firmado. El propietario, el inquilino y, cuando corresponda, el garante deben completar sus firmas en Signatura.
                 </p>
 
                 <strong>
