@@ -2773,7 +2773,7 @@ export default function MiVerloPage() {
               </div>
             </section>
 
-            {data.operations.some(item => Boolean(item.action_url)) && (
+            {data.operations.some(item => Boolean(item.action_url) && item.contract?.status !== "agreed") && (
               <section className="mv-section" aria-label="Tus operaciones en curso">
                 <div className="mv-section-heading">
                   <div>
@@ -2783,7 +2783,7 @@ export default function MiVerloPage() {
                   <p>Entrá directamente al próximo paso de cada operación, sin recorrer toda la página.</p>
                 </div>
                 <div className="mv-grid">
-                  {data.operations.filter(item => Boolean(item.action_url)).map(item => (
+                  {data.operations.filter(item => Boolean(item.action_url) && item.contract?.status !== "agreed").map(item => (
                     <article className="mv-intake-card" key={"next-" + item.id}>
                       <h3 className="mv-intake-title">{getCardTitle(item)}</h3>
                       <p className="mv-match-copy">{item.stage.label}</p>
