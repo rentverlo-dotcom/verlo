@@ -49,6 +49,15 @@
 .footer{display:flex;justify-content:flex-end;border-top:1px solid #eadfe3;padding:14px 0 0;margin-top:20px}
 @media(max-width:540px){.portal{padding:14px;margin:12px auto 28px}.panel{border-radius:17px;padding:17px}.fieldGrid{grid-template-columns:minmax(0,1fr)}.actionRow{display:grid;grid-template-columns:1fr;gap:11px}.secondary,.danger{width:100%}.docItem{align-items:stretch}.docItem .secondary{width:100%}}
 
+/* Independent, readable report cards: each file stays in its own slot. */
+.reportGrid{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;margin:18px 0;max-width:100%;min-width:0}
+.reportCard{width:100%;min-width:0;box-sizing:border-box;padding:clamp(14px,3vw,20px);border:1px solid #e1d4d8;border-radius:16px;background:#fff;overflow-wrap:anywhere}
+.reportHeading{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:6px}
+.reportTitle{margin:0;min-width:0;color:#050002;font-size:17px;font-weight:850;line-height:1.25}
+.reportUpload{display:grid;grid-template-columns:minmax(0,1fr);gap:15px;margin-top:14px}
+.reportCard .filePicker,.reportCard .primary{width:100%;max-width:100%;min-width:0;box-sizing:border-box}
+.reportCard .docItem{width:100%;min-width:0;box-sizing:border-box}
+
 /* Every owner guarantor panel must stay inside the phone viewport. */
 .reviewSection{display:block;width:100%;max-width:100%;min-width:0;box-sizing:border-box;overflow-x:clip;overflow-wrap:anywhere;margin:20px auto;padding:clamp(14px,3.8vw,24px);border:1px solid #e4d7d9;border-radius:20px;background:#fff;color:#050002}
 .reviewSection .panel{width:100%;max-width:100%;min-width:0}
