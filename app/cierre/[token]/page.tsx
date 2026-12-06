@@ -2904,16 +2904,10 @@ export default function ClosingPage() {
       )
 
 
-if (
-  json
-    .both_agreed
-) {
-  window.location.href =
-    `/final/${encodeURIComponent(
-      token
-    )}`
-
-  return
+if (json.both_agreed) {
+  setSuccessMessage(
+    "Ambas partes aceptaron las condiciones. Falta la firma electrónica de todas las partes; ingresá a Mi VERLO."
+  )
 } else {
   setSuccessMessage(
     "Tu aceptación quedó registrada. Falta la confirmación de la otra parte."
@@ -3120,7 +3114,7 @@ if (
               <VerloBrand />
 
               <span className="status-pill completed">
-                ALQUILER CERRADO
+                PENDIENTE DE FIRMA
               </span>
             </div>
           </header>
@@ -3149,20 +3143,20 @@ if (
               </div>
 
               <span className="final-eyebrow">
-                TODO LISTO
+                ACUERDO REGISTRADO
               </span>
 
               <h1>
-                ¡Felicitaciones!
+                Condiciones aceptadas
                 <br />
 
                 <em>
-                  Tienen alquiler.
+                  Faltan las firmas.
                 </em>
               </h1>
 
               <p className="final-lead">
-                El propietario y el inquilino confirmaron la misma versión del contrato y el cierre quedó registrado en Verlo.
+                Las dos partes aceptaron las condiciones. El alquiler todavía NO está firmado ni activo: deben firmar propietario, inquilino y garante mediante Signatura.
               </p>
 
               <div className="final-signature-note">
@@ -3172,11 +3166,11 @@ if (
 
                 <div>
                   <strong>
-                    Ahora pueden firmar el contrato
+                    Siguiente paso: firma electrónica
                   </strong>
 
                   <p>
-                    La aceptación registrada en VERLO deja constancia de que ambas partes están de acuerdo con esta versión. La firma electrónica se completa desde Mi VERLO, mediante validación de identidad y aceptación del documento exacto en Signatura. No necesitás dibujar una firma ni imprimir el contrato.
+                    Ingresá a Mi VERLO para revisar el estado de Signatura, preparar la firma y acceder a tu enlace personal cuando esté disponible. La aceptación anterior no reemplaza la firma del contrato.
                   </p>
                 </div>
               </div>
@@ -3185,9 +3179,9 @@ if (
                 <button
                   type="button"
                   className="final-primary-button"
-                  onClick={printContract}
+                  onClick={() => router.push("/mi-verlo")}
                 >
-                  IMPRIMIR / GUARDAR CONTRATO
+                  CONTINUAR A LAS FIRMAS
                 </button>
               </div>
 
@@ -3197,15 +3191,15 @@ if (
                 </span>
 
                 <h2>
-                  Estamos preparando tu tablero de gestión Verlo.
+                  Quedan pendientes las firmas electrónicas.
                 </h2>
 
                 <p>
-                  Muy pronto vas a poder gestionar tu alquiler desde un solo lugar: contrato, documentación, pagos y todo lo relacionado con esta nueva etapa.
+                  El contrato todavía no tiene validez de documento firmado. Juan, Guillermo y el garante deben completar la firma en Signatura.
                 </p>
 
                 <strong>
-                  Te avisaremos cuando esté disponible.
+                  Te avisaremos por email y notificaciones cuando se habilite la firma.
                 </strong>
               </div>
 
@@ -3224,11 +3218,11 @@ if (
                   </span>
 
                   <h2>
-                    Contrato listo para guardar e imprimir
+                    Borrador aceptado, pendiente de firmas
                   </h2>
 
                   <p>
-                    Esta es la versión que fue confirmada por las dos partes.
+                    Esta es la versión aceptada por las partes, todavía SIN FIRMAS. No es el contrato firmado.
                   </p>
                 </div>
 
