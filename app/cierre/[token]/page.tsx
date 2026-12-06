@@ -2049,6 +2049,16 @@ export default function ClosingPage() {
     setSuccessMessage("")
     setShowLegalForm(false)
     setShowContractForm(true)
+    // Bring the owner's next actionable step into view rather than forcing
+    // a long scroll through a previously approved guarantee.
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        document.getElementById("owner-contract-conditions")?.scrollIntoView({
+          behavior: "smooth",
+          block: "start",
+        })
+      })
+    })
   }
 
   // Paso 1: persistir el bloque legal antes de abrir las condiciones.
@@ -3246,7 +3256,11 @@ if (
             !showLegalForm && !showContractForm && (
               <button type="button" className="primary-button closing-main-cta"
                 onClick={myLegalComplete ? openContractForm : openLegalForm}>
-                {myLegalComplete ? "DEFINIR CONDICIONES DEL ALQUILER" : "COMPLETAR CONDICIONES DEL ALQUILER"}
+                {!myLegalComplete
+                  ? "COMPLETAR CONDICIONES DEL ALQUILER"
+                  : data.contract.terms?.owner_economic_finalized_at
+                    ? "IR A GENERAR CONTRATO"
+                    : "DEFINIR CONDICIONES DEL ALQUILER"}
               </button>
             )}
         </section>
@@ -4447,6 +4461,7 @@ if (
                       contractFormRef
                     }
                     className="contract-form no-print"
+                    id="owner-contract-conditions"
                     onSubmit={
                       generateContract
                     }
@@ -6580,6 +6595,7 @@ function Styles() {
 
       .legal-form-wrap,
       .contract-form {
+        scroll-margin-top: 115px;
         margin-top: 30px;
         padding-top: 30px;
         border-top: 1px solid #eee7e2;
