@@ -63,3 +63,17 @@ test("contract-facing annex titles remain clean, while technical hashes stay int
  expect(annexManifest([{...item,content:Buffer.alloc(1024)}])[0].sha256).toBe(item.sha256)
  expect(read("app/api/closing-generate/route.ts")).not.toContain("identificados mediante SHA-256")
 })
+
+test("an explicitly approved guarantee is not vetoed by historical publication preferences",()=>{
+ const generated=read("app/api/closing-generate/route.ts")
+ expect(generated).toContain('signer.review_status !== "approved"')
+ expect(generated).toContain("signer.approved_revision !== signer.document_revision")
+ expect(generated).not.toContain("La garantía del garante no coincide con las aceptadas por el propietario al publicar.")
+ expect(generated).not.toContain('acceptedTypes.includes(code)')
+})
+test("owner has immediate visible navigation to contract form after conditions are ready",()=>{
+ const page=read("app/cierre/[token]/page.tsx")
+ expect(page).toContain("IR A GENERAR CONTRATO")
+ expect(page).toContain('id="owner-contract-conditions"')
+ expect(page).toContain('document.getElementById("owner-contract-conditions")?.scrollIntoView')
+})
