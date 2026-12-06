@@ -16,6 +16,20 @@ const names:Record<string,string>={
  deed:"Escritura o título de propiedad",identity:"DNI",income:"Comprobante de ingresos",
  ownership_report:"Informe de dominio",inhibition_report:"Informe de inhibiciones",other:"Otro documento",
 }
+const ownerReportKinds=["ownership_report","inhibition_report"] as const
+type OwnerReportKind=typeof ownerReportKinds[number]
+const ownerReportLabels:Record<OwnerReportKind,{title:string;description:string;saveLabel:string}>={
+ ownership_report:{
+  title:"Informe de dominio",
+  description:"Verifica la titularidad y la situación registral del inmueble ofrecido.",
+  saveLabel:"GUARDAR INFORME DE DOMINIO",
+ },
+ inhibition_report:{
+  title:"Informe de inhibiciones",
+  description:"Permite revisar las inhibiciones registrales que correspondan al garante.",
+  saveLabel:"GUARDAR INFORME DE INHIBICIONES",
+ },
+}
 const statuses:Record<string,string>={
  awaiting_documents:"Documentación pendiente",submitted:"Documentación enviada a revisión",
  under_review:"Documentación en revisión",changes_requested:"El propietario pidió correcciones",
@@ -51,6 +65,10 @@ export default function GuarantorDossier({guarantorId}:{guarantorId:string}){
  const [busy,setBusy]=useState(false)
  const [kind,setKind]=useState("deed")
  const [file,setFile]=useState<File|null>(null)
+ // Separate owner uploads: selecting one report cannot overwrite the other's selection.
+ const [ownerFiles,setOwnerFiles]=useState<Record<OwnerReportKind,File|null>>({
+  ownership_report:null,inhibition_report:null,
+ })
  const [reason,setReason]=useState("")
  const [editingDetails,setEditingDetails]=useState(false)
  const [addingFile,setAddingFile]=useState(false)
@@ -87,25 +105,31 @@ export default function GuarantorDossier({guarantorId}:{guarantorId:string}){
   catch(e){setError(e instanceof Error?e.message:"No pudimos completar esta acción")}
   finally{setBusy(false)}
  }
- async function upload(){
-  if(!file)throw new Error("Primero seleccioná un documento")
-  if(file.size>20*1024*1024||file.size<100)throw new Error("El máximo es 20 MB por archivo")
-  const type=file.type
+ async function upload(reportKind?:OwnerReportKind){
+  const selectedFile=reportKind?ownerFiles[reportKind]:file
+  const selectedKind=reportKind||kind
+  if(!selectedFile)throw new Error("Primero seleccioná un documento")
+  if(selectedFile.size>20*1024*1024||selectedFile.size<100)
+   throw new Error("El máximo es 20 MB por archivo")
+  const type=selectedFile.type
   if(!["application/pdf","image/jpeg","image/png"].includes(type))
    throw new Error("El archivo tiene que ser PDF, JPG o PNG")
   const signed=await call(guarantorId,"POST",{
-   action:"presign",kind,mimeType:type,bytes:file.size,name:file.name,
+   action:"presign",kind:selectedKind,mimeType:type,bytes:selectedFile.size,name:selectedFile.name,
   })
   const {error:storageError}=await supabase.storage.from("private-documents")
-   .uploadToSignedUrl(signed.path,signed.token,file,{contentType:type,upsert:false})
+   .uploadToSignedUrl(signed.path,signed.token,selectedFile,{contentType:type,upsert:false})
   if(storageError)throw new Error("No pudimos subir el archivo. Intentá nuevamente.")
   await call(guarantorId,"POST",{
-   action:"confirm",path:signed.path,kind,mimeType:type,bytes:file.size,name:file.name,
+   action:"confirm",path:signed.path,kind:selectedKind,mimeType:type,bytes:selectedFile.size,name:selectedFile.name,
   })
-  setFile(null);setAddingFile(false);setKind("deed")
-  setMessage(snapshot?.role==="owner"
-   ?"Informe agregado al expediente. Ya podés continuar con la revisión."
-   :"¡Documento enviado! El propietario fue avisado y puede revisarlo desde Mi VERLO.")
+  if(reportKind){
+   setOwnerFiles(current=>({...current,[reportKind]:null}))
+   setMessage(ownerReportLabels[reportKind].title+" guardado. El otro informe conserva su propio estado.")
+  }else{
+   setFile(null);setAddingFile(false);setKind("deed")
+   setMessage("¡Documento enviado! El propietario fue avisado y puede revisarlo desde Mi VERLO.")
+  }
  }
  async function openDocument(id:string){
   const tab=window.open("","_blank")
@@ -122,11 +146,13 @@ export default function GuarantorDossier({guarantorId}:{guarantorId:string}){
  if(!snapshot)return <div className={styles.notice}>{error?<p role="alert" className={styles.feedbackError}>{error}</p>:<p className={styles.para}>Abriendo tu expediente privado…</p>}</div>
  const owner=snapshot.role==="owner"
  const g=snapshot.guarantor
- const choices=owner?["ownership_report","inhibition_report"]:["deed","identity","income","other"]
+ const choices=["deed","identity","income","other"]
  const selected=choices.includes(kind)?kind:choices[0]
  const saved=propertyFields.every(([key])=>Boolean((g[key]||"").trim()))
  const edited=propertyFields.some(([key])=>(details[key]||"").trim()!==(g[key]||"").trim())
  const hasDocs=snapshot.documents.length>0
+ const displayedDocs=owner?snapshot.documents.filter(doc=>
+  !ownerReportKinds.some(reportKind=>reportKind===doc.kind)):snapshot.documents
  const requiredKinds=owner
   ?g.guaranteeKind==="property"?["deed","ownership_report","inhibition_report"]
    :g.guaranteeKind==="salary"?["income"]:["identity"]
@@ -136,8 +162,9 @@ export default function GuarantorDossier({guarantorId}:{guarantorId:string}){
  const needsCorrection=["changes_requested","rejected"].includes(g.reviewStatus)
  const approved=g.reviewStatus==="approved"&&g.approvedRevision===g.documentRevision
  const canUpload=!owner&&g.status==="accepted"&&(g.guaranteeKind!=="property"||saved)
- const canOwnerAddReport=owner&&g.status==="accepted"&&g.reviewStatus!=="awaiting_documents"
- const showUploader=(canUpload&&(!hasDocs||needsCorrection||addingFile))||(canOwnerAddReport&&addingFile)
+ const canOwnerAddReport=owner&&g.guaranteeKind==="property"&&
+  g.status==="accepted"&&g.reviewStatus!=="awaiting_documents"
+ const showUploader=canUpload&&(!hasDocs||needsCorrection||addingFile)
  const mayApprove=owner&&g.status==="accepted"&&missingKinds.length===0&&(g.guaranteeKind!=="property"||saved)
  return <section className={styles.panel} aria-label={owner?"Revisión de garantía":"Documentación de garantía"}>
   <span className={styles.kicker}>{owner?"REVISIÓN DEL PROPIETARIO":"TU PRÓXIMA ETAPA"}</span>
@@ -206,17 +233,17 @@ export default function GuarantorDossier({guarantorId}:{guarantorId:string}){
      {g.guaranteeKind==="property"?" Podés adjuntar los informes obtenidos con tu gestor o escribano desde esta misma pantalla.":""}
     </p>}
    </div>}
-   {hasDocs?<ul className={styles.docList}>
-    {snapshot.documents.map(doc=><li key={doc.id} className={styles.docItem}>
+   {displayedDocs.length>0?<ul className={styles.docList}>
+    {displayedDocs.map(doc=><li key={doc.id} className={styles.docItem}>
      <div style={{flex:"1 1 180px",minWidth:0}}>
       <span className={styles.docName}>{names[doc.kind]||"Documento"}</span>
       <span className={styles.docDetails}>{doc.original_name}</span>
      </div>
      <button type="button" className={styles.docButton} onClick={()=>void openDocument(doc.id)}>VER DOCUMENTO</button>
     </li>)}
-   </ul>:<p className={styles.para}>Todavía no presentaste documentos.</p>}
+   </ul>:<p className={styles.para}>{owner?"Todavía no hay documentación del garante para revisar.":"Todavía no presentaste documentos."}</p>}
    {showUploader&&<div style={{display:"grid",gap:13,marginTop:16}}>
-    <label className={styles.field}>{owner?"¿Qué informe vas a incorporar?":"¿Qué documento vas a presentar?"}
+    <label className={styles.field}>¿Qué documento vas a presentar?
      <select className={styles.select} value={selected} onChange={e=>setKind(e.target.value)}>
       {choices.map(choice=><option key={choice} value={choice}>{names[choice]||choice}</option>)}
      </select>
@@ -228,18 +255,51 @@ export default function GuarantorDossier({guarantorId}:{guarantorId:string}){
       accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"
       onChange={e=>setFile(e.target.files?.[0]||null)}/>
     </label>
-    <p className={styles.para}>{owner
-     ?"El informe quedará guardado en este expediente privado y disponible para las partes autorizadas."
-     :"Cuando presentes el documento, VERLO lo guarda y avisa automáticamente al propietario."}</p>
+    <p className={styles.para}>Cuando presentes el documento, VERLO lo guarda y avisa automáticamente al propietario.</p>
     <button className={styles.primary} type="button" disabled={busy||!file}
-     onClick={()=>void execute(upload)}>
-     {busy?"GUARDANDO…":owner?"GUARDAR INFORME EN EL EXPEDIENTE":"PRESENTAR DOCUMENTO A REVISIÓN"}
+     onClick={()=>void execute(()=>upload())}>
+     {busy?"GUARDANDO…":"PRESENTAR DOCUMENTO A REVISIÓN"}
     </button>
     {hasDocs&&<button type="button" className={styles.textLink} onClick={()=>{setAddingFile(false);setFile(null)}}>Cancelar</button>}
    </div>}
-   {owner&&canOwnerAddReport&&!showUploader&&<div className={styles.actionRow}>
-    <button type="button" className={styles.secondary} disabled={busy}
-     onClick={()=>setAddingFile(true)}>ADJUNTAR INFORME DEL GESTOR O ESCRIBANO</button>
+   {owner&&g.guaranteeKind==="property"&&<div className={styles.reportGrid} aria-label="Informes del gestor o escribano">
+    {ownerReportKinds.map(reportKind=>{
+     const reportDocuments=snapshot.documents.filter(doc=>doc.kind===reportKind)
+     const selectedFile=ownerFiles[reportKind]
+     const reportLabel=ownerReportLabels[reportKind]
+     return <section key={reportKind} className={styles.reportCard}>
+      <div className={styles.reportHeading}>
+       <h5 className={styles.reportTitle}>{reportLabel.title}</h5>
+       <span className={reportDocuments.length?styles.received:styles.pending}>
+        {reportDocuments.length?"CARGADO":"PENDIENTE"}
+       </span>
+      </div>
+      <p className={styles.para}>{reportLabel.description}</p>
+      {reportDocuments.length>0?<ul className={styles.docList}>
+       {reportDocuments.map(doc=><li key={doc.id} className={styles.docItem}>
+        <span className={styles.docDetails}>{doc.original_name}</span>
+        <button type="button" className={styles.docButton}
+         onClick={()=>void openDocument(doc.id)}>VER INFORME</button>
+       </li>)}
+      </ul>:canOwnerAddReport?<div className={styles.reportUpload}>
+       <label className={styles.filePicker}>
+        <span className={styles.fileTitle}>{selectedFile?"CAMBIAR ARCHIVO SELECCIONADO":"SELECCIONAR ARCHIVO"}</span>
+        <span className={styles.fileHint}>{selectedFile?selectedFile.name:"PDF, JPG o PNG · Hasta 20 MB"}</span>
+        <input className={styles.hiddenFile} type="file"
+         accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"
+         onChange={e=>{
+          const nextFile=e.target.files?.[0]||null
+          setOwnerFiles(current=>({...current,[reportKind]:nextFile}))
+         }}/>
+       </label>
+       <button type="button" className={styles.primary}
+        disabled={busy||!selectedFile}
+        onClick={()=>void execute(()=>upload(reportKind))}>
+        {busy?"GUARDANDO…":reportLabel.saveLabel}
+       </button>
+      </div>:<p className={styles.para}>Podrás adjuntar este informe cuando el garante haya presentado su documentación.</p>}
+     </section>
+    })}
    </div>}
    {!owner&&canUpload&&!showUploader&&<div className={styles.actionRow}>
     <button type="button" className={styles.secondary}
