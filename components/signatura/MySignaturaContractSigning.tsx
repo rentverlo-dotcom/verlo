@@ -156,14 +156,14 @@ export default function MySignaturaContractSigning({contracts,canPrepare=true,va
       <p style={{margin:"8px 0"}}>Una firma tiene que demostrar que esa persona aceptó este contrato y no otro. El dibujo de una firma es una imagen que puede copiarse y pegarse en otro documento. Además, no registra la presión ni el trazo como una firma manuscrita en papel.</p>
       <p style={{margin:0}}>Por eso, en Signatura cada firmante valida su identidad y confirma su consentimiento sobre el documento exacto. El proceso genera evidencias técnicas y un certificado de firma electrónica para verificar la operación, sin necesitar una imagen de la firma.</p>
     </div>
-    <p>La firma se realiza en Signatura, en otra pestaña. Esta página de Mi VERLO permanece abierta y detecta tu firma. Al terminar en Signatura, cerrá esa pestaña y volvé a Mi VERLO.</p>
+    <p>La validación de identidad y la firma se realizan en Signatura, en otra pestaña. Esta página de Mi VERLO permanece abierta y detecta tu firma. Al terminar en Signatura, cerrá esa pestaña y volvé a Mi VERLO.</p>
     {items.map(item=><div key={item.id} style={{margin:"12px 0",padding:"12px 0",borderTop:"1px solid #eee"}}>
       <p>Tu contrato: {item.status==="completed"?"firmado":item.status==="ready"?"listo para preparar":item.status==="pending"?"pendiente de firmas":item.status==="blocked"?"pendiente de requisitos":"requiere revisión"}</p>
       {item.status==="blocked"&&<p role="status">{blockedReasons[item.reason||""]||"Estamos verificando los requisitos de tu contrato antes de habilitar la firma."}</p>}
       {item.signedByYou&&<p role="status" style={{background:"#f2ebec",padding:"12px 16px",borderRadius:12}}>Tu firma quedó registrada. Las demás firmas siguen pendientes. No necesitás repetirla.</p>}
       {item.signingUrl&&!item.signedByYou&&<a href={item.signingUrl} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer"
         style={{display:"inline-block",background:"#f2a8a9",color:"#050002",padding:"12px 18px",borderRadius:22,textDecoration:"none"}}>Validar identidad y firmar</a>}
-      {item.status==="pending"&&<button type="button" onClick={()=>void reconcile(item.id) disabled={busy===item.id}
+      {item.status==="pending"&&<button type="button" onClick={()=>void reconcile(item.id)} disabled={busy===item.id}
         style={{padding:"11px 18px",borderRadius:22,marginLeft:8}}>Actualizar firmas</button>}
       {item.status==="completed"&&<button type="button" onClick={()=>void download(item.id)}
         style={{padding:"11px 18px",borderRadius:22}}>Descargar contrato firmado</button>}
