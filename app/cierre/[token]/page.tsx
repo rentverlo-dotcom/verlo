@@ -3273,7 +3273,7 @@ if (
                       if (myLegalComplete) openContractForm()
                       else openLegalForm()
                     }
-                  } else if (action === "Completar datos legales") {
+                  } else if (action === "Completar datos legales" || action === "Completar mis datos") {
                     openLegalForm()
                   } else if (action === "Invitar garante") {
                     document.getElementById("guarantor-invitation")?.scrollIntoView({behavior:"smooth"})
