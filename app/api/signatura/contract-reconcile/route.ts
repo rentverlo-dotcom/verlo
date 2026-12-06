@@ -31,7 +31,22 @@ export async function POST(req:NextRequest) {
     .eq("lead_contract_id",id).maybeSingle()
   if(lookupError)return reply({ok:false,error:"Unavailable"},503)
   if(!record)return reply({ok:true,status:"not_started"})
-  if(record.status==="completed")return reply({ok:true,status:"completed"})
+  if(record.status==="completed"){
+    // Recover the rental activation after a verified complete archive.
+    if (!record.archived_pdf_key?.startsWith(`signatura/contracts/${id}/`) ||
+        !record.archived_pdf_key.endsWith("-signed.pdf"))
+      return reply({ok:false,error:"Signed archive missing; manual review required"},409)
+    const { data:rental,error:rentalError }=await actor.db.from("rentals")
+      .select("id,status").eq("lead_contract_id",id).maybeSingle()
+    if(rentalError||!rental)return reply({ok:false,error:"Rental activation unavailable"},503)
+    if(rental.status==="pending_signature"){
+      const {error:activateError}=await actor.db.from("rentals")
+        .update({status:"active",activated_at:new Date().toISOString(),updated_at:new Date().toISOString()})
+        .eq("id",rental.id).eq("lead_contract_id",id).eq("status","pending_signature")
+      if(activateError)return reply({ok:false,error:"Rental activation unavailable"},503)
+    }
+    return reply({ok:true,status:"completed"})
+  }
   if(record.status!=="pending"||!record.document_id)
     return reply({ok:false,error:"Manual reconciliation required"},409)
   const contract=participants.contract
@@ -158,5 +173,18 @@ export async function POST(req:NextRequest) {
     .eq("document_id",record.document_id).eq("document_sha256",record.document_sha256)
     .select("id").maybeSingle()
   if(updateError)return reply({ok:false,error:"Archive recorded but completion needs review"},503)
+  // A verified archive is the ONLY transition from pending_signature to active.
+  // Replayed reconciliations may repair a previous partial activation.
+  const { data: rental, error: rentalError } = await actor.db.from("rentals")
+    .select("id,status,activated_at").eq("lead_contract_id",id).maybeSingle()
+  if(rentalError || !rental)return reply({ok:false,error:"Signed contract archived, rental activation needs review"},503)
+  if (rental.status === "pending_signature") {
+    const { error: activateError } = await actor.db.from("rentals")
+      .update({status:"active",activated_at:new Date().toISOString(),updated_at:new Date().toISOString()})
+      .eq("id",rental.id).eq("lead_contract_id",id).eq("status","pending_signature")
+    if(activateError)return reply({ok:false,error:"Signed contract archived, rental activation needs review"},503)
+  } else if (rental.status !== "active") {
+    return reply({ok:false,error:"Unexpected rental state after signature verification"},409)
+  }
   return reply({ok:true,status:updated?"completed":"already_processed"})
 }
