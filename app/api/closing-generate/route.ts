@@ -2219,10 +2219,9 @@ export async function POST(
           (!signer.collateral_address || !signer.collateral_registration ||
            !signer.collateral_jurisdiction || !signer.collateral_owner))
           return NextResponse.json({ok:false,error:"Faltan datos registrales de la propiedad ofrecida en garantía."},{status:409})
-        const acceptedTypes: string[] = Array.isArray(owner.accepted_guarantee_types) ? owner.accepted_guarantee_types : []
-        const code = signer.guarantee_kind === "property" ? "property_guarantee" : "salary_guarantors"
-        if (acceptedTypes.length && !acceptedTypes.includes("any") && !acceptedTypes.includes(code))
-          return NextResponse.json({ok:false,error:"La garantía del garante no coincide con las aceptadas por el propietario al publicar."},{status:409})
+        // Publication preferences are a matching filter, never a veto over
+        // this specific dossier that the owner explicitly approved.
+        // Approval of the current document revision was validated above.
         finalGuaranteeType = signer.guarantee_kind === "property" ? "Garantía propietaria" : "Garante con recibo de sueldo"
         finalGuaranteeDetails = "Garante identificado y documentación aceptada en el expediente privado de VERLO."
         guaranteeClause = "La garantía aceptada es: " + finalGuaranteeType + ". La obligación del garante se regirá por el contrato definitivo que deberá firmar."
