@@ -206,3 +206,15 @@ test("caucion without personal guarantor has exactly 2 signers and requires part
    {owner_dni:"12345678",tenant_dni:"23456789"})
  expect(signers?.map(item=>item.role)).toEqual(["owner","tenant"])
 })
+
+test("new guarantor contract clause defines obligations without provisional promises",()=>{
+ const generate=source("app/api/closing-generate/route.ts")
+ expect(generate).toContain("FIANZA PERSONAL DEL GARANTE")
+ expect(generate).toContain("alquileres y actualizaciones pactadas")
+ expect(generate).toContain("artículo 1225")
+ expect(generate).toContain("no constituye por sí misma hipoteca")
+ expect(generate).not.toContain("La obligación del garante se regirá por el contrato definitivo que deberá firmar.")
+ expect(generate).not.toContain("La obligación del garante requiere definición expresa de su alcance")
+ expect(generate).toContain('tenant_agreed_at:\n            null')
+ expect(generate).toContain('owner_agreed_at:\n            null')
+})
