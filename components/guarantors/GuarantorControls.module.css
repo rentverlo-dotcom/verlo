@@ -58,14 +58,14 @@
 .docButton:focus-visible{outline:3px solid #050002;outline-offset:3px}
 .requirementBox{width:100%;max-width:100%;min-width:0;box-sizing:border-box;margin:16px 0;padding:15px;border:1px solid #e7dfe2;border-radius:15px;background:#fbf8f8}
 .requirementList{list-style:none;display:grid;gap:12px;margin:12px 0 0;padding:0}
-.requirementItem{display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:13px;font-weight:700;color:#050002;min-width:0;overflow-wrap:anywhere}
+.requirementItem{display:grid;grid-template-columns:minmax(0,1fr);justify-items:start;align-content:start;gap:8px;font-size:13px;line-height:1.45;font-weight:700;color:#050002;min-width:0;overflow-wrap:anywhere}
 .pending,.received{display:inline-flex;align-items:center;min-height:26px;padding:5px 8px;border-radius:999px;font-size:10px;font-weight:900;letter-spacing:.02em;white-space:nowrap}
 .pending{background:#f8eced;color:#7d3345}
 .received{background:#ecf4eb;color:#215532}
 @media(max-width:540px){
  .reviewSection{padding:14px;border-radius:16px}
  .docButton{width:100%;flex:1 1 100%}
- .requirementItem{align-items:flex-start}
+ .requirementItem{align-content:start}
  .reviewSection .actionRow{display:grid;grid-template-columns:minmax(0,1fr)}
  .reviewSection .actionRow>button{width:100%;max-width:100%;min-width:0}
 }
