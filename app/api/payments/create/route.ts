@@ -492,6 +492,42 @@ export async function POST(
       throw tenantError
     }
 
+    // Reopen an existing pending Checkout Pro preference instead of making
+    // another billable checkout attempt if the user taps Pay again.
+    // A missing URL is NOT evidence that the previous attempt was unpaid.
+    const { data: pendingAttempts, error: pendingError } = await supabaseAdmin
+      .from("lead_payments")
+      .select("id,provider_preference_id,raw_payload,created_at")
+      .eq("lead_contract_id", contract.id)
+      .eq("tenant_lead_id", contract.tenant_lead_id)
+      .eq("status", "pending")
+      .order("created_at", { ascending: false })
+      .limit(10)
+    if (pendingError) throw pendingError
+    if (pendingAttempts?.length) {
+      const existing = pendingAttempts.find(item => item.provider_preference_id &&
+        (item.raw_payload?.init_point || item.raw_payload?.sandbox_init_point))
+      if (existing) {
+        const sandbox = accessToken.startsWith("TEST-")
+        const initPoint = sandbox
+          ? (existing.raw_payload.sandbox_init_point || existing.raw_payload.init_point)
+          : existing.raw_payload.init_point
+        if (initPoint) {
+          return NextResponse.json({
+            ok: true, already_paid: false, reused_pending: true,
+            amount: pricing.amount, currency: "ARS",
+            payment_id: existing.id,
+            preference_id: existing.provider_preference_id,
+            init_point: initPoint, sandbox,
+          })
+        }
+      }
+      return NextResponse.json({
+        ok: false,
+        error: "Ya existe un intento de pago en proceso. Revisá su estado antes de iniciar otro cobro.",
+      }, { status: 409 })
+    }
+
     const {
       data:
         paymentRow,
@@ -644,6 +680,10 @@ export async function POST(
 
               auto_return:
                 "approved",
+
+              // Checkout Pro must notify our verified server-to-server endpoint.
+              // The browser return alone is never payment confirmation.
+              notification_url: `${siteUrl}/api/webhooks/mercadopago`,
 
               statement_descriptor:
                 "VERLO",
