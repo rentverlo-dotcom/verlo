@@ -1439,7 +1439,10 @@ export async function POST(
           ? "converted"
           : match.status,
 
+      // Agreement is not a signed or active rental.
       flow_closed:
+        false,
+      signature_required:
         bothAgreed,
 
       rental_id:
