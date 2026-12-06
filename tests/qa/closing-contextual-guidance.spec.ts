@@ -139,3 +139,16 @@ test("tenant next-step button opens the existing legal form", () => {
   const client=readFileSync("components/closing/ClosingNextStep.tsx","utf8")
   expect(client).toContain("onClick={() => onAction(guidance.action!)}")
 })
+
+test("finalizing owner conditions keeps next action beside the form and no duplicate main CTA", () => {
+ const page=readFileSync("app/cierre/[token]/page.tsx","utf8")
+ const next=readFileSync("components/closing/ClosingNextStep.tsx","utf8")
+ expect(page).toContain('id="owner-contract-next-action"')
+ expect(page).toContain('ownerNextStep.action === "Generar contrato"')
+ expect(page).toContain('hideAction={isOwner && showContractForm}')
+ expect(next).toContain("!hideAction")
+ expect(page).not.toContain("VERLO te avisará cuando corresponda continuar.")
+ expect(page).not.toContain('className="primary-button closing-main-cta"')
+ expect(page).toContain("await load(false)")
+ expect(page).toContain('document.getElementById("owner-contract-next-action")?.scrollIntoView')
+})
