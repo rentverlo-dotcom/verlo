@@ -3284,8 +3284,9 @@ if (
         </section>
 
         <section className="closing-layout">
-          <div className="closing-main">
+          <div className={`closing-main${!isOwner && contractGenerated ? " tenant-contract-priority" : ""}`}>
             {secondDoubleOk && (
+              <div className="closing-next-step">
               <ClosingNextStep
                 token={token}
                 viewerRole={data.viewer.role}
@@ -3311,10 +3312,24 @@ if (
                   } else if (action === "Invitar garante") {
                     document.getElementById("guarantor-invitation")?.scrollIntoView({behavior:"smooth"})
                   } else if (action === "Revisar contrato") {
-                    document.getElementById("closing-contract")?.scrollIntoView({behavior:"smooth"})
+                    const target = document.getElementById("closing-contract")
+                    if (target) {
+                      target.scrollIntoView({behavior:"smooth",block:"start"})
+                    } else {
+                      // Guidance and the document must never disagree. Refresh
+                      // the underlying data rather than offering a dead CTA.
+                      void load(false).then(() => {
+                        window.setTimeout(() => {
+                          const refreshed = document.getElementById("closing-contract")
+                          if (refreshed) refreshed.scrollIntoView({behavior:"smooth",block:"start"})
+                          else setError("El contrato todavía no está disponible en esta pantalla. Actualizá el cierre para revisar el documento.")
+                        }, 100)
+                      })
+                    }
                   }
                 }}
               />
+              </div>
             )}
             {!isOwner && secondDoubleOk &&
               ["draft","generated"].includes(data.contract.status) &&
@@ -6195,6 +6210,14 @@ function Styles() {
       .closing-main {
         display: grid;
         gap: 16px;
+      }
+      /* The tenant has to review the generated contract immediately after
+         the next-step card, not after lengthy property/guarantor forms. */
+      .tenant-contract-priority > * { order: 2; }
+      .tenant-contract-priority > .closing-next-step { order: 0; }
+      .tenant-contract-priority > #closing-contract {
+        order: 1;
+        scroll-margin-top: 110px;
       }
 
       .closing-notification-note {
