@@ -147,8 +147,13 @@ export async function POST(req:NextRequest) {
     // All participants can sign in parallel on the prepaid-credit plan.
     // EM binds the invitation to the verified account email; BI is pinned to
     // the DNI already present in the agreed contract.
+    // The provider's documented email invitation channel is required.
+    // Our own VERLO notifications are an additional channel, not a substitute
+    // for a real Signatura signing invitation.
     const signatures=signerSpecs.map(signer=>({
       validations:{BI:"AR:"+signer.dni,EM:signer.email},
+      invite_channel:["EM" as const],
+      message:"VERLO: revisá y firmá tu contrato de alquiler con validación de identidad.",
     }))
     const created=await createSignaturaDocument({
       title:signaturaEnvironment() === "production"
