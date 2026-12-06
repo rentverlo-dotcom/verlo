@@ -33,8 +33,18 @@ export async function GET(req:NextRequest) {
   if(error)return reply({ok:false,error:"Unavailable"},503)
   if(!signing) {
     const gate=await checkTraditionalSigningReadiness(actor.db,id,"signatura")
-    return reply({ok:true,status:gate.allowed?"ready":"blocked",
-      reason:gate.allowed?null:gate.reason,role:participants.role})
+    // Never offer a billable Prepare button while production safeguards block creation.
+    const hasGuarantor = Boolean(participants.guarantor)
+    const creationEnabled = Boolean(signaturaEnvironment() && signaturaContractCreationAllowed())
+    const certified = !hasGuarantor || (
+      (signaturaEnvironment() !== "production" || process.env.SIGNATURA_SIGNER_BINDING_CERTIFIED === "true") &&
+      process.env.SIGNATURA_GUARANTOR_CLAUSE_APPROVED === "true"
+    )
+    const ready = gate.allowed && creationEnabled && certified
+    return reply({ok:true,status:ready?"ready":"blocked",
+      reason:!gate.allowed?gate.reason:!creationEnabled?"signatura_creation_disabled":
+        !certified?"signatura_three_party_certification_pending":null,
+      role:participants.role})
   }
   // Never expose signing links after a contract version has changed.
   if(!participants.contract.content ||
