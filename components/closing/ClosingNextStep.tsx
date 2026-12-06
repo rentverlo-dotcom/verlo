@@ -12,12 +12,13 @@ type Guidance = {
 }
 
 export default function ClosingNextStep({
-  token, refreshKey, viewerRole, onAction,
+  token, refreshKey, viewerRole, onAction, hideAction = false,
 }: {
   token: string
   refreshKey: string
   viewerRole: "tenant" | "owner"
   onAction: (action: string) => void
+  hideAction?: boolean
 }) {
   const [guidance, setGuidance] = useState<Guidance | null>(null)
   const [modal, setModal] = useState(false)
@@ -98,7 +99,7 @@ export default function ClosingNextStep({
         <span className="verlo-next-step-kicker">TU OPERACIÓN · PRÓXIMO PASO</span>
         <strong>{guidance.title}</strong>
         <p>{guidance.message}</p>
-        {guidance.action && nextActionIsMine && (
+        {guidance.action && nextActionIsMine && !hideAction && (
           <button type="button" className="verlo-next-step-link"
             onClick={() => onAction(guidance.action!)}>{guidance.action}</button>
         )}
