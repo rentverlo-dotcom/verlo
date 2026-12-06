@@ -3252,17 +3252,6 @@ if (
               <span className={data.contract.status === "signed" ? "closing-progress-step complete" : "closing-progress-step"}>Firma</span>
             </nav>
           )}
-          {isOwner && secondDoubleOk && !contractGenerated && !contractLocked &&
-            !showLegalForm && !showContractForm && (
-              <button type="button" className="primary-button closing-main-cta"
-                onClick={myLegalComplete ? openContractForm : openLegalForm}>
-                {!myLegalComplete
-                  ? "COMPLETAR CONDICIONES DEL ALQUILER"
-                  : data.contract.terms?.owner_economic_finalized_at
-                    ? "IR A GENERAR CONTRATO"
-                    : "DEFINIR CONDICIONES DEL ALQUILER"}
-              </button>
-            )}
         </section>
 
         <section className="closing-layout">
