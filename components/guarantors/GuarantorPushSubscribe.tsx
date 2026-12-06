@@ -65,7 +65,7 @@ export default function GuarantorPushSubscribe(){
  }
  const ctaStatus=status==="busy"?"loading":status==="active"?"success":status
  return <div style={{margin:"12px 0"}}>
-  <PushNotificationCTA status={ctaStatus} onActivate={()=>void activate()}/>
+  <PushNotificationCTA status={ctaStatus} onActivate={() => void activate()}/>
   {message&&<p role="alert" style={{color:"#8a2634",fontSize:13}}>{message}</p>}
  </div>
 }
