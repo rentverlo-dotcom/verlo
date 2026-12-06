@@ -3,7 +3,7 @@ import { useEffect, useState } from "react"
 import { supabase } from "@/lib/supabase/client"
 import styles from "@/components/guarantors/GuarantorControls.module.css"
 
-type Status={id:string;status:string;role?:string;reason?:string|null;signingUrl?:string}
+type Status={id:string;status:string;role?:string;reason?:string|null;signingUrl?:string;signedByYou?:boolean}
 type Contract={id:string}
 async function requestContract(id:string,method:"GET"|"POST"="GET"){
   const {data}=await supabase.auth.getSession()
@@ -33,6 +33,25 @@ export default function MySignaturaContractSigning({contracts,canPrepare=true,va
     })).then(results=>{if(live)setItems(results.filter(r=>r.status!=="unavailable"))})
     return ()=>{live=false}
   },[ids.join(",")])
+  // The provider may complete a signer without navigating back. Keep Mi VERLO
+  // current via authenticated, read-only webhook status polling. No second
+  // document is created and completed signers never need to sign again.
+  useEffect(()=>{
+    if(!items.some(item=>item.status==="pending"&&!item.signedByYou))return
+    let cancelled=false
+    const timer=window.setInterval(()=>{
+      if(document.visibilityState!=="visible")return
+      const pending=items.filter(item=>item.status==="pending"&&!item.signedByYou)
+      void Promise.all(pending.map(async item=>{
+        try{return {id:item.id,...await requestContract(item.id)} as Status}
+        catch{return null}
+      })).then(updated=>{
+        if(cancelled)return
+        setItems(current=>current.map(item=>updated.find(value=>value?.id===item.id)||item))
+      })
+    },5000)
+    return ()=>{cancelled=true;window.clearInterval(timer)}
+  },[items])
   async function prepare(id:string){
     setBusy(id);setError("")
     try{
@@ -110,6 +129,11 @@ export default function MySignaturaContractSigning({contracts,canPrepare=true,va
             <button className={styles.secondary} type="button" onClick={()=>void download(item.id,"pdf-certificate")}>DESCARGAR CERTIFICADO</button>
             <button className={styles.secondary} type="button" onClick={()=>void download(item.id,"zipfile")}>DESCARGAR EVIDENCIAS</button>
           </div>
+        </>:item.signedByYou?<>
+          <p className={styles.notice+" "+styles.noticeGood}>Tu firma quedó registrada. Podés regresar a Mi VERLO mientras firman las demás partes.</p>
+          <button className={styles.secondary} type="button" disabled={busy===item.id} onClick={()=>void reconcile(item.id)}>
+            {busy===item.id?"COMPROBANDO…":"ACTUALIZAR ESTADO"}
+          </button>
         </>:item.signingUrl?<>
           <p className={styles.notice}>Tu contrato está disponible. Leé el documento completo antes de firmarlo.</p>
           <a className={styles.primary} href={item.signingUrl} target="_blank"
@@ -132,13 +156,14 @@ export default function MySignaturaContractSigning({contracts,canPrepare=true,va
       <p style={{margin:"8px 0"}}>Una firma tiene que demostrar que esa persona aceptó este contrato y no otro. El dibujo de una firma es una imagen que puede copiarse y pegarse en otro documento. Además, no registra la presión ni el trazo como una firma manuscrita en papel.</p>
       <p style={{margin:0}}>Por eso, en Signatura cada firmante valida su identidad y confirma su consentimiento sobre el documento exacto. El proceso genera evidencias técnicas y un certificado de firma electrónica para verificar la operación, sin necesitar una imagen de la firma.</p>
     </div>
-    <p>La validación de identidad y firma se realiza en el sitio seguro de Signatura. Al terminar, regresá a Mi VERLO.</p>
+    <p>La firma se realiza en Signatura, en otra pestaña. Esta página de Mi VERLO permanece abierta y detecta tu firma. Al terminar en Signatura, cerrá esa pestaña y volvé a Mi VERLO.</p>
     {items.map(item=><div key={item.id} style={{margin:"12px 0",padding:"12px 0",borderTop:"1px solid #eee"}}>
       <p>Tu contrato: {item.status==="completed"?"firmado":item.status==="ready"?"listo para preparar":item.status==="pending"?"pendiente de firmas":item.status==="blocked"?"pendiente de requisitos":"requiere revisión"}</p>
       {item.status==="blocked"&&<p role="status">{blockedReasons[item.reason||""]||"Estamos verificando los requisitos de tu contrato antes de habilitar la firma."}</p>}
-      {item.signingUrl&&<a href={item.signingUrl} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer"
+      {item.signedByYou&&<p role="status" style={{background:"#f2ebec",padding:"12px 16px",borderRadius:12}}>Tu firma quedó registrada. Las demás firmas siguen pendientes. No necesitás repetirla.</p>}
+      {item.signingUrl&&!item.signedByYou&&<a href={item.signingUrl} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer"
         style={{display:"inline-block",background:"#f2a8a9",color:"#050002",padding:"12px 18px",borderRadius:22,textDecoration:"none"}}>Validar identidad y firmar</a>}
-      {item.status==="pending"&&<button type="button" onClick={()=>void reconcile(item.id)} disabled={busy===item.id}
+      {item.status==="pending"&&<button type="button" onClick={()=>void reconcile(item.id) disabled={busy===item.id}
         style={{padding:"11px 18px",borderRadius:22,marginLeft:8}}>Actualizar firmas</button>}
       {item.status==="completed"&&<button type="button" onClick={()=>void download(item.id)}
         style={{padding:"11px 18px",borderRadius:22}}>Descargar contrato firmado</button>}
