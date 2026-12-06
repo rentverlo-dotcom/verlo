@@ -9,6 +9,7 @@ import { expectedSigners, resolveSignaturaSignerIds } from "@/lib/signatura/cont
 import { loadSignaturaContractParticipants } from "@/lib/signatura/contract-access"
 import { enqueueVerloEmailSafely } from "@/lib/notifications/verlo-email-outbox"
 import { notifyGuarantorPush } from "@/lib/guarantors/send-push"
+import { notifyLeadOnce } from "@/lib/lead-notifications"
 import { signaturaEnvironment, signaturaContractCreationAllowed, signaturaReturnUrl as trustedSignaturaReturnUrl } from "@/lib/signatura/availability"
 
 export const runtime="nodejs"
@@ -186,14 +187,28 @@ export async function POST(req:NextRequest) {
       .eq("id",reservation.id).eq("status","reserved").select("id").maybeSingle()
     if(saveError||!saved)
       return reply({ok:false,error:"Provider document created; manual recovery required"},503)
-    for(const [role,email] of [
-      ["owner",ownerEmail],["tenant",tenantEmail],
-      ...(guarantor?[["guarantor",guarantor.email.trim().toLowerCase()]]:[]),
-    ]){
+    // Owner and tenant get native email + Web Push. Idempotent event keys
+    // preserve one invitation per role per signed contract document.
+    for(const [role,leadId] of [
+      ["owner",contract.owner_lead_id],["tenant",contract.tenant_lead_id],
+    ] as const){
+      await notifyLeadOnce({
+        eventKey:"signatura_contract:"+id+":"+role,
+        eventType:"signature_ready",
+        leadId,
+        entityType:"contract",entityId:id,
+        title:"Tu contrato está listo para firmar",
+        body:"El contrato está disponible en Signatura. Ingresá a Mi VERLO para revisar y firmar.",
+        url:"/mi-verlo",skipWhatsApp:true,
+      }).catch(error=>console.error("Signatura signature-ready notification could not be delivered",role,error))
+    }
+    // Guarantors are account-based participants, not rental leads.
+    if(guarantor){
       await enqueueVerloEmailSafely({
-        area:"tradicionales",eventType:role==="guarantor"?"guarantor_signature_ready":"signature_ready",
-        eventKey:"signatura_contract:"+id+":"+role,recipientEmail:email,
-        recipientRole:role as "owner"|"tenant"|"guarantor",url:"/mi-verlo",
+        area:"tradicionales",eventType:"guarantor_signature_ready",
+        eventKey:"signatura_contract:"+id+":guarantor",
+        recipientEmail:guarantor.email.trim().toLowerCase(),
+        recipientRole:"guarantor",url:"/mi-verlo",
       })
     }
     if(guarantor?.auth_user_id){
