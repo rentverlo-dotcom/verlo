@@ -8,6 +8,7 @@ import {
 
 import {
   useParams,
+  useRouter,
 } from "next/navigation"
 
 import VerloBrand from "@/components/VerloBrand"
@@ -77,6 +78,7 @@ function formatDate(
 }
 
 export default function FinalPage() {
+  const router = useRouter()
   const params =
     useParams<{
       token:
@@ -172,6 +174,23 @@ export default function FinalPage() {
             throw new Error(
               "El alquiler todavía no está cerrado."
             )
+          }
+
+          // Final success is reserved for a fully signed AND archived contract.
+          // This gate uses server DB state, never the checkout callback URL.
+          const finalResponse = await fetch("/api/closing-final-status", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ token }),
+            cache: "no-store",
+          })
+          const finalStatus = await finalResponse.json().catch(() => null)
+          if (!finalResponse.ok || !finalStatus?.ok) {
+            throw new Error("No pudimos verificar las firmas del contrato.")
+          }
+          if (!finalStatus.signed) {
+            router.replace(`/cierre/${encodeURIComponent(token)}`)
+            return
           }
 
           setData(
