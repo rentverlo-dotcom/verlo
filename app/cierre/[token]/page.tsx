@@ -1770,6 +1770,31 @@ export default function ClosingPage() {
     }
   }
 
+  // A checkout may be paid on a different device. Ask the server to verify
+  // Mercado Pago directly when the tenant returns or refreshes the close.
+  // The server NEVER trusts ?payment=approved as proof and never charges again.
+  useEffect(() => {
+    if (!token || data?.viewer.role !== "tenant" || data.match.tenant_paid_at ||
+      !["generated", "agreed"].includes(data.contract.status)) return
+    let active = true
+    void fetch("/api/payments/reconcile", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ token }), cache: "no-store",
+    }).then(async response => {
+      const result = await response.json().catch(() => null)
+      if (!active) return
+      if (response.ok && result?.status === "approved") {
+        await load(false)
+        setSuccessMessage("Pago VERLO acreditado correctamente. Ya podés aceptar el contrato.")
+      } else if (!response.ok) {
+        setError(result?.error || "No se pudo verificar el pago. No vuelvas a pagar.")
+      }
+    }).catch(() => {
+      if (active) setError("No pudimos consultar el pago. No vuelvas a pagar.")
+    })
+    return () => { active = false }
+  }, [token, data?.viewer.role, data?.match.tenant_paid_at, data?.contract.status])
+
   useEffect(
     () => {
       load()
