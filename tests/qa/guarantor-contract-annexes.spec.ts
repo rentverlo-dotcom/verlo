@@ -73,7 +73,8 @@ test("an explicitly approved guarantee is not vetoed by historical publication p
 })
 test("owner has immediate visible navigation to contract form after conditions are ready",()=>{
  const page=read("app/cierre/[token]/page.tsx")
- expect(page).toContain("IR A GENERAR CONTRATO")
+ expect(page).toContain('id="owner-contract-next-action"')
+ expect(page).not.toContain("IR A GENERAR CONTRATO")
  expect(page).toContain('id="owner-contract-conditions"')
  expect(page).toContain('document.getElementById("owner-contract-conditions")?.scrollIntoView')
 })
