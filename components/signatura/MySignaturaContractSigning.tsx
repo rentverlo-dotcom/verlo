@@ -1,5 +1,5 @@
 "use client"
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { supabase } from "@/lib/supabase/client"
 import styles from "@/components/guarantors/GuarantorControls.module.css"
 
@@ -23,6 +23,7 @@ export default function MySignaturaContractSigning({contracts,canPrepare=true,va
   const [items,setItems]=useState<Status[]>([])
   const [busy,setBusy]=useState("")
   const [error,setError]=useState("")
+  const signingWindows=useRef<Record<string,Window|null>>({})
   const ids=Array.from(new Set(contracts.map(c=>c.id))).slice(0,30)
   useEffect(()=>{
     let live=true
@@ -40,7 +41,7 @@ export default function MySignaturaContractSigning({contracts,canPrepare=true,va
     if(!items.some(item=>item.status==="pending"&&!item.signedByYou))return
     let cancelled=false
     const timer=window.setInterval(()=>{
-      if(document.visibilityState!=="visible")return
+      // Poll even if Signatura occupies another tab: complete and close it.
       const pending=items.filter(item=>item.status==="pending"&&!item.signedByYou)
       void Promise.all(pending.map(async item=>{
         try{return {id:item.id,...await requestContract(item.id)} as Status}
@@ -52,6 +53,38 @@ export default function MySignaturaContractSigning({contracts,canPrepare=true,va
     },5000)
     return ()=>{cancelled=true;window.clearInterval(timer)}
   },[items])
+  // Signed completion is confirmed by VERLO's authenticated backend from a
+  // verified provider webhook. When the provider does not honor complete_url,
+  // close the browser-opened Signatura tab and focus Mi VERLO when supported.
+  useEffect(()=>{
+    for(const item of items){
+      if(!item.signedByYou && item.status!=="completed")continue
+      const popup=signingWindows.current[item.id]
+      if(!popup)continue
+      try{
+        if(!popup.closed)popup.close()
+        window.focus()
+      }catch{
+        // Browser may disallow closing or focusing; Mi VERLO remains available.
+      }
+      delete signingWindows.current[item.id]
+    }
+  },[items])
+  function launchSigning(id:string,url:string){
+    // Only the exact URL already verified by the server may be opened.
+    let popup:Window|null=null
+    try{
+      popup=window.open("about:blank","_blank")
+      if(popup){
+        popup.opener=null
+        popup.location.replace(url)
+        signingWindows.current[id]=popup
+      }
+    }catch{
+      popup=null
+    }
+    if(!popup)setError("Tu navegador bloqueó la pestaña de firma. Permití las ventanas emergentes de VERLO e intentá nuevamente.")
+  }
   async function prepare(id:string){
     setBusy(id);setError("")
     try{
@@ -136,8 +169,7 @@ export default function MySignaturaContractSigning({contracts,canPrepare=true,va
           </button>
         </>:item.signingUrl?<>
           <p className={styles.notice}>Tu contrato está disponible. Leé el documento completo antes de firmarlo.</p>
-          <a className={styles.primary} href={item.signingUrl} target="_blank"
-            rel="noopener noreferrer" referrerPolicy="no-referrer">REVISAR Y FIRMAR CONTRATO</a>
+          <button className={styles.primary} type="button" onClick={()=>launchSigning(item.id,item.signingUrl!)}>REVISAR Y FIRMAR CONTRATO</button>
         </>:item.status==="pending"?<>
           <p className={styles.para}>La firma del contrato está en curso. Podés comprobar si todas las partes terminaron.</p>
           <button className={styles.secondary} type="button" disabled={busy===item.id}
@@ -161,8 +193,8 @@ export default function MySignaturaContractSigning({contracts,canPrepare=true,va
       <p>Tu contrato: {item.status==="completed"?"firmado":item.status==="ready"?"listo para preparar":item.status==="pending"?"pendiente de firmas":item.status==="blocked"?"pendiente de requisitos":"requiere revisión"}</p>
       {item.status==="blocked"&&<p role="status">{blockedReasons[item.reason||""]||"Estamos verificando los requisitos de tu contrato antes de habilitar la firma."}</p>}
       {item.signedByYou&&<p role="status" style={{background:"#f2ebec",padding:"12px 16px",borderRadius:12}}>Tu firma quedó registrada. Las demás firmas siguen pendientes. No necesitás repetirla.</p>}
-      {item.signingUrl&&!item.signedByYou&&<a href={item.signingUrl} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer"
-        style={{display:"inline-block",background:"#f2a8a9",color:"#050002",padding:"12px 18px",borderRadius:22,textDecoration:"none"}}>Validar identidad y firmar</a>}
+      {item.signingUrl&&!item.signedByYou&&<button type="button" onClick={()=>launchSigning(item.id,item.signingUrl!)}
+        style={{display:"inline-block",background:"#f2a8a9",color:"#050002",padding:"12px 18px",borderRadius:22,cursor:"pointer"}}>Validar identidad y firmar</button>}
       {item.status==="pending"&&<button type="button" onClick={()=>void reconcile(item.id)} disabled={busy===item.id}
         style={{padding:"11px 18px",borderRadius:22,marginLeft:8}}>Actualizar firmas</button>}
       {item.status==="completed"&&<button type="button" onClick={()=>void download(item.id)}
