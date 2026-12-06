@@ -272,7 +272,7 @@ test("guarantor portal has one clear action per stage, VERLO brand buttons and n
 test("guarantor documents retain private upload authorization and refresh automatically",()=>{
  const dossier=source("components/guarantors/GuarantorDossier.tsx")
  const push=source("components/guarantors/GuarantorPushSubscribe.tsx")
- expect(dossier).toContain('uploadToSignedUrl(signed.path,signed.token,file')
+ expect(dossier).toContain('uploadToSignedUrl(signed.path,signed.token,selectedFile')
  expect(dossier).toContain('action:"confirm"')
  expect(dossier).toContain("setAddingFile(false)")
  expect(dossier).toContain("document.addEventListener(\"visibilitychange\",onReturn)")
