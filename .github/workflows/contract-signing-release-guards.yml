@@ -1,0 +1,34 @@
+name: VERLO contractual signing release guards
+on:
+  push:
+    branches: [main]
+    paths:
+      - "app/api/closing-agree/route.ts"
+      - "app/api/closing-final-status/route.ts"
+      - "app/api/signatura/contract-signing/route.ts"
+      - "app/api/signatura/contract-reconcile/route.ts"
+      - "app/cierre/[token]/page.tsx"
+      - "app/final/[token]/page.tsx"
+      - "components/signatura/MySignaturaContractSigning.tsx"
+      - "lib/notifications/verlo-email-templates.ts"
+      - "tests/qa/signatura-contract-finalization.spec.ts"
+      - "tests/signatura-presentation.spec.ts"
+      - ".github/workflows/contract-signing-release-guards.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  contract-signing-offline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+      - run: npm ci --no-audit
+      - name: Offline contract signing regression (no provider calls or payments)
+        run: npx playwright test tests/qa/signatura-contract-finalization.spec.ts tests/signatura-presentation.spec.ts --reporter=line
+      - name: TypeScript check
+        run: npx tsc --noEmit
