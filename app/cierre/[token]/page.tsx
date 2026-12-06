@@ -988,6 +988,7 @@ export default function ClosingPage() {
   const [hasInvitedGuarantor, setHasInvitedGuarantor] = useState(false)
   const [economicDraftStatus, setEconomicDraftStatus] = useState<"idle" | "saving" | "saved" | "error">("idle")
   const [economicFinalizing, setEconomicFinalizing] = useState(false)
+  const [reopeningGuarantee, setReopeningGuarantee] = useState(false)
   const [ownerNextStep, setOwnerNextStep] = useState<{
     title: string; message: string; action: string | null; actor: string
   } | null>(null)
@@ -2931,6 +2932,36 @@ if (json.both_agreed) {
     }
   }
 
+  async function reopenGuaranteeForRevision() {
+    if (!data || !isOwner || !bothAgreed || reopeningGuarantee) return
+    if (!window.confirm(
+      "¿Querés reabrir el contrato para incorporar la cláusula de garantía revisada? " +
+      "VERLO conservará la versión y las aceptaciones anteriores como evidencia, " +
+      "pero Juan y Guillermo deberán aceptar la NUEVA versión. No se modifica el pago."
+    )) return
+    setReopeningGuarantee(true)
+    setError("")
+    try {
+      const response = await fetch("/api/closing-reopen-guarantee", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ token, confirmed: true }),
+        cache: "no-store",
+      })
+      const result = await response.json().catch(() => null)
+      if (!response.ok || result?.ok !== true) {
+        throw new Error(result?.error || "No pudimos reabrir el contrato.")
+      }
+      await load(false)
+      setShowContractForm(true)
+      setSuccessMessage("Versión anterior archivada. Generá la versión corregida. Ambas partes deberán volver a aceptarla; no se cobra otra vez.")
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "No pudimos reabrir el contrato.")
+    } finally {
+      setReopeningGuarantee(false)
+    }
+  }
+
   function printContract() {
     window.print()
   }
@@ -3184,6 +3215,21 @@ if (json.both_agreed) {
                   CONTINUAR A LAS FIRMAS
                 </button>
               </div>
+              {isOwner && (
+                <div style={{marginTop: 20, padding: 16, border: "1px solid #e8dfe1", borderRadius: 16}}>
+                  <strong>Contrato con garante: revisión de la cláusula</strong>
+                  <p>La versión ya aceptada se conserva. Para incorporar la cláusula corregida hay que generar una nueva versión y solicitar nuevamente la aceptación del propietario y del inquilino. El pago ya realizado permanece acreditado.</p>
+                  <button
+                    type="button"
+                    className="final-primary-button"
+                    disabled={reopeningGuarantee}
+                    onClick={() => void reopenGuaranteeForRevision()}
+                  >
+                    {reopeningGuarantee ? "ABRIENDO REVISIÓN…" : "REVISAR Y REGENERAR CONTRATO"}
+                  </button>
+                </div>
+              )}
+              {error && <p role="alert" style={{color:"#892b40"}}>{error}</p>}
 
               <div className="dashboard-coming">
                 <span>
