@@ -2224,7 +2224,14 @@ export async function POST(
         // Approval of the current document revision was validated above.
         finalGuaranteeType = signer.guarantee_kind === "property" ? "Garantía propietaria" : "Garante con recibo de sueldo"
         finalGuaranteeDetails = "Garante identificado y documentación aceptada en el expediente privado de VERLO."
-        guaranteeClause = "La garantía aceptada es: " + finalGuaranteeType + ". La obligación del garante se regirá por el contrato definitivo que deberá firmar."
+        guaranteeClause = [
+          "FIANZA PERSONAL DEL GARANTE. El garante identificado en esta cláusula se obliga como fiador simple y accesorio de las obligaciones exigibles del LOCATARIO previstas expresamente en este contrato original, durante el plazo de la locación.",
+          "La fianza cubre exclusivamente alquileres y actualizaciones pactadas, servicios, tasas y expensas asignados al LOCATARIO, así como daños al inmueble imputables al LOCATARIO y los accesorios y gastos razonables de cobro que legalmente correspondan.",
+          "La responsabilidad del garante se limita a las obligaciones efectivamente exigibles conforme a las condiciones económicas y a la distribución de obligaciones de este contrato; no comprende deudas ajenas a esta locación ni obliga al garante a asumir obligaciones nuevas por modificaciones posteriores no consentidas expresamente.",
+          "La obligación del fiador cesa automáticamente al vencimiento del plazo contractual, salvo las obligaciones derivadas de la falta de restitución oportuna del inmueble. Toda renovación o prórroga, expresa o tácita, requiere nuevo consentimiento expreso del garante; ninguna cláusula implica prórroga anticipada de la fianza, conforme al artículo 1225 del Código Civil y Comercial de la Nación.",
+          "Esta fianza no constituye por sí misma hipoteca, gravamen ni derecho real sobre el inmueble declarado como respaldo. Los documentos anexos acreditan lo aportado al expediente, pero no sustituyen la aceptación y firma individual de este texto por el garante.",
+          "La obligación del garante solo se formaliza mediante su firma electrónica sobre esta misma versión del contrato, junto con las firmas de LOCADOR y LOCATARIO."
+        ].join(" ")
         try {
           const attachmentFiles = await loadApprovedAnnexes(supabase,signer.id,signer.document_revision)
           approvedAnnexes = annexManifest(attachmentFiles)
@@ -2232,7 +2239,7 @@ export async function POST(
         } catch {
           return NextResponse.json({ok:false,error:"Los documentos aprobados del garante no están disponibles, exceden el tamaño permitido o requieren revisión."},{status:409})
         }
-        guarantorText = `Se identifica como garante participante a ${signer.full_name}, DNI ${signer.dni}, domicilio ${signer.legal_address || "a completar"}, correo ${signer.email}, teléfono ${signer.phone}. Respaldo declarado: ${signer.guarantee_kind === "property" ? "garantía propietaria" : signer.guarantee_kind === "salary" ? "ingresos laborales" : "fianza personal"}. ${signer.guarantee_kind === "property" ? `Inmueble ofrecido como respaldo: ${signer.collateral_address}; jurisdicción ${signer.collateral_jurisdiction}; matrícula ${signer.collateral_registration}; titular declarado ${signer.collateral_owner}.` : ""} Los documentos respaldatorios de la garantía, aprobados por el propietario, se incorporan como anexos al PDF contractual. No se incorporan fotos de DNI ni datos biométricos. La obligación del garante requiere definición expresa de su alcance y firma individual sobre el texto definitivo. La aceptación digital de participar no sustituye esa firma.`
+        guarantorText = `Se identifica como garante participante a ${signer.full_name}, DNI ${signer.dni}, domicilio ${signer.legal_address || "a completar"}, correo ${signer.email}, teléfono ${signer.phone}. Respaldo declarado: ${signer.guarantee_kind === "property" ? "garantía propietaria" : signer.guarantee_kind === "salary" ? "ingresos laborales" : "fianza personal"}. ${signer.guarantee_kind === "property" ? `Inmueble ofrecido como respaldo: ${signer.collateral_address}; jurisdicción ${signer.collateral_jurisdiction}; matrícula ${signer.collateral_registration}; titular declarado ${signer.collateral_owner}.` : ""} Los documentos respaldatorios de la garantía, aprobados por el propietario, se incorporan como anexos al PDF contractual. No se incorporan fotos de DNI ni datos biométricos. El alcance de la fianza personal está definido en la cláusula DÉCIMA CUARTA. El garante debe firmar personalmente esta versión mediante Signatura; su aceptación previa de participar no sustituye la firma.`
         guarantorSummary = `GARANTE PROPUESTO:
 ${signer.full_name}
 DNI ${signer.dni}
