@@ -235,3 +235,4 @@ export default function GuarantorDossier({guarantorId}:{guarantorId:string}){
   {error&&<p role="alert" className={styles.feedbackError}>{error}</p>}
   {message&&<p role="status" className={styles.feedbackSuccess}>{message}</p>}
  </section>
+}
