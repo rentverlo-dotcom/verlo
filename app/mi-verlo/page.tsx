@@ -2773,6 +2773,27 @@ export default function MiVerloPage() {
               </div>
             </section>
 
+            {data.operations.some(item => Boolean(item.action_url)) && (
+              <section className="mv-section" aria-label="Tus operaciones en curso">
+                <div className="mv-section-heading">
+                  <div>
+                    <span className="mv-section-kicker">OPERACIONES EN CURSO</span>
+                    <h2>Continuá donde quedaste</h2>
+                  </div>
+                  <p>Entrá directamente al próximo paso de cada operación, sin recorrer toda la página.</p>
+                </div>
+                <div className="mv-grid">
+                  {data.operations.filter(item => Boolean(item.action_url)).map(item => (
+                    <article className="mv-intake-card" key={"next-" + item.id}>
+                      <h3 className="mv-intake-title">{getCardTitle(item)}</h3>
+                      <p className="mv-match-copy">{item.stage.label}</p>
+                      <a href={item.action_url!} className="mv-action">{item.stage.action}</a>
+                    </article>
+                  ))}
+                </div>
+              </section>
+            )}
+
             <section className="mv-how">
               <h2>
                 Cómo funciona Verlo
