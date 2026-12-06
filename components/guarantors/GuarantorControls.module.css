@@ -3,7 +3,7 @@
 .pageTitle{font-size:clamp(28px,5vw,40px);line-height:1.13;letter-spacing:-.04em;font-weight:850;color:#050002;margin:20px 0 10px}
 .intro{font-size:15px;line-height:1.55;color:#574b50;margin:0 0 20px}
 .kicker{display:block;font-size:11px;font-weight:900;letter-spacing:.12em;text-transform:uppercase;color:#74636a}
-.panel{padding:clamp(17px,4vw,26px);border:1px solid #e4d7d9;border-radius:20px;background:#fff;margin:16px 0;box-shadow:0 6px 24px rgba(5,0,2,.035)}
+.panel{max-width:100%;min-width:0;box-sizing:border-box;overflow-wrap:anywhere;padding:clamp(17px,4vw,26px);border:1px solid #e4d7d9;border-radius:20px;background:#fff;margin:16px 0;box-shadow:0 6px 24px rgba(5,0,2,.035)}
 .panelTitle{font-size:clamp(20px,4vw,25px);line-height:1.2;font-weight:850;letter-spacing:-.035em;color:#050002;margin:6px 0 12px}
 .sectionTitle{font-size:19px;font-weight:850;letter-spacing:-.025em;color:#050002;margin:0 0 12px}
 .para{font-size:14px;line-height:1.65;color:#5a5154;margin:8px 0}
@@ -48,3 +48,24 @@
 .summaryRow strong{color:#050002}
 .footer{display:flex;justify-content:flex-end;border-top:1px solid #eadfe3;padding:14px 0 0;margin-top:20px}
 @media(max-width:540px){.portal{padding:14px;margin:12px auto 28px}.panel{border-radius:17px;padding:17px}.fieldGrid{grid-template-columns:minmax(0,1fr)}.actionRow{display:grid;grid-template-columns:1fr;gap:11px}.secondary,.danger{width:100%}.docItem{align-items:stretch}.docItem .secondary{width:100%}}
+
+/* Every owner guarantor panel must stay inside the phone viewport. */
+.reviewSection{display:block;width:100%;max-width:100%;min-width:0;box-sizing:border-box;overflow-x:clip;overflow-wrap:anywhere;margin:20px auto;padding:clamp(14px,3.8vw,24px);border:1px solid #e4d7d9;border-radius:20px;background:#fff;color:#050002}
+.reviewSection .panel{width:100%;max-width:100%;min-width:0}
+.docItem{width:100%;max-width:100%;min-width:0;box-sizing:border-box}
+.docButton{display:inline-flex;align-items:center;justify-content:center;min-height:44px;width:auto;max-width:100%;flex:0 0 auto;border:2px solid #050002;border-radius:14px;padding:9px 13px;background:#F2A8A9;color:#050002;font-size:12px;font-weight:900;letter-spacing:.02em;box-shadow:0 4px 0 #050002;cursor:pointer;text-align:center}
+.docButton:active{transform:translateY(3px);box-shadow:0 1px 0 #050002}
+.docButton:focus-visible{outline:3px solid #050002;outline-offset:3px}
+.requirementBox{width:100%;max-width:100%;min-width:0;box-sizing:border-box;margin:16px 0;padding:15px;border:1px solid #e7dfe2;border-radius:15px;background:#fbf8f8}
+.requirementList{list-style:none;display:grid;gap:12px;margin:12px 0 0;padding:0}
+.requirementItem{display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:13px;font-weight:700;color:#050002;min-width:0;overflow-wrap:anywhere}
+.pending,.received{display:inline-flex;align-items:center;min-height:26px;padding:5px 8px;border-radius:999px;font-size:10px;font-weight:900;letter-spacing:.02em;white-space:nowrap}
+.pending{background:#f8eced;color:#7d3345}
+.received{background:#ecf4eb;color:#215532}
+@media(max-width:540px){
+ .reviewSection{padding:14px;border-radius:16px}
+ .docButton{width:100%;flex:1 1 100%}
+ .requirementItem{align-items:flex-start}
+ .reviewSection .actionRow{display:grid;grid-template-columns:minmax(0,1fr)}
+ .reviewSection .actionRow>button{width:100%;max-width:100%;min-width:0}
+}

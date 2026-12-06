@@ -23,7 +23,7 @@ const statuses:Record<string,string>={
 }
 const propertyFields:ReadonlyArray<[keyof Details,string]>=[
  ["collateralAddress","Dirección del inmueble"],["collateralJurisdiction","Provincia / jurisdicción"],
- ["collateralRegistration","Matrícula registral"],["collateralOwner","Titular del inmueble"],
+ ["collateralRegistration","Matrícula del inmueble (según escritura o informe de dominio)"],["collateralOwner","Titular del inmueble"],
 ]
 function unpack(g:Guarantee):Details{
  return {collateralAddress:g.collateralAddress||"",collateralJurisdiction:g.collateralJurisdiction||"",
@@ -102,8 +102,10 @@ export default function GuarantorDossier({guarantorId}:{guarantorId:string}){
   await call(guarantorId,"POST",{
    action:"confirm",path:signed.path,kind,mimeType:type,bytes:file.size,name:file.name,
   })
-  setFile(null);setAddingFile(false)
-  setMessage("¡Documento enviado! El propietario fue avisado y puede revisarlo desde Mi VERLO.")
+  setFile(null);setAddingFile(false);setKind("deed")
+  setMessage(snapshot?.role==="owner"
+   ?"Informe agregado al expediente. Ya podés continuar con la revisión."
+   :"¡Documento enviado! El propietario fue avisado y puede revisarlo desde Mi VERLO.")
  }
  async function openDocument(id:string){
   const tab=window.open("","_blank")
@@ -125,11 +127,18 @@ export default function GuarantorDossier({guarantorId}:{guarantorId:string}){
  const saved=propertyFields.every(([key])=>Boolean((g[key]||"").trim()))
  const edited=propertyFields.some(([key])=>(details[key]||"").trim()!==(g[key]||"").trim())
  const hasDocs=snapshot.documents.length>0
+ const requiredKinds=owner
+  ?g.guaranteeKind==="property"?["deed","ownership_report","inhibition_report"]
+   :g.guaranteeKind==="salary"?["income"]:["identity"]
+  :[]
+ const missingKinds=requiredKinds.filter(value=>!snapshot.documents.some(document=>document.kind===value))
  const pendingReview=["submitted","under_review"].includes(g.reviewStatus)
  const needsCorrection=["changes_requested","rejected"].includes(g.reviewStatus)
  const approved=g.reviewStatus==="approved"&&g.approvedRevision===g.documentRevision
  const canUpload=!owner&&g.status==="accepted"&&(g.guaranteeKind!=="property"||saved)
- const showUploader=canUpload&&(!hasDocs||needsCorrection||addingFile)
+ const canOwnerAddReport=owner&&g.status==="accepted"&&g.reviewStatus!=="awaiting_documents"
+ const showUploader=(canUpload&&(!hasDocs||needsCorrection||addingFile))||(canOwnerAddReport&&addingFile)
+ const mayApprove=owner&&g.status==="accepted"&&missingKinds.length===0&&(g.guaranteeKind!=="property"||saved)
  return <section className={styles.panel} aria-label={owner?"Revisión de garantía":"Documentación de garantía"}>
   <span className={styles.kicker}>{owner?"REVISIÓN DEL PROPIETARIO":"TU PRÓXIMA ETAPA"}</span>
   <h3 className={styles.panelTitle}>{owner?"Revisar documentación del garante":"Presentar documentación de garantía"}</h3>
@@ -138,7 +147,7 @@ export default function GuarantorDossier({guarantorId}:{guarantorId:string}){
   {g.reviewReason&&<p className={styles.notice}><strong>Observaciones del propietario:</strong> {g.reviewReason}</p>}
   {!owner&&pendingReview&&<div className={styles.notice}>
    <strong>Ya presentaste documentación. Ahora la revisa el propietario.</strong>
-   <p className={styles.para}>No necesitás tocar «Actualizar estado» ni volver a enviarla. Te avisaremos cuando haya una respuesta.</p>
+   <p className={styles.para}>No necesitás volver a enviarla. Te avisaremos cuando el propietario responda.</p>
   </div>}
   {!owner&&approved&&<div className={styles.notice+" "+styles.noticeGood}>
    <strong>¡El propietario aprobó tu garantía!</strong>
@@ -150,6 +159,7 @@ export default function GuarantorDossier({guarantorId}:{guarantorId:string}){
   </div>}
   {g.guaranteeKind==="property"&&<div className={styles.step}>
    <h4 className={styles.stepTitle}><span className={styles.stepNumber}>1</span>Datos del inmueble ofrecido</h4>
+   {!owner&&<p className={styles.para}>La matrícula es el número de inscripción del inmueble en el Registro de la Propiedad. Podés consultarla en la escritura o informe de dominio; si no la conocés, pedísela al titular o al escribano.</p>}
    {owner||saved&&!editingDetails?<div className={styles.summary}>
     {propertyFields.map(([key,label])=><p key={key} className={styles.summaryRow}><strong>{label}:</strong> {g[key]||"Pendiente"}</p>)}
    </div>:null}
@@ -178,18 +188,35 @@ export default function GuarantorDossier({guarantorId}:{guarantorId:string}){
   </div>}
   <div className={styles.step}>
    <h4 className={styles.stepTitle}><span className={styles.stepNumber}>{g.guaranteeKind==="property"?"2":"1"}</span>{owner?"Documentos presentados":"Documentos para revisar"}</h4>
-   <p className={styles.para}>Los archivos se guardan en el expediente privado de VERLO, no en tu teléfono. El propietario puede consultarlos para revisar la garantía.</p>
+   <p className={styles.para}>{owner
+    ?"Estos archivos ya están guardados en VERLO. Abrilos para revisarlos; no necesitás pedirle a tu garante que los suba otra vez."
+    :"Los archivos se guardan en el expediente privado de VERLO. El propietario podrá consultarlos cuando los presentes."}</p>
+   {owner&&<div className={styles.requirementBox}>
+    <strong className={styles.strong}>Documentos necesarios para aprobar</strong>
+    <ul className={styles.requirementList}>
+     {requiredKinds.map(value=><li key={value} className={styles.requirementItem}>
+      <span className={missingKinds.includes(value)?styles.pending:styles.received}>
+       {missingKinds.includes(value)?"PENDIENTE":"RECIBIDO"}
+      </span>
+      <span>{names[value]||"Documento"}</span>
+     </li>)}
+    </ul>
+    {missingKinds.length>0&&<p className={styles.para}>
+     Para aprobar esta garantía falta completar los documentos pendientes.
+     {g.guaranteeKind==="property"?" Podés adjuntar los informes obtenidos con tu gestor o escribano desde esta misma pantalla.":""}
+    </p>}
+   </div>}
    {hasDocs?<ul className={styles.docList}>
     {snapshot.documents.map(doc=><li key={doc.id} className={styles.docItem}>
      <div style={{flex:"1 1 180px",minWidth:0}}>
       <span className={styles.docName}>{names[doc.kind]||"Documento"}</span>
       <span className={styles.docDetails}>{doc.original_name}</span>
      </div>
-     <button type="button" className={styles.secondary} onClick={()=>void openDocument(doc.id)}>VER DOCUMENTO</button>
+     <button type="button" className={styles.docButton} onClick={()=>void openDocument(doc.id)}>VER DOCUMENTO</button>
     </li>)}
    </ul>:<p className={styles.para}>Todavía no presentaste documentos.</p>}
    {showUploader&&<div style={{display:"grid",gap:13,marginTop:16}}>
-    <label className={styles.field}>¿Qué documento vas a presentar?
+    <label className={styles.field}>{owner?"¿Qué informe vas a incorporar?":"¿Qué documento vas a presentar?"}
      <select className={styles.select} value={selected} onChange={e=>setKind(e.target.value)}>
       {choices.map(choice=><option key={choice} value={choice}>{names[choice]||choice}</option>)}
      </select>
@@ -201,12 +228,18 @@ export default function GuarantorDossier({guarantorId}:{guarantorId:string}){
       accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"
       onChange={e=>setFile(e.target.files?.[0]||null)}/>
     </label>
-    <p className={styles.para}>Al presentar el documento, VERLO lo guarda y avisa al propietario automáticamente.</p>
+    <p className={styles.para}>{owner
+     ?"El informe quedará guardado en este expediente privado y disponible para las partes autorizadas."
+     :"Cuando presentes el documento, VERLO lo guarda y avisa automáticamente al propietario."}</p>
     <button className={styles.primary} type="button" disabled={busy||!file}
      onClick={()=>void execute(upload)}>
-     {busy?"ENVIANDO DOCUMENTO…":"PRESENTAR DOCUMENTO A REVISIÓN"}
+     {busy?"GUARDANDO…":owner?"GUARDAR INFORME EN EL EXPEDIENTE":"PRESENTAR DOCUMENTO A REVISIÓN"}
     </button>
     {hasDocs&&<button type="button" className={styles.textLink} onClick={()=>{setAddingFile(false);setFile(null)}}>Cancelar</button>}
+   </div>}
+   {owner&&canOwnerAddReport&&!showUploader&&<div className={styles.actionRow}>
+    <button type="button" className={styles.secondary} disabled={busy}
+     onClick={()=>setAddingFile(true)}>ADJUNTAR INFORME DEL GESTOR O ESCRIBANO</button>
    </div>}
    {!owner&&canUpload&&!showUploader&&<div className={styles.actionRow}>
     <button type="button" className={styles.secondary}
@@ -216,14 +249,17 @@ export default function GuarantorDossier({guarantorId}:{guarantorId:string}){
   </div>
   {owner&&<div className={styles.step}>
    <h4 className={styles.stepTitle}>Tu decisión sobre la garantía</h4>
-   <p className={styles.para}>Revisá la documentación y los informes correspondientes antes de aprobar. Tu decisión se notificará al garante.</p>
-   <label className={styles.field}>Observaciones (necesarias si pedís correcciones o rechazás)
+   <p className={styles.para}>{g.guaranteeKind==="property"
+    ?"Antes de aprobar, revisá la escritura y los informes de dominio e inhibiciones con tu gestor o escribano de confianza. Cuando esté todo conforme, registrá tu decisión acá."
+    :"Antes de aprobar, revisá los comprobantes presentados con tu asesor de confianza. La decisión será notificada al garante."}</p>
+   <label className={styles.field}>Observaciones (OPCIONAL si aprobás)
     <textarea className={styles.textarea} rows={3} value={reason}
-     placeholder="Explicá qué falta o qué hay que corregir."
+     placeholder="Opcional para aprobar. Si pedís una corrección o rechazás, explicá el motivo."
      onChange={e=>setReason(e.target.value)}/>
    </label>
+   <p className={styles.para}>Solo es obligatorio escribir un motivo cuando pedís correcciones o rechazás (mínimo 5 caracteres).</p>
    <div className={styles.actionRow}>
-    <button type="button" className={styles.primary} disabled={busy||!hasDocs}
+    <button type="button" className={styles.primary} disabled={busy||!mayApprove}
      onClick={()=>void execute(()=>review("approved"))}>APROBAR GARANTÍA</button>
     <button type="button" className={styles.secondary} disabled={busy||!hasDocs||reason.trim().length<5}
      onClick={()=>void execute(()=>review("changes_requested"))}>PEDIR CORRECCIONES</button>
