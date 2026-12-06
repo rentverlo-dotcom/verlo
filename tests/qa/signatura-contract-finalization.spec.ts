@@ -218,3 +218,14 @@ test("new guarantor contract clause defines obligations without provisional prom
  expect(generate).toContain('tenant_agreed_at:\n            null')
  expect(generate).toContain('owner_agreed_at:\n            null')
 })
+
+test("guarantor revision requires owner consent and retains prior agreement as archive",()=>{
+  const reopen=source("app/api/closing-reopen-guarantee/route.ts")
+  const closing=source("app/cierre/[token]/page.tsx")
+  expect(reopen).toContain('access.role !== "owner"')
+  expect(reopen).toContain("body?.confirmed !== true")
+  expect(reopen).toContain('rpc("verlo_reopen_agreed_contract_for_guarantee"')
+  expect(closing).toContain("REVISAR Y REGENERAR CONTRATO")
+  expect(closing).toContain("await load(false)")
+  expect(closing).toContain("setShowContractForm(true)")
+})
