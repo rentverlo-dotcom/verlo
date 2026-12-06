@@ -87,6 +87,11 @@ export default function GuarantorDossier({guarantorId}:{guarantorId:string}){
   catch(e){setError(e instanceof Error?e.message:"No pudimos completar esta acción")}
   finally{setBusy(false)}
  }
+ function selectedKind(){
+  return snapshot?.role==="owner"
+   ?(["ownership_report","inhibition_report"].includes(kind)?kind:"ownership_report")
+   :(["deed","identity","income","other"].includes(kind)?kind:"deed")
+ }
  async function upload(){
   if(!file)throw new Error("Primero seleccioná un documento")
   if(file.size>20*1024*1024||file.size<100)throw new Error("El máximo es 20 MB por archivo")
@@ -94,15 +99,15 @@ export default function GuarantorDossier({guarantorId}:{guarantorId:string}){
   if(!["application/pdf","image/jpeg","image/png"].includes(type))
    throw new Error("El archivo tiene que ser PDF, JPG o PNG")
   const signed=await call(guarantorId,"POST",{
-   action:"presign",kind,mimeType:type,bytes:file.size,name:file.name,
+   action:"presign",kind:selectedKind(),mimeType:type,bytes:file.size,name:file.name,
   })
   const {error:storageError}=await supabase.storage.from("private-documents")
    .uploadToSignedUrl(signed.path,signed.token,file,{contentType:type,upsert:false})
   if(storageError)throw new Error("No pudimos subir el archivo. Intentá nuevamente.")
   await call(guarantorId,"POST",{
-   action:"confirm",path:signed.path,kind,mimeType:type,bytes:file.size,name:file.name,
+   action:"confirm",path:signed.path,kind:signed.kind,mimeType:type,bytes:file.size,name:file.name,
   })
-  setFile(null);setAddingFile(false);setKind("deed")
+  setFile(null);setAddingFile(false);setKind(snapshot?.role==="owner"?"ownership_report":"deed")
   setMessage(snapshot?.role==="owner"
    ?"Informe agregado al expediente. Ya podés continuar con la revisión."
    :"¡Documento enviado! El propietario fue avisado y puede revisarlo desde Mi VERLO.")
