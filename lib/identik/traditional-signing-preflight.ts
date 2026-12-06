@@ -13,7 +13,7 @@ export async function checkTraditionalSigningReadiness(
   signerFlow: "identik" | "signatura" = "identik",
 ): Promise<Outcome> {
   const contractResult = await db.from("lead_contracts")
-    .select("id,lead_match_id,tenant_lead_id,owner_lead_id,status,content,tenant_agreed_at,owner_agreed_at")
+    .select("id,lead_match_id,tenant_lead_id,owner_lead_id,status,content,terms_json,tenant_agreed_at,owner_agreed_at")
     .eq("id", contractId).maybeSingle()
   if (contractResult.error) return { allowed: false, reason: "contract_lookup_failed" }
   const contract = contractResult.data
@@ -66,6 +66,14 @@ export async function checkTraditionalSigningReadiness(
     .from("contract_guarantors").select("id,status,auth_user_id,review_status,document_revision,approved_revision").eq("lead_contract_id", contract.id).limit(2)
   if (guarantorError) return { allowed: false, reason: "guarantor_lookup_unavailable" }
   if ((guarantors || []).length > 1) return { allowed: false, reason: "ambiguous_guarantor" }
+  // A guarantee-backed contract must never silently become a two-signer
+  // document simply because its invited guarantor record is missing.
+  const guaranteeLabel = String(contract.terms_json?.guarantee_type || "").normalize("NFD")
+    .replace(/[\\u0300-\\u036f]/g, "").toLowerCase()
+  const needsPersonalGuarantor = /garantia propietaria|garante|recibo de sueldo/.test(guaranteeLabel)
+  if (needsPersonalGuarantor && guarantors?.length !== 1)
+    return { allowed: false, reason: "guarantor_acceptance_pending" }
+
   if (guarantors?.length && signerFlow !== "signatura")
     return { allowed: false, reason: "guarantor_signature_flow_pending" }
   if (guarantors?.length && (guarantors[0].status !== "accepted" || !guarantors[0].auth_user_id))
