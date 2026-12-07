@@ -152,7 +152,17 @@ export async function reconcileSignaturaContractById(db:any,id:string,participan
     })
     if(!uploadError)return source
     const {data:stored,error:readError}=await bucket.download(target)
-    if(readError||!stored)throw new Error("Private evidence archive unavailable")
+    if(readError||!stored){
+      // Metadata only: no names, IDs, PII or file bytes in operational logs.
+      console.error("signatura_archive_storage_failure",{
+        artifact:kind,contentType,bytes:source.length,
+        uploadStatus:String((uploadError as any)?.statusCode??"unknown"),
+        uploadName:String((uploadError as any)?.name??"unknown"),
+        readStatus:String((readError as any)?.statusCode??"unknown"),
+        readName:String((readError as any)?.name??"unknown"),
+      })
+      throw new Error("Private evidence archive unavailable")
+    }
     const original=Buffer.from(await stored.arrayBuffer())
     if(!validEvidence(original,kind))throw new Error("Previously archived evidence invalid")
     if(!allowProviderReserialization&&!sameBytes(original,source))
