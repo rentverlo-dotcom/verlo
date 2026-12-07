@@ -48,6 +48,11 @@ test("biometric response must explicitly match agreed DNI",()=>{
   expect(biometricDniMatches({document_number:"99999999"},"12345678")).toBe(false)
   expect(biometricDniMatches({full_name:"Test"}, "12345678")).toBe(false)
   expect(biometricDniMatches({document_number:12345678}, "12345678")).toBe(false)
+  // Argentine 7-digit DNI can be rendered with a leading zero by Signatura.
+  expect(biometricDniMatches({document_number:"01234567"},"1234567")).toBe(true)
+  expect(biometricDniMatches({document_number:"1234567"},"01234567")).toBe(true)
+  expect(biometricDniMatches({document_number:"01234568"},"1234567")).toBe(false)
+  expect(biometricDniMatches({document_number:"123456"},"123457")).toBe(false)
 })
 
 test("contract signers are not gated by unrelated guarantor signup switches",()=>{
