@@ -25,7 +25,7 @@ export async function GET(req:NextRequest) {
     !record.archived_pdf_key.endsWith("-signed.pdf"))
     return reply({ok:false,error:"Invalid archive path"},503)
   const kind=req.nextUrl.searchParams.get("kind")||"document"
-  if(!["document","pdf-certificate","zipfile"].includes(kind))
+  if(!["document","pdf-certificate","zipfile","dossier"].includes(kind))
     return reply({ok:false,error:"Invalid evidence type"},400)
   if(kind!=="document" && (!record.document_id||!uuid.test(record.document_id)))
     return reply({ok:false,error:"Evidence unavailable"},404)
@@ -33,6 +33,7 @@ export async function GET(req:NextRequest) {
   const target=kind==="pdf-certificate"
     ? parent+`${record.document_id}-certificate.pdf`
     :kind==="zipfile"?parent+`${record.document_id}-evidence.zip`
+    :kind==="dossier"?parent+`${record.document_id}-dossier.zip`
     :record.archived_pdf_key
   const {data,error:linkError}=await actor.db.storage.from("private-documents")
     .createSignedUrl(target,60)
