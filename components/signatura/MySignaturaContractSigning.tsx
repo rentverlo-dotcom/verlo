@@ -161,7 +161,7 @@ export default function MySignaturaContractSigning({contracts,canPrepare=true,va
     </section>
   }
   return <section style={{padding:20,border:"1px solid #e8dfe1",borderRadius:16,background:"white",margin:"18px 0",color:"#050002"}}>
-    <h2>Firmas de contratos · Signatura</h2>
+    <h2>Tu contrato de alquiler</h2>
     <div style={{background:"#f2ebec",border:"1px solid #e8dfe1",borderRadius:14,padding:"14px 16px",lineHeight:1.6}}>
       <strong>¿Por qué no se dibuja una firma?</strong>
       <p style={{margin:"8px 0"}}>Una firma tiene que demostrar que esa persona aceptó este contrato y no otro. El dibujo de una firma es una imagen que puede copiarse y pegarse en otro documento. Además, no registra la presión ni el trazo como una firma manuscrita en papel.</p>
