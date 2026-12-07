@@ -38,11 +38,11 @@ export default function MySignaturaContractSigning({contracts,canPrepare=true,va
   // current via authenticated, read-only webhook status polling. No second
   // document is created and completed signers never need to sign again.
   useEffect(()=>{
-    if(!items.some(item=>item.status==="pending"&&!item.signedByYou))return
+    if(!items.some(item=>item.status==="pending"))return
     let cancelled=false
     const timer=window.setInterval(()=>{
       // Poll even if Signatura occupies another tab: complete and close it.
-      const pending=items.filter(item=>item.status==="pending"&&!item.signedByYou)
+      const pending=items.filter(item=>item.status==="pending")
       void Promise.all(pending.map(async item=>{
         try{return {id:item.id,...await requestContract(item.id)} as Status}
         catch{return null}
@@ -92,24 +92,6 @@ export default function MySignaturaContractSigning({contracts,canPrepare=true,va
       const next=await requestContract(id)
       setItems(old=>old.map(item=>item.id===id?{id,...next}:item))
     }catch(e){setError(e instanceof Error?e.message:"No se pudo preparar la firma")}
-    finally{setBusy("")}
-  }
-  async function reconcile(id:string){
-    setBusy(id);setError("")
-    try{
-      const {data}=await supabase.auth.getSession()
-      if(!data.session)throw new Error("Iniciá sesión en Mi VERLO")
-      const response=await fetch("/api/signatura/contract-reconcile",{
-        method:"POST",cache:"no-store",
-        headers:{"Content-Type":"application/json",Authorization:`Bearer ${data.session.access_token}`},
-        body:JSON.stringify({contractId:id}),
-      })
-      const body=await response.json().catch(()=>({}))
-      if(!response.ok)throw new Error(body.error||"No se pudo comprobar la firma")
-      const next=await requestContract(id)
-      setItems(old=>old.map(item=>item.id===id?{id,...next}:item))
-      if(body.status==="pending")setError("Todavía faltan firmas, validaciones o confirmaciones del proveedor.")
-    }catch(e){setError(e instanceof Error?e.message:"No se pudo actualizar")}
     finally{setBusy("")}
   }
   async function download(id:string,kind:"document"|"pdf-certificate"|"zipfile"="document"){
@@ -164,16 +146,13 @@ export default function MySignaturaContractSigning({contracts,canPrepare=true,va
           </div>
         </>:item.signedByYou?<>
           <p className={styles.notice+" "+styles.noticeGood}>Tu firma quedó registrada. Podés regresar a Mi VERLO mientras firman las demás partes.</p>
-          <button className={styles.secondary} type="button" disabled={busy===item.id} onClick={()=>void reconcile(item.id)}>
-            {busy===item.id?"COMPROBANDO…":"ACTUALIZAR ESTADO"}
-          </button>
+          <p className={styles.para}>VERLO está verificando automáticamente las firmas restantes. No tenés que hacer nada más.</p>
         </>:item.signingUrl?<>
           <p className={styles.notice}>Tu contrato está disponible. Leé el documento completo antes de firmarlo.</p>
           <button className={styles.primary} type="button" onClick={()=>launchSigning(item.id,item.signingUrl!)}>REVISAR Y FIRMAR CONTRATO</button>
         </>:item.status==="pending"?<>
           <p className={styles.para}>La firma del contrato está en curso. Podés comprobar si todas las partes terminaron.</p>
-          <button className={styles.secondary} type="button" disabled={busy===item.id}
-            onClick={()=>void reconcile(item.id)}>{busy===item.id?"COMPROBANDO…":"COMPROBAR FIRMAS"}</button>
+          <p className={styles.para}>VERLO comprueba automáticamente cuándo terminan todas las partes.</p>
         </>:item.status==="manual_review_required"?
           <p className={styles.notice}>Estamos verificando el resultado de la firma. No necesitás repetirla.</p>:
           <p className={styles.para}>VERLO te avisará cuando el contrato esté listo para tu firma.</p>}
@@ -195,8 +174,7 @@ export default function MySignaturaContractSigning({contracts,canPrepare=true,va
       {item.signedByYou&&<p role="status" style={{background:"#f2ebec",padding:"12px 16px",borderRadius:12}}>Tu firma quedó registrada. Las demás firmas siguen pendientes. No necesitás repetirla.</p>}
       {item.signingUrl&&!item.signedByYou&&<button type="button" onClick={()=>launchSigning(item.id,item.signingUrl!)}
         style={{display:"inline-block",background:"#f2a8a9",color:"#050002",padding:"12px 18px",borderRadius:22,cursor:"pointer"}}>Validar identidad y firmar</button>}
-      {item.status==="pending"&&<button type="button" onClick={()=>void reconcile(item.id)} disabled={busy===item.id}
-        style={{padding:"11px 18px",borderRadius:22,marginLeft:8}}>Actualizar firmas</button>}
+      {item.status==="pending"&&<p style={{marginTop:12,color:"#56515a"}}>VERLO comprueba y archiva automáticamente el contrato cuando todas las partes terminaron de firmar.</p>}
       {item.status==="completed"&&<button type="button" onClick={()=>void download(item.id)}
         style={{padding:"11px 18px",borderRadius:22}}>Descargar contrato firmado</button>}
       {item.status==="completed"&&<button type="button" onClick={()=>void download(item.id,"pdf-certificate")}
