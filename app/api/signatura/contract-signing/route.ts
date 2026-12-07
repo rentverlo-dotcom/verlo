@@ -76,7 +76,15 @@ export async function GET(req:NextRequest) {
       after(async()=>{
         try {
           const result=await reconcileSignaturaContractById(actor.db,id,actor.email,actor.user.id)
-          if(!result.ok) console.error("signatura_contract_auto_reconcile_failed",{status:result.status})
+          if(!result.ok) {
+            // Reconciliation errors are fixed internal categories only. Never log
+            // contract contents, biometric data, DNI, emails, or provider URLs.
+            const detail=await result.json().catch(()=>({})) as {error?:unknown}
+            const code=typeof detail.error==="string" ? detail.error : "unknown"
+            console.error("signatura_contract_auto_reconcile_failed",{
+              status:result.status,reason:code,
+            })
+          }
         }catch(error) {
           console.error("signatura_contract_auto_reconcile_error",{
             code:error instanceof Error?error.name:"unknown",
