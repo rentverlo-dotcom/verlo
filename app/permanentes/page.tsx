@@ -4055,11 +4055,6 @@ export default function PageDePrueba() {
                       </label>
 
                       <label className="check-pill">
-                        <input type="checkbox" name="request_caucion" value="yes" />
-                        Quiero solicitar precalificación de caución con PowerMarket (opcional)
-                      </label>
-
-                      <label className="check-pill">
                         <input
                           type="checkbox"
                           name="guarantee_types"
@@ -4089,6 +4084,39 @@ export default function PageDePrueba() {
                         No tengo garantía
                       </label>
                     </div>
+                    <label
+                      style={{
+                        display: "flex",
+                        alignItems: "flex-start",
+                        gap: 12,
+                        marginTop: 16,
+                        padding: "18px 16px",
+                        borderRadius: 16,
+                        background: "#fff0f3",
+                        border: "2px solid #f2a8a9",
+                        cursor: "pointer",
+                        boxShadow: "0 5px 18px rgba(5,0,2,.06)",
+                      }}
+                    >
+                      <input
+                        type="checkbox"
+                        name="request_caucion"
+                        value="yes"
+                        style={{ marginTop: 5, width: 20, height: 20, flexShrink: 0, accentColor: "#d45c79" }}
+                      />
+                      <span style={{ display: "grid", gap: 6 }}>
+                        <strong style={{ fontSize: 17, lineHeight: 1.3 }}>
+                          Quiero cotizar mi Caución VERLO
+                        </strong>
+                        <span style={{ fontSize: 13, lineHeight: 1.5 }}>
+                          ¿No tenés garantía propietaria? Conocé si podés acceder a un seguro de
+                          caución para alquilar. Te vamos a pedir algunos datos para evaluar tu solicitud.
+                        </span>
+                        <span style={{ fontSize: 12, fontWeight: 700 }}>
+                          Opcional · Sin compromiso de contratación ni pago al solicitar
+                        </span>
+                      </span>
+                    </label>
                   </div>
                 </>
               )}
