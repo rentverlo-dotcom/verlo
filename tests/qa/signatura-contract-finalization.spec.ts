@@ -59,8 +59,11 @@ test("contract signers are not gated by unrelated guarantor signup switches",()=
   ]){
     const s=source(path)
     expect(s).toContain("requireSignaturaContractActor(req)")
-    expect(s).toContain("loadSignaturaContractParticipants")
+    if(path==="app/api/signatura/contract-reconcile/route.ts"){
+      expect(s).toContain("reconcileSignaturaContractById")
+    } else expect(s).toContain("loadSignaturaContractParticipants")
   }
+  expect(source("lib/signatura/contract-reconcile-service.ts")).toContain("loadSignaturaContractParticipants")
   expect(auth).toContain("auth.auth.getUser(bearer)")
   expect(auth).toContain("email_confirmed_at")
   expect(auth).toContain("signaturaEnvironment()")
@@ -84,7 +87,8 @@ test("commercial payment/caucion controls still run before billable document cre
 })
 
 test("completion keeps full immutable archive and privacy of all proofs",()=>{
-  const s=source("app/api/signatura/contract-reconcile/route.ts")
+  const s=source("lib/signatura/contract-reconcile-service.ts")
+  expect(source("app/api/signatura/contract-reconcile/route.ts")).toContain("reconcileSignaturaContractById")
   expect(s).toContain("getSignaturaBiometrics(signatureId)")
   expect(s).toContain("biometricDniMatches")
   for(const kind of ['"document"','"pdf-certificate"','"zipfile"'])expect(s).toContain(kind)
@@ -154,7 +158,7 @@ test("contract agreement must not activate rental or show final celebration befo
  const closing=source("app/cierre/[token]/page.tsx")
  const finalPage=source("app/final/[token]/page.tsx")
  const finalGate=source("app/api/closing-final-status/route.ts")
- const reconcile=source("app/api/signatura/contract-reconcile/route.ts")
+ const reconcile=source("lib/signatura/contract-reconcile-service.ts")
  expect(agree).toContain('"pending_signature"')
  expect(agree).toContain('signature_required:')
  expect(agree).toContain('flow_closed:\n        false')
