@@ -128,43 +128,77 @@ export async function reconcileSignaturaContractById(db:any,id:string,participan
     return reply({ok:false,error:"Signed evidence artifact invalid"},502)
 
   const path=`signatura/contracts/${id}/${record.document_id}-signed.pdf`
+  const bucket=db.storage.from("private-documents")
+  const sameBytes=(left:Buffer,right:Buffer)=>
+    createHash("sha256").update(left).digest("hex")===
+    createHash("sha256").update(right).digest("hex")
+  const validEvidence=(bytes:Buffer,kind:"pdf"|"zip"|"json")=>
+    bytes.length>=100&&bytes.length<=50*1024*1024&&
+    (kind==="pdf"?bytes.subarray(0,5).toString("ascii")==="%PDF-":
+     kind==="zip"?bytes.subarray(0,2).toString("ascii")==="PK":
+     bytes.subarray(0,1).toString("ascii")==="{")
+
+  // The provider may reserialize PDF/certificate/ZIP downloads between
+  // requests. Both downloads were obtained AFTER independent verification of
+  // all signer webhooks, provider completion, biometrics and contractual DNIs.
+  // A previously archived immutable object is the canonical evidence version.
+  // Never overwrite it, silently replace it, or accept a malformed archive.
+  const storeEvidence=async(
+    target:string,source:Buffer,contentType:string,kind:"pdf"|"zip"|"json",
+    allowProviderReserialization:boolean,
+  ):Promise<Buffer>=>{
+    const {error:uploadError}=await bucket.upload(target,source,{
+      contentType,cacheControl:"private, no-store",upsert:false,
+    })
+    if(!uploadError)return source
+    const {data:stored,error:readError}=await bucket.download(target)
+    if(readError||!stored)throw new Error("Private evidence archive unavailable")
+    const original=Buffer.from(await stored.arrayBuffer())
+    if(!validEvidence(original,kind))throw new Error("Previously archived evidence invalid")
+    if(!allowProviderReserialization&&!sameBytes(original,source))
+      throw new Error("Archived dossier content conflict")
+    return original
+  }
+
+  let archivedPdf:Buffer
+  try{
+    archivedPdf=await storeEvidence(path,pdf,"application/pdf","pdf",true)
+    await storeEvidence(
+      `signatura/contracts/${id}/${record.document_id}-certificate.pdf`,
+      certificate,"application/pdf","pdf",true)
+    await storeEvidence(
+      `signatura/contracts/${id}/${record.document_id}-evidence.zip`,
+      evidenceZip,"application/zip","zip",true)
+  }catch(error){
+    console.error("signatura_immutable_provider_evidence_error",{
+      reason:error instanceof Error?error.message:"unknown",
+    })
+    return reply({ok:false,error:"Private provider evidence archive unavailable"},503)
+  }
+
+  // The dossier and manifest must describe the immutable PDF that VERLO
+  // retained, never a newer bytewise-different provider serialization.
   let dossier
   try{
     dossier=createSignedContractDossier({
       contractId:id,documentId:record.document_id,
-      contractSha256:record.document_sha256,signedPdf:pdf,
+      contractSha256:record.document_sha256,signedPdf:archivedPdf,
       annexes:originalAnnexes,guarantorRevision:approvedRevision,
-      // We deliberately do not claim to have proven byte-for-byte embedding
-      // in the provider-signed document after it has been processed.
       embeddedInSignedPdf:false,
     })
   }catch{return reply({ok:false,error:"No se pudo preparar el expediente original verificable."},503)}
-  const bucket=db.storage.from("private-documents")
-  const artifacts=[
-    {path,content:pdf,contentType:"application/pdf"},
-    {path:`signatura/contracts/${id}/${record.document_id}-certificate.pdf`,
-      content:certificate,contentType:"application/pdf"},
-    {path:`signatura/contracts/${id}/${record.document_id}-evidence.zip`,
-      content:evidenceZip,contentType:"application/zip"},
-    {path:`signatura/contracts/${id}/${record.document_id}-dossier.zip`,
-      content:dossier.zip,contentType:"application/zip"},
-    {path:`signatura/contracts/${id}/${record.document_id}-manifest.json`,
-      content:dossier.manifest,contentType:"application/json"},
-  ]
-  for(const item of artifacts){
-    const {error:uploadError}=await bucket.upload(item.path,item.content,{
-      contentType:item.contentType,cacheControl:"private, no-store",upsert:false,
+  try{
+    await storeEvidence(
+      `signatura/contracts/${id}/${record.document_id}-dossier.zip`,
+      dossier.zip,"application/zip","zip",false)
+    await storeEvidence(
+      `signatura/contracts/${id}/${record.document_id}-manifest.json`,
+      dossier.manifest,"application/json","json",false)
+  }catch(error){
+    console.error("signatura_immutable_dossier_error",{
+      reason:error instanceof Error?error.message:"unknown",
     })
-    if(uploadError){
-      // Reconciliation after an interrupted DB transaction must be idempotent.
-      // Accept an existing immutable object ONLY if its bytes are identical.
-      const {data:existing,error:readError}=await bucket.download(item.path)
-      if(readError||!existing)return reply({ok:false,error:"Private evidence archive unavailable"},503)
-      const existingBytes=Buffer.from(await existing.arrayBuffer())
-      if(createHash("sha256").update(existingBytes).digest("hex")!==
-         createHash("sha256").update(item.content).digest("hex"))
-        return reply({ok:false,error:"Archived evidence content conflict"},409)
-    }
+    return reply({ok:false,error:"Private dossier archive unavailable"},503)
   }
   if(record.guarantor_email && participants.guarantor){
     const {error:guarantorError}=await db.from("contract_guarantors")
