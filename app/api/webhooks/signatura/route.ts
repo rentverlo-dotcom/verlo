@@ -5,6 +5,7 @@ import { after } from "next/server"
 import { recordOperationalIncident } from "@/lib/monitoring/operational-incidents"
 import { signaturaEnvironment } from "@/lib/signatura/availability"
 import { reconcileSignaturaIdentityWebhook } from "@/lib/signatura/identity-webhook-reconcile"
+import { reconcileSignaturaContractById } from "@/lib/signatura/contract-reconcile-service"
 import {
   parseSignaturaNotification,
   verifySignaturaWebhook,
@@ -96,6 +97,26 @@ export async function POST(request: NextRequest) {
     after(async () => {
       try {
         await reconcileSignaturaIdentityWebhook(event.document_id)
+        // Contract completion is automatic: no end-user maintenance button.
+        // A cryptographically verified provider event is only a trigger;
+        // the reconciler independently verifies all signer biometrics and DNI.
+        const {data:signing,error:signingError}=await supabase
+          .from("signatura_contract_signings")
+          .select("lead_contract_id,owner_email")
+          .eq("document_id",event.document_id).maybeSingle()
+        if(signingError)throw signingError
+        if(signing?.lead_contract_id && signing.owner_email){
+          const result=await reconcileSignaturaContractById(
+            supabase,signing.lead_contract_id,
+            signing.owner_email.trim().toLowerCase(),
+            // No fabricated session: this is an internal service-role workflow
+            // invoked only from a verified Signatura HMAC webhook.
+            "",
+          )
+          if(!result.ok)throw new Error("Signatura contract reconciliation failed")
+          const outcome=await result.json() as {ok?:boolean;error?:string}
+          if(!outcome.ok)throw new Error(outcome.error||"Contract reconciliation pending")
+        }
       } catch (error) {
         console.error("Signatura identity webhook reconciliation failed", {
           documentId: event.document_id,
