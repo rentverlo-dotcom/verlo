@@ -6,6 +6,8 @@ import { recordOperationalIncident } from "@/lib/monitoring/operational-incident
 import { expectedSigners, biometricDniMatches } from "@/lib/signatura/contract-identity"
 import { loadSignaturaContractParticipants } from "@/lib/signatura/contract-access"
 import { getSignaturaDocument, getSignaturaBiometrics, downloadSignaturaEvidence } from "@/lib/signatura/client"
+import {createSignedContractDossier} from "@/lib/contracts/signed-contract-dossier"
+import type {Annex} from "@/lib/contracts/guarantor-annexes"
 
 const reply=(data:object,status=200)=>{
   if(status>=500)after(()=>recordOperationalIncident("signatura_reconcile_failure"))
@@ -96,26 +98,25 @@ export async function reconcileSignaturaContractById(db:any,id:string,participan
   }catch{
     return reply({ok:false,error:"Provider verification unavailable"},502)
   }
-  // Signed output must still include the EXACT bytes of all approved originals,
-  // not merely a name in a PDF dictionary. If the provider rewrites/compresses
-  // EmbeddedFiles in a way VERLO cannot independently verify, stop for review.
+  // Keep the provider-signed PDF immutable. Signatura may reserialize and
+  // recompress its attachment streams; byte-searching the signed PDF cannot
+  // prove preservation. VERLO separately retains the hash-verified originals
+  // in a downloadable dossier without claiming they are separately signed.
   const recordedAnnexes=participants.contract.terms_json?.guarantor_annex_manifest
+  let originalAnnexes:Annex[]=[]
+  let approvedRevision:number|null=null
   if(record.guarantor_email){
-    if(!participants.guarantor || !Array.isArray(recordedAnnexes) || !recordedAnnexes.length)
+    if(!participants.guarantor||!Array.isArray(recordedAnnexes)||!recordedAnnexes.length)
       return reply({ok:false,error:"Falta el manifiesto de anexos contractuales del garante."},409)
     const revision=participants.contract.terms_json?.guarantor_annex_revision
-    if(!Number.isInteger(revision) || revision!==participants.guarantor.document_revision ||
+    if(!Number.isInteger(revision)||revision!==participants.guarantor.document_revision||
       revision!==participants.guarantor.approved_revision)
       return reply({ok:false,error:"La revisión de documentos cambió desde la firma."},409)
-    let originals
-    try {originals=await loadApprovedAnnexes(db,participants.guarantor.id,revision)}
-    catch {return reply({ok:false,error:"Los documentos originales del garante no están disponibles."},503)}
-    if(!manifestMatches(recordedAnnexes,annexManifest(originals)))
+    try{originalAnnexes=await loadApprovedAnnexes(db,participants.guarantor.id,revision)}
+    catch{return reply({ok:false,error:"Los documentos originales del garante no están disponibles."},503)}
+    if(!manifestMatches(recordedAnnexes,annexManifest(originalAnnexes)))
       return reply({ok:false,error:"El manifiesto del contrato no coincide con los documentos originales."},409)
-    const raw=pdf.toString("latin1")
-    if(!raw.includes("/EmbeddedFiles")||!raw.includes("/AF [")||
-       originals.some(item=>!raw.includes("("+item.filename+")") || !pdf.includes(item.content)))
-      return reply({ok:false,error:"El PDF firmado perdió o modificó anexos. Requiere revisión antes de archivar."},409)
+    approvedRevision=revision
   }
   const maxSize=50*1024*1024
   if(pdf.length<100 || pdf.length>maxSize ||
@@ -127,6 +128,17 @@ export async function reconcileSignaturaContractById(db:any,id:string,participan
     return reply({ok:false,error:"Signed evidence artifact invalid"},502)
 
   const path=`signatura/contracts/${id}/${record.document_id}-signed.pdf`
+  let dossier
+  try{
+    dossier=createSignedContractDossier({
+      contractId:id,documentId:record.document_id,
+      contractSha256:record.document_sha256,signedPdf:pdf,
+      annexes:originalAnnexes,guarantorRevision:approvedRevision,
+      // We deliberately do not claim to have proven byte-for-byte embedding
+      // in the provider-signed document after it has been processed.
+      embeddedInSignedPdf:false,
+    })
+  }catch{return reply({ok:false,error:"No se pudo preparar el expediente original verificable."},503)}
   const bucket=db.storage.from("private-documents")
   const artifacts=[
     {path,content:pdf,contentType:"application/pdf"},
@@ -134,6 +146,10 @@ export async function reconcileSignaturaContractById(db:any,id:string,participan
       content:certificate,contentType:"application/pdf"},
     {path:`signatura/contracts/${id}/${record.document_id}-evidence.zip`,
       content:evidenceZip,contentType:"application/zip"},
+    {path:`signatura/contracts/${id}/${record.document_id}-dossier.zip`,
+      content:dossier.zip,contentType:"application/zip"},
+    {path:`signatura/contracts/${id}/${record.document_id}-manifest.json`,
+      content:dossier.manifest,contentType:"application/json"},
   ]
   for(const item of artifacts){
     const {error:uploadError}=await bucket.upload(item.path,item.content,{
