@@ -1,9 +1,10 @@
-import { NextRequest, NextResponse } from "next/server"
+import { NextRequest, NextResponse, after } from "next/server"
 import { createHash } from "node:crypto"
 import { createCaucionContractPdf } from "@/lib/powermarket/contract-pdf"
 import {loadApprovedAnnexes,annexManifest,manifestMatches,type Annex} from "@/lib/contracts/guarantor-annexes"
 import { createSignaturaDocument, getSignaturaDocument, getSignaturaSigningUrl } from "@/lib/signatura/client"
 import { checkTraditionalSigningReadiness } from "@/lib/identik/traditional-signing-preflight"
+import { reconcileSignaturaContractById } from "@/lib/signatura/contract-reconcile-service"
 import { requireSignaturaContractActor } from "@/lib/signatura/contract-auth"
 import { expectedSigners, resolveSignaturaSignerIds } from "@/lib/signatura/contract-identity"
 import { loadSignaturaContractParticipants } from "@/lib/signatura/contract-access"
@@ -60,6 +61,30 @@ export async function GET(req:NextRequest) {
   if(signing.status==="completed")return reply({ok:true,status:"completed",role:participants.role})
   if(signing.status!=="pending"||!signing.document_id)
     return reply({ok:true,status:"manual_review_required",role:participants.role})
+  // Backfill completion for documents already signed before automatic webhook
+  // reconciliation was deployed. Only the three authenticated DS events can
+  // trigger the heavy provider checks. This GET never marks a contract signed.
+  const allSignerIds=[
+    signing.owner_signature_id,signing.tenant_signature_id,
+    ...(signing.guarantor_signature_id?[signing.guarantor_signature_id]:[]),
+  ].filter(Boolean)
+  if(allSignerIds.length >= 2) {
+    const {data:events,error:eventError}=await actor.db.from("signatura_webhook_events")
+      .select("signature_id").eq("document_id",signing.document_id)
+      .eq("notification_action","DS").in("signature_id",allSignerIds)
+    if(!eventError && allSignerIds.every(signerId=>events?.some((e:any)=>e.signature_id===signerId))) {
+      after(async()=>{
+        try {
+          const result=await reconcileSignaturaContractById(actor.db,id,actor.email,actor.user.id)
+          if(!result.ok) console.error("signatura_contract_auto_reconcile_failed",{status:result.status})
+        }catch(error) {
+          console.error("signatura_contract_auto_reconcile_error",{
+            code:error instanceof Error?error.name:"unknown",
+          })
+        }
+      })
+    }
+  }
   const signerId=participants.role==="owner"?signing.owner_signature_id:
     participants.role==="tenant"?signing.tenant_signature_id:signing.guarantor_signature_id
   if(!signerId)return reply({ok:false,error:"Signer missing; reconciliation required"},503)
