@@ -145,13 +145,13 @@ export default function MySignaturaContractSigning({contracts,canPrepare=true,va
             <button className={styles.secondary} type="button" onClick={()=>void download(item.id,"zipfile")}>DESCARGAR EVIDENCIAS</button>
           </div>
         </>:item.signedByYou?<>
-          <p className={styles.notice+" "+styles.noticeGood}>Tu firma quedó registrada. Podés regresar a Mi VERLO mientras firman las demás partes.</p>
+          <p className={styles.notice+" "+styles.noticeGood}>Tu firma quedó registrada. VERLO está verificando el estado final del contrato.</p>
           <p className={styles.para}>VERLO está verificando automáticamente las firmas restantes. No tenés que hacer nada más.</p>
         </>:item.signingUrl?<>
           <p className={styles.notice}>Tu contrato está disponible. Leé el documento completo antes de firmarlo.</p>
           <button className={styles.primary} type="button" onClick={()=>launchSigning(item.id,item.signingUrl!)}>REVISAR Y FIRMAR CONTRATO</button>
         </>:item.status==="pending"?<>
-          <p className={styles.para}>La firma del contrato está en curso. Podés comprobar si todas las partes terminaron.</p>
+          <p className={styles.para}>La firma del contrato está en curso. VERLO comprueba el avance automáticamente.</p>
           <p className={styles.para}>VERLO comprueba automáticamente cuándo terminan todas las partes.</p>
         </>:item.status==="manual_review_required"?
           <p className={styles.notice}>Estamos verificando el resultado de la firma. No necesitás repetirla.</p>:
@@ -169,9 +169,9 @@ export default function MySignaturaContractSigning({contracts,canPrepare=true,va
     </div>
     <p>La validación de identidad y la firma se realizan en Signatura, en otra pestaña. Esta página de Mi VERLO permanece abierta y detecta tu firma. Al terminar en Signatura, cerrá esa pestaña y volvé a Mi VERLO.</p>
     {items.map(item=><div key={item.id} style={{margin:"12px 0",padding:"12px 0",borderTop:"1px solid #eee"}}>
-      <p>Tu contrato: {item.status==="completed"?"firmado":item.status==="ready"?"listo para preparar":item.status==="pending"?"pendiente de firmas":item.status==="blocked"?"pendiente de requisitos":"requiere revisión"}</p>
+      <p>Tu contrato: {item.status==="completed"?"firmado":item.status==="ready"?"listo para preparar":item.status==="pending"?"verificando el cierre de firmas":item.status==="blocked"?"pendiente de requisitos":"requiere revisión"}</p>
       {item.status==="blocked"&&<p role="status">{blockedReasons[item.reason||""]||"Estamos verificando los requisitos de tu contrato antes de habilitar la firma."}</p>}
-      {item.signedByYou&&<p role="status" style={{background:"#f2ebec",padding:"12px 16px",borderRadius:12}}>Tu firma quedó registrada. Las demás firmas siguen pendientes. No necesitás repetirla.</p>}
+      {item.signedByYou&&<p role="status" style={{background:"#f2ebec",padding:"12px 16px",borderRadius:12}}>Tu firma quedó registrada. VERLO verifica el cierre del contrato. No necesitás repetirla.</p>}
       {item.signingUrl&&!item.signedByYou&&<button type="button" onClick={()=>launchSigning(item.id,item.signingUrl!)}
         style={{display:"inline-block",background:"#f2a8a9",color:"#050002",padding:"12px 18px",borderRadius:22,cursor:"pointer"}}>Validar identidad y firmar</button>}
       {item.status==="pending"&&<p style={{marginTop:12,color:"#56515a"}}>VERLO comprueba y archiva automáticamente el contrato cuando todas las partes terminaron de firmar.</p>}
