@@ -73,7 +73,13 @@ export function bindSignaturaIds(signatures: ProviderSignature[], expected: Expe
 export function biometricDniMatches(result: unknown, expectedDni: string): boolean {
   if (!result || typeof result !== "object" || Array.isArray(result)) return false
   const value=(result as Record<string, unknown>).document_number
-  return normalizeArgentineDni(value) === expectedDni
+  const actual=normalizeArgentineDni(value)
+  const expected=normalizeArgentineDni(expectedDni)
+  if (!actual || !expected) return false
+  // Argentine DNI of 6-7 digits may be returned by the biometric provider
+  // with leading zeroes (8-digit presentation). Those are the SAME legal DNI.
+  // Never accept truncated digits, different digits, or other ID formats.
+  return actual.padStart(8,"0")===expected.padStart(8,"0")
 }
 
 
