@@ -6,9 +6,9 @@ export async function GET(req: Request) {
   if (!provincia) return NextResponse.json({ error: "provincia requerida" }, { status: 400 })
 
   const base = "https://apis.datos.gob.ar/georef/api/"
-  const query = new URLSearchParams({ provincia, max: "500" })
+  const query = new URLSearchParams({ provincia: provincia.toLowerCase().startsWith("tierra del fuego") ? "94" : provincia, max: "500" })
   const provinceName = provincia.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"")
-  const useDepartments = provinceName === "santa cruz" || provinceName === "santiago del estero"
+  const useDepartments = provinceName === "santa cruz" || provinceName === "santiago del estero" || provinceName.startsWith("tierra del fuego")
   const endpoint = useDepartments ? "departamentos" : "municipios"
   const upstream = await fetch(base + endpoint + "?" + query, { signal: AbortSignal.timeout(10000) })
   if (!upstream.ok) return NextResponse.json({ error: "Georef no disponible" }, { status: 503 })
