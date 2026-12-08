@@ -4030,7 +4030,7 @@ export default function PageDePrueba() {
 
                   <div className="neighborhood-box">
                     <strong>
-                      ¿Qué garantía podrías presentar?
+                      ¿Qué garantía tenés disponible actualmente?
                     </strong>
 
                     <div className="neighborhood-grid">
@@ -4051,7 +4051,7 @@ export default function PageDePrueba() {
                           value="surety_insurance"
                         />
 
-                        Seguro de caución
+                        Seguro de caución ya aprobado
                       </label>
 
                       <label className="check-pill">
@@ -4109,11 +4109,11 @@ export default function PageDePrueba() {
                           Quiero cotizar mi Caución VERLO
                         </strong>
                         <span style={{ fontSize: 13, lineHeight: 1.5 }}>
-                          ¿No tenés garantía propietaria? Conocé si podés acceder a un seguro de
-                          caución para alquilar. Te vamos a pedir algunos datos para evaluar tu solicitud.
+                          Aunque hoy no tengas garantía, podés solicitar una evaluación para obtener un seguro de
+                          caución. No necesitás tener una caución aprobada para cotizar.
                         </span>
                         <span style={{ fontSize: 12, fontWeight: 700 }}>
-                          Opcional · Sin compromiso de contratación ni pago al solicitar
+                          Opcional · Solicitar no significa estar aprobado · Sin compromiso de contratación ni pago al solicitar
                         </span>
                       </span>
                     </label>
