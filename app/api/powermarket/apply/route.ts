@@ -1,4 +1,5 @@
 import { NextRequest,NextResponse } from "next/server"
+import { dispatchPowerMarketNotifications } from "@/lib/powermarket/dispatch-notifications"
 import { createClient } from "@supabase/supabase-js"
 import { verifyCaucionLead } from "@/lib/powermarket/lead-token"
 export const runtime="nodejs"
@@ -41,6 +42,7 @@ export async function POST(req:NextRequest){
   if(error)throw error
   const {error:eventError}=await db.from("caucion_events").insert({application_id:data.id,event_key:`caucion:submitted:${data.id}`,event_type:"application_submitted",payload:{source:"verlo_tenant_optin"}})
   if(eventError)console.error("PowerMarket event logging failed",eventError)
+  dispatchPowerMarketNotifications()
   return NextResponse.json({ok:true,application_id:data.id})
  }catch(e){console.error("PowerMarket application create failed",e);return NextResponse.json({error:"No pudimos guardar la solicitud"},{status:500})}
 }
