@@ -1,4 +1,5 @@
 import { sortGeorefApi } from "@/lib/georef/spanish-sort"
+import fallback from "@/lib/georef/national-fallback.json"
 import { NextResponse } from "next/server"
 
 export const runtime = "nodejs"
@@ -11,6 +12,8 @@ export async function GET(req: Request) {
   if (!isDepartment && !validMunicipality)
     return NextResponse.json({ error: "Municipio o departamento inválido", localidades: [] }, {status:400})
 
+  const backup = isDepartment ? fallback.localities.filter(x => x.department === municipio.slice(5)).map(x => ({id:x.id,nombre:x.name,centroide:{lat:x.lat,lon:x.lon}})) : []
+  if (backup.length) return NextResponse.json({localidades:sortGeorefApi(backup),source:"national-fallback"})
   const query = new URLSearchParams({
     [isDepartment ? "departamento" : "municipio"]: isDepartment ? municipio.slice(5) : municipio,
     max: "5000",
