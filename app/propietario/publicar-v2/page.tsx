@@ -240,6 +240,7 @@ export default function PublicarPropiedad() {
   }, [])
 
   useEffect(() => {
+    let cancelled = false
     if (!draft.province_id) {
       setMunicipalities([])
       setNeighborhoods([])
@@ -249,63 +250,68 @@ export default function PublicarPropiedad() {
     if (draft.province_id === "02") {
       setMunicipalities([CABA_MUNICIPALITY])
       setNeighborhoods(sortGeorefNames(CABA_BARRIOS))
-
-      setDraft((prev) => ({
+      setDraft(prev => ({
         ...prev,
         municipality_id: prev.municipality_id || CABA_MUNICIPALITY.id,
-        neighborhood_id: prev.neighborhood_id,
       }))
-
       return
     }
 
-    const province = ARG_PROVINCES.find(
-      (p) => String(p.id) === String(draft.province_id)
-    )
-
-    if (!province?.name) return
-
-    fetch(
-      `/api/georef/municipios?provincia=${encodeURIComponent(
-        province.name
-      )}&max=1000`
-    )
-      .then((r) => r.json())
-      .then((d) => {
-        setMunicipalities(
-          sortGeorefNames((d.municipios || []).map((m: any) => ({
-            id: m.id,
-            name: m.nombre,
-          })))
-        )
-        setNeighborhoods([])
+    const controller = new AbortController()
+    fetch(`/api/georef/municipios?provincia=${encodeURIComponent(draft.province_id)}`, {
+      cache: "no-store", signal: controller.signal,
+    })
+      .then(async r => {
+        const data = await r.json().catch(() => ({}))
+        if (!r.ok || !Array.isArray(data.municipios) || data.municipios.length === 0)
+          throw new Error("No se pudieron cargar municipios y departamentos para esta provincia.")
+        return data
       })
-      .catch(() => {})
+      .then(data => {
+        if (cancelled) return
+        setMunicipalities(sortGeorefNames(data.municipios.map((m: any) => ({
+          id: String(m.id), name: String(m.nombre),
+        }))))
+        setErrorMessage(null)
+      })
+      .catch(error => {
+        if (cancelled || error?.name === "AbortError") return
+        setMunicipalities([])
+        setErrorMessage(error instanceof Error ? error.message : "Error cargando ubicaciones")
+      })
+    return () => { cancelled = true; controller.abort() }
   }, [draft.province_id])
 
   useEffect(() => {
+    let cancelled = false
     if (!draft.municipality_id) {
       setNeighborhoods([])
       return
     }
-
     if (draft.municipality_id === CABA_MUNICIPALITY.id) return
-
-    fetch(
-      `/api/georef/localidades?municipio=${encodeURIComponent(
-        draft.municipality_id
-      )}&max=1000`
-    )
-      .then((r) => r.json())
-      .then((d) => {
-        setNeighborhoods(
-          sortGeorefNames((d.localidades || []).map((n: any) => ({
-            id: n.id,
-            name: n.nombre,
-          })))
-        )
+    const controller = new AbortController()
+    fetch(`/api/georef/localidades?municipio=${encodeURIComponent(draft.municipality_id)}`, {
+      cache: "no-store", signal: controller.signal,
+    })
+      .then(async r => {
+        const data = await r.json().catch(() => ({}))
+        if (!r.ok || !Array.isArray(data.localidades) || data.localidades.length === 0)
+          throw new Error("No se pudieron cargar localidades para esta división.")
+        return data
       })
-      .catch(() => {})
+      .then(data => {
+        if (cancelled) return
+        setNeighborhoods(sortGeorefNames(data.localidades.map((n: any) => ({
+          id: String(n.id), name: String(n.nombre),
+        }))))
+        setErrorMessage(null)
+      })
+      .catch(error => {
+        if (cancelled || error?.name === "AbortError") return
+        setNeighborhoods([])
+        setErrorMessage(error instanceof Error ? error.message : "Error cargando localidades")
+      })
+    return () => { cancelled = true; controller.abort() }
   }, [draft.municipality_id])
 
   function validateStep() {
