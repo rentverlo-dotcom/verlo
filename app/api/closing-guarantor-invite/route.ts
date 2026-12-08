@@ -35,9 +35,14 @@ async function getTenantContract(token:string){
   .select("id,tenant_lead_id,owner_lead_id,status,tenant_agreed_at,owner_agreed_at")
   .eq("id",access.contract_id).maybeSingle()
  if(error||!contract||contract.tenant_lead_id!==access.lead_id)return null
+ const {data:insurance,error:insuranceError}=await db.from("caucion_applications")
+   .select("id,status").eq("tenant_lead_id",contract.tenant_lead_id)
+   .not("status","in","(draft,withdrawn,expired)").limit(2)
+ if(insuranceError||(insurance||[]).length>1)return null
+ const hasCaucion=Boolean(insurance?.length)
  const {data:tenant}=await db.from("lead_intake").select("email").eq("id",access.lead_id).maybeSingle()
  if(!tenant?.email)return null
- return {db,access,contract,email:String(tenant.email).trim().toLowerCase()}
+ return {db,access,contract,email:String(tenant.email).trim().toLowerCase(),hasCaucion}
 }
 
 export async function GET(req:NextRequest){
@@ -59,6 +64,7 @@ export async function POST(req:NextRequest){
  const token=String(body?.token||"")
  const record=await getTenantContract(token)
  if(!record)return reply({ok:false,error:"Not authorized"},403)
+ if(record.hasCaucion)return reply({ok:false,error:"Esta operación utiliza caución VERLO con PowerMarket; no corresponde invitar a un garante personal."},409)
  const {db,contract,access,email:tenantEmail}=record
  const fullName=String(body?.fullName||"").trim()
  const dni=String(body?.dni||"").replace(/\D/g,"")
