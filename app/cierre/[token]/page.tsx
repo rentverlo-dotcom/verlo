@@ -2251,8 +2251,10 @@ export default function ClosingPage() {
         json.contract_invalidated
           ? "Datos guardados. La version anterior del contrato fue invalidada y debera generarse nuevamente."
           : continueToConditions && isOwner
-            ? "Datos legales y del inmueble guardados. Ahora completa las condiciones economicas."
-            : "Datos guardados correctamente."
+            ? "Datos legales y del inmueble guardados. Ahora completá las condiciones económicas."
+            : isOwner && data.contract.status === "draft" && Boolean(data.contract.terms?.owner_economic_finalized_at)
+              ? "Datos guardados correctamente. Subí al inicio de esta página y presioná GENERAR CONTRATO cuando el sistema lo habilite."
+              : "Datos guardados correctamente."
       )
     } catch (
       err

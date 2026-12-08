@@ -235,7 +235,8 @@ export default function PushSubscribeButton({
 
   async function registerSubscription(
     subscription:
-      PushSubscription
+      PushSubscription,
+    welcomeRequested = false
   ) {
     const response =
       await fetch(
@@ -255,6 +256,7 @@ export default function PushSubscribeButton({
                 leadId,
 
               role,
+              welcome_requested: welcomeRequested,
 
               subscription:
                 subscription
@@ -315,12 +317,12 @@ export default function PushSubscribeButton({
   // The user has already granted browser permission. Reconcile this exact
   // authenticated Mi VERLO lead instead of blindly trusting stale localStorage.
   // Keep a live endpoint when possible; replace only provider-revoked endpoints.
-  async function ensureCurrentSubscription() {
+  async function ensureCurrentSubscription(welcomeRequested = false) {
     const registration = await getRegistration()
     let subscription = await registration.pushManager.getSubscription()
     if (!subscription) {
       subscription = await createSubscription(registration)
-      await registerSubscription(subscription)
+      await registerSubscription(subscription, welcomeRequested)
     } else {
       const backend = await getBackendStatus(subscription)
       if (!backend.active) {
@@ -328,7 +330,7 @@ export default function PushSubscribeButton({
           await subscription.unsubscribe()
           subscription = await createSubscription(registration)
         }
-        await registerSubscription(subscription)
+        await registerSubscription(subscription, welcomeRequested)
       }
     }
     savePushIdentity(leadId, role)
@@ -344,7 +346,7 @@ export default function PushSubscribeButton({
       if (permission !== 'granted') {
         throw new Error('No se habilitaron las notificaciones.')
       }
-      await ensureCurrentSubscription()
+      await ensureCurrentSubscription(true)
       setStatus('success')
     } catch (error) {
       console.error('push activation error:', error)
