@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server"
 import type { SupabaseClient } from "@supabase/supabase-js"
-import { requireSignaturaTenant, getSignaturaBearer } from "@/lib/signatura/tenant-auth"
+import { requireSignaturaPerson, getSignaturaBearer } from "@/lib/signatura/tenant-auth"
 import { getSignaturaDocument } from "@/lib/signatura/client"
 import { signaturaEnvironment } from "@/lib/signatura/availability"
 import { notifyLeadOnce } from "@/lib/lead-notifications"
@@ -56,7 +56,7 @@ export async function POST(request: NextRequest) {
     return reply({ ok: false }, 404)
   }
   const token = getSignaturaBearer(request)
-  const tenant = token ? await requireSignaturaTenant(token) : null
+  const tenant = token ? await requireSignaturaPerson(token) : null
   if (!tenant) return reply({ ok: false }, 403)
   const { user, db } = tenant
 
