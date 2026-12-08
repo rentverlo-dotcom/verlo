@@ -281,16 +281,23 @@ export default function ArgentinaLocationSelector({
     })
   }
 
+  // Selecting a locality commits it immediately in both single and multi mode.
+  // Multi mode retains every confirmed zone as a chip. The additional-zone
+  // button is optional and never determines whether a zone is saved.
   useEffect(() => {
-    if (mode !== "single") return
-    // Do not erase a verified SEO area while its dependent selects are loading.
     if (seoLocation) return
     const item = buildCurrentLocation()
     if (!item) {
-      setSelected([])
+      if (mode === "single") setSelected([])
       return
     }
-    setSelected([item])
+    setSelected(current => {
+      if (mode === "single") {
+        return current.length === 1 && current[0].key === item.key ? current : [item]
+      }
+      if (current.some(existing => existing.key === item.key)) return current
+      return [...current, item]
+    })
   }, [mode, seoLocation, provinceId, municipalityId, localityId, province, municipality, locality])
 
   return (
@@ -300,7 +307,7 @@ export default function ArgentinaLocationSelector({
           className="select"
           value={provinceId}
           onChange={(event) => { setSeoLocation(null); if (mode === "single") setSelected([]); setProvinceId(event.target.value) }}
-          required
+          required={mode === "single" || selected.length === 0}
         >
           <option value="">Provincia</option>
           {sortGeorefNames(ARG_PROVINCES).map((item) => (
@@ -316,7 +323,7 @@ export default function ArgentinaLocationSelector({
           value={municipalityId}
           onChange={(event) => { setSeoLocation(null); if (mode === "single") setSelected([]); setMunicipalityId(event.target.value) }}
           disabled={!provinceId || loadingMunicipalities}
-          required
+          required={mode === "single" || selected.length === 0}
         >
           <option value="">
             {loadingMunicipalities ? "Cargando..." : "Municipio / partido"}
@@ -336,7 +343,7 @@ export default function ArgentinaLocationSelector({
           value={localityId}
           onChange={(event) => { setSeoLocation(null); if (mode === "single") setSelected([]); setLocalityId(event.target.value) }}
           disabled={!municipalityId || loadingLocalities}
-          required
+          required={mode === "single" || selected.length === 0}
         >
           <option value="">
             {loadingLocalities ? "Cargando..." : provinceId === "02" ? "Barrio" : "Localidad / barrio"}
@@ -352,16 +359,31 @@ export default function ArgentinaLocationSelector({
           <button
             type="button"
             className="select"
-            onClick={commitCurrent}
-            disabled={!localityId}
-            style={{ cursor: localityId ? "pointer" : "not-allowed", fontWeight: 900 }}
+            onClick={() => {
+              // Keep all saved chips; reset only the controls for an optional
+              // additional location.
+              setSeoLocation(null)
+              setProvinceId("")
+              setMunicipalityId("")
+              setLocalityId("")
+            }}
+            disabled={selected.length === 0}
+            style={{ cursor: selected.length ? "pointer" : "not-allowed", fontWeight: 900 }}
           >
-            Agregar zona
+            Sumar otra zona
           </button>
         ) : (
           <div />
         )}
       </div>
+
+      {mode === "multi" && (
+        <p style={{ fontSize: 13, marginTop: 8, fontWeight: 650 }}>
+          {selected.length > 0
+            ? `${selected.length} zona${selected.length === 1 ? "" : "s"} seleccionada${selected.length === 1 ? "" : "s"} y guardada${selected.length === 1 ? "" : "s"}. Podés sumar otras si querés.`
+            : "Elegí una localidad o barrio: se guardará automáticamente."}
+        </p>
+      )}
 
       {locationError && (
         <p role="alert" style={{ color: "#b91c1c", fontSize: 13, fontWeight: 700, marginTop: 8 }}>
