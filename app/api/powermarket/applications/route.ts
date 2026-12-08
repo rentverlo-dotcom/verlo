@@ -88,6 +88,7 @@ type ApplicationRow = {
   employment_type: string
   has_co_tenant: boolean
   co_tenant_income_ars: number | null
+  cuit_cuil: string | null
   approved_max_total_ars: number | null
   approved_max_rent_ars: number | null
   decision_expires_at: string | null
@@ -122,6 +123,7 @@ export async function GET(request: NextRequest) {
           "employment_type",
           "has_co_tenant",
           "co_tenant_income_ars",
+          "cuit_cuil",
           "approved_max_total_ars",
           "approved_max_rent_ars",
           "decision_expires_at",
