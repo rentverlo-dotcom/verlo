@@ -145,7 +145,31 @@ export default function PushSubscribeButton({
       })
       const result = await response.json().catch(() => null)
       if (!response.ok || !result?.ok) throw new Error(result?.error || 'No se pudo comprobar el canal.')
-      setTestFeedback('Prueba enviada. Revisá si apareció una notificación en ESTE teléfono.')
+      if (!result.delivery_id) throw new Error('La prueba no devolvió un comprobante verificable.')
+      setTestFeedback('Envío aceptado. Comprobando la visualización en este dispositivo...')
+      let confirmed = false
+      for (let attempt = 0; attempt < 8; attempt += 1) {
+        await new Promise<void>((resolve) => setTimeout(resolve, 1500))
+        const check = await fetch('/api/push/owner-self-test/status', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: 'Bearer ' + session.access_token,
+          },
+          body: JSON.stringify({ lead_id: leadId, delivery_id: result.delivery_id }),
+          cache: 'no-store',
+        })
+        const receipt = await check.json().catch(() => null)
+        if (!check.ok || !receipt?.ok) throw new Error(receipt?.error || 'No pudimos leer la confirmación del dispositivo.')
+        if (receipt.failed) throw new Error('El proveedor rechazó el envío. Volvé a activar las notificaciones de este dispositivo.')
+        if (receipt.displayed) {
+          confirmed = true
+          break
+        }
+      }
+      setTestFeedback(confirmed
+        ? 'Notificación mostrada en ESTE dispositivo. Canal comprobado.'
+        : 'El proveedor aceptó el mensaje, pero este dispositivo NO confirmó su visualización. Revisá los permisos del navegador y del sistema.')
     } catch (error) {
       setTestFeedback(error instanceof Error ? error.message : 'Falló la prueba técnica.')
     } finally {
