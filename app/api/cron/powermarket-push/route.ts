@@ -30,6 +30,14 @@ const copy:Record<string,[string,string]>={
 }
 // Owner notices describe the tenant's operation, never a payment made by the owner.
 const ownerCopy:Record<string,[string,string]>={
+ application_submitted:["Solicitud de caución de un candidato","Un inquilino con el que tenés un match solicitó caución. Consultá Mi VERLO."],
+ application_under_review:["Caución de candidato en evaluación","Un inquilino con el que tenés un match tiene su caución en evaluación."],
+ application_more_info_required:["Un candidato debe completar su caución","Hay información pendiente en la caución de un candidato. Revisá Mi VERLO."],
+ application_prequalified:["Un candidato fue precalificado","Un inquilino con el que tenés un match obtuvo precalificación de caución. No implica póliza pagada ni emitida."],
+ application_alternative_offered:["Un candidato tiene alternativa de caución","Un inquilino con el que tenés un match recibió una alternativa de caución. Revisá Mi VERLO."],
+ application_not_eligible:["Novedad de caución de un candidato","Cambió la situación de caución de un inquilino con el que tenés un match."],
+ application_expired:["Caución de candidato vencida","La precalificación de un inquilino con el que tenés un match venció."],
+ application_withdrawn:["Solicitud de caución retirada","Un inquilino con el que tenés un match retiró su solicitud de caución."],
  review_pending:["Contrato en revisión","El contrato de tu alquiler está en revisión."],
  review_changes_requested:["Contrato con observaciones","Se solicitaron correcciones al contrato de tu alquiler."],
  review_approved:["Contrato aprobado","La revisión contractual finalizó. Consultá Mi VERLO."],
@@ -67,13 +75,24 @@ export async function POST(req:NextRequest){
    if(!application.submitted_at||new Date(application.submitted_at).getTime()<Date.parse("2026-11-02T03:00:00Z")){status="unavailable";lastError="Legacy application excluded from PowerMarket Push";throw new Error(lastError)}
    if(d.recipient_role==="tenant"&&application.tenant_lead_id!==d.recipient_lead_id)throw new Error("Recipient mismatch")
    if(d.recipient_role==="owner"){
-    const table=event.payload?.source_table==="caucion_contract_reviews"?"caucion_contract_reviews":event.payload?.source_table==="caucion_policies"?"caucion_policies":null
-    const sourceId=String(event.payload?.source_id||"")
-    if(!table||!sourceId)throw new Error("Missing event-specific contract")
-    const {data:source,error:sourceError}=await supabaseAdmin.from(table).select("lead_contract_id").eq("id",sourceId).eq("application_id",event.application_id).maybeSingle()
-    if(sourceError||!source?.lead_contract_id)throw new Error("Event contract unavailable")
-    const {data:contracts,error:contractError}=await supabaseAdmin.from("lead_contracts").select("owner_lead_id").eq("id",source.lead_contract_id).eq("tenant_lead_id",application.tenant_lead_id).eq("owner_lead_id",d.recipient_lead_id).limit(1)
-    if(contractError||!contracts?.length)throw new Error("Owner relationship invalid")
+    const sourceTable=event.payload?.source_table
+    if(sourceTable==="caucion_applications" || event.event_type.startsWith("application_")){
+     // A prequalification is shared with ALL matched owners, even if the
+     // contract has not been generated. Verify relationship on every retry.
+     const {data:matched,error:matchError}=await supabaseAdmin.from("lead_matches")
+       .select("id").eq("tenant_lead_id",application.tenant_lead_id)
+       .eq("owner_lead_id",d.recipient_lead_id).neq("status","discarded")
+       .gte("score",80).limit(1)
+     if(matchError || !matched?.length)throw new Error("Owner match relationship invalid")
+    } else {
+     const table=sourceTable==="caucion_contract_reviews"?"caucion_contract_reviews":sourceTable==="caucion_policies"?"caucion_policies":null
+     const sourceId=String(event.payload?.source_id||"")
+     if(!table||!sourceId)throw new Error("Missing event-specific contract")
+     const {data:source,error:sourceError}=await supabaseAdmin.from(table).select("lead_contract_id").eq("id",sourceId).eq("application_id",event.application_id).maybeSingle()
+     if(sourceError||!source?.lead_contract_id)throw new Error("Event contract unavailable")
+     const {data:contracts,error:contractError}=await supabaseAdmin.from("lead_contracts").select("owner_lead_id").eq("id",source.lead_contract_id).eq("tenant_lead_id",application.tenant_lead_id).eq("owner_lead_id",d.recipient_lead_id).limit(1)
+     if(contractError||!contracts?.length)throw new Error("Owner relationship invalid")
+    }
    }
    const result=await sendPushToLead(d.recipient_lead_id,{title:message[0],body:message[1],url:"/mi-verlo"})
    sent=result.sent;failed=result.failed
