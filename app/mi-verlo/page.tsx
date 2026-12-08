@@ -89,6 +89,7 @@ type MatchMedia = {
 }
 
 type MatchItem = {
+  caucion_prequalification?: "prequalified" | "alternative_offered" | null
   id: string
   role: Role
   score: number
@@ -2282,6 +2283,12 @@ function MatchCard({
         )}
       </h3>
 
+      {!isTenant && item.caucion_prequalification && (
+        <p style={{padding:"10px 14px",borderRadius:12,background:"#eff6ff",color:"#1e40af",fontSize:13,fontWeight:800,margin:"12px 0"}}>
+          {item.caucion_prequalification === "prequalified" ? "Caución: inquilino precalificado" : "Caución: monto alternativo ofrecido"}
+          <span style={{display:"block",fontSize:12,fontWeight:500,marginTop:4}}>No implica póliza emitida ni pagada.</span>
+        </p>
+      )}
       <p className="mv-match-copy">
         {isTenant
           ? "Esta propiedad coincide con los datos de tu búsqueda."
