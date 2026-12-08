@@ -1550,6 +1550,24 @@ export async function GET(
         }
       )
 
+    const visibleLeadIds = Array.from(new Set(visibleMatches.flatMap(match=>[match.tenant_lead_id,match.owner_lead_id])))
+    // Authoritative user-to-lead binding, not matching names or self-declared emails.
+    const identityByLead = new Set<string>()
+    if (visibleLeadIds.length) {
+      const {data:links,error:linksError} = await supabaseAdmin.from("user_profiles")
+        .select("lead_id,user_id").in("lead_id",visibleLeadIds)
+      if (linksError) throw linksError
+      const ids=Array.from(new Set((links||[]).map(link=>link.user_id).filter(Boolean)))
+      if (ids.length) {
+        const {data:verified,error:verifiedError} = await supabaseAdmin.from("signatura_tenant_identity_bindings")
+          .select("tenant_user_id").in("tenant_user_id",ids).eq("verification_status","verified")
+          .not("verified_at","is",null)
+        if (verifiedError) throw verifiedError
+        const verifiedIds=new Set((verified||[]).map(item=>item.tenant_user_id))
+        for(const link of links||[])if(link.lead_id && verifiedIds.has(link.user_id))identityByLead.add(link.lead_id)
+      }
+    }
+
     // A tenant keeps the same prequalification across every authorized match.
     // The owner receives only a public business status, never private finance data.
     const caucionTenantIds = Array.from(new Set(visibleMatches.map(item => item.tenant_lead_id)))
@@ -1708,6 +1726,7 @@ export async function GET(
               match.reasons,
 
             counterpart,
+            counterpart_identity_verified: identityByLead.has(role === "tenant" ? match.owner_lead_id : match.tenant_lead_id),
 
             caucion_prequalification: role === "owner" && ["prequalified","alternative_offered"].includes(caucionByTenant.get(match.tenant_lead_id) || "")
               ? caucionByTenant.get(match.tenant_lead_id) : null,

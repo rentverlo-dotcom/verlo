@@ -2563,7 +2563,7 @@ export default function MiVerloPage() {
     )
   }
 
-  if (guarantorMode) return <MyGuarantorPortal onLogout={logout} />
+  if (guarantorMode) return <><MySignaturaIdentityStatus /><MyGuarantorPortal onLogout={logout} /></>
 
   if (
     error ||
@@ -2848,7 +2848,7 @@ export default function MiVerloPage() {
               </div>
             </section>
 
-            {data.user.role === "tenant" && <MySignaturaIdentityStatus />}
+            <MySignaturaIdentityStatus />
             <MySignaturaContractSigning contracts={[...data.matches,...data.operations].map(item=>item.contract).filter((c):c is NonNullable<typeof c>=>Boolean(c))} />
             <MyGuarantorPortal onLogout={logout} embedded hideWhenEmpty />
             {data.user.role === "owner" && <OwnerGuarantorReview />}

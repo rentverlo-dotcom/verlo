@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server"
-import { requireSignaturaTenant, getSignaturaBearer } from "@/lib/signatura/tenant-auth"
+import { requireSignaturaPerson, getSignaturaBearer } from "@/lib/signatura/tenant-auth"
 import { createQaIdentityDeclarationPdf, createProductionIdentityDeclarationPdf } from "@/lib/signatura/qa-identity-pdf"
 import { signaturaEnvironment, signaturaReturnUrl } from "@/lib/signatura/availability"
 import { createSignaturaIdentityInvitation, getSignaturaSigningUrl } from "@/lib/signatura/client"
@@ -15,7 +15,7 @@ export async function POST(request: NextRequest) {
   if (!signaturaEnvironment()) return reply({ok:false,error:"not_available"},404)
   if (signaturaEnvironment() === "production" && process.env.SIGNATURA_IDENTITY_PRODUCTION_ENABLED !== "true") return reply({ok:false,error:"identity_not_enabled"},503)
   const token = getSignaturaBearer(request)
-  const tenant = token ? await requireSignaturaTenant(token) : null
+  const tenant = token ? await requireSignaturaPerson(token) : null
   if (!tenant) return reply({ ok: false, error: "not_authorized" }, 403)
   // Prevent accidental creation and provider charges from page rendering,
   // crawlers or background retries. The UI must ask explicitly.

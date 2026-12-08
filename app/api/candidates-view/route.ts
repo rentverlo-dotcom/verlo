@@ -567,6 +567,23 @@ export async function GET(
         )
       )
 
+    // Authoritative user-to-lead binding, not matching names or self-declared emails.
+    const verifiedIdentityByLead = new Set<string>()
+    if (tenantLeadIds.length) {
+      const {data:links,error:linksError} = await supabase.from("user_profiles")
+        .select("lead_id,user_id").in("lead_id",tenantLeadIds)
+      if (linksError) throw linksError
+      const ids=Array.from(new Set((links||[]).map(link=>link.user_id).filter(Boolean)))
+      if (ids.length) {
+        const {data:verified,error:verifiedError} = await supabase.from("signatura_tenant_identity_bindings")
+          .select("tenant_user_id").in("tenant_user_id",ids).eq("verification_status","verified")
+          .not("verified_at","is",null)
+        if (verifiedError) throw verifiedError
+        const verifiedIds=new Set((verified||[]).map(item=>item.tenant_user_id))
+        for(const link of links||[])if(link.lead_id && verifiedIds.has(link.user_id))verifiedIdentityByLead.add(link.lead_id)
+      }
+    }
+
     // Caucion is per tenant, not per match. Reuse the latest decision for
     // every authorized owner match; never disclose private financial data.
     const { data: caucionRows, error: caucionError } = await supabase
@@ -998,6 +1015,7 @@ export async function GET(
   ) || "Candidato"
 
             return {
+              identity_verified: verifiedIdentityByLead.has(match.tenant_lead_id),
               caucion_prequalification: ["prequalified","alternative_offered"].includes(caucionByTenant.get(match.tenant_lead_id) || "")
                 ? caucionByTenant.get(match.tenant_lead_id) : null,
               match: {
