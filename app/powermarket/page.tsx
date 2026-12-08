@@ -8,7 +8,7 @@ import {trackPostHog} from "@/lib/posthog-client"
 
 type Application = {
  id:string;tenant_lead_id:string;status:string;requested_rent_ars:number;estimated_expenses_ars:number;monthly_income_ars:number;
- duration_months:number;employment_type:string;has_co_tenant:boolean;co_tenant_income_ars:number|null;
+ duration_months:number;employment_type:string;has_co_tenant:boolean;co_tenant_income_ars:number|null;cuit_cuil:string|null;
  approved_max_total_ars:number|null;approved_max_rent_ars:number|null;decision_expires_at:string|null;created_at:string;
  tenant?:{full_name:string|null;first_name?:string|null;last_name?:string|null;dni?:string|null;email:string|null;phone:string|null}|null
 }
@@ -374,7 +374,7 @@ export default function PowerMarketDashboard(){
     {current&&<section id="powermarket-ficha" style={{background:"#fff",marginTop:18,padding:"22px",borderRadius:18,border:"1px solid #e7dde0"}}>
      <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:12,flexWrap:"wrap"}}><h2 style={{fontSize:21,margin:0}}>Ficha · {current.tenant?.full_name||"Interesado"}</h2><PowerMarketButton label="Cerrar ficha" icon="x" compact disabled={uiBusy} onClick={()=>{setSelected(null);setActionFeedback(null)}}/></div>
      <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(220px,1fr))",gap:18,marginTop:20}}>
-      <div><strong>Identificación del solicitante</strong><p>Nombre y apellido: {([current.tenant?.first_name,current.tenant?.last_name].filter(Boolean).join(" ") || current.tenant?.full_name || "No informado")}<br/>DNI: {current.tenant?.dni || "No informado"}</p><p style={{fontSize:12,color:"#66565b"}}>DNI declarado o registrado; no implica validación biométrica.</p><strong>Contacto</strong><p>Email: {current.tenant?.email||"No informado"}<br/>Teléfono: {current.tenant?.phone||"No informado"}</p><p>Estado: {labels[current.status]||current.status}</p></div>
+      <div><strong>Identificación del solicitante</strong><p>Nombre y apellido: {([current.tenant?.first_name,current.tenant?.last_name].filter(Boolean).join(" ") || current.tenant?.full_name || "No informado")}<br/>DNI: {current.tenant?.dni || "No informado"}<br/>CUIT/CUIL: {current.cuit_cuil || "No informado (solicitud anterior)"}</p><p style={{fontSize:12,color:"#66565b"}}>DNI declarado o registrado; no implica validación biométrica.</p><strong>Contacto</strong><p>Email: {current.tenant?.email||"No informado"}<br/>Teléfono: {current.tenant?.phone||"No informado"}</p><p>Estado: {labels[current.status]||current.status}</p></div>
       <div><strong>Solicitud</strong><p>Alquiler: {money(current.requested_rent_ars)}<br/>Expensas: {money(current.estimated_expenses_ars)}<br/>Plazo: {current.duration_months} meses</p></div>
       <div><strong>Ingresos</strong><p>Declarados: {money(current.monthly_income_ars)}<br/>Tipo: {employmentLabels[current.employment_type]||current.employment_type}<br/>Co-inquilino: {current.has_co_tenant?money(current.co_tenant_income_ars):"No"}</p></div>
      </div>
