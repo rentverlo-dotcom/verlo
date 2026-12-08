@@ -2018,34 +2018,42 @@ function Styles() {
         font-weight: 800;
       }
 
-      .accept-button {
-        width: 100%;
-        margin-top: 26px;
-        border: 0;
-        border-radius: 999px;
-        padding: 16px 22px;
-        background: #050002;
-        color: white;
-        font-weight: 950;
-        cursor: pointer;
-      }
-
-      .accept-button:disabled {
-        opacity: 0.6;
-        cursor: default;
-      }
-
+      .accept-button,
       .operation-button {
         width: 100%;
-        margin-top: 12px;
-        border: 0;
-        border-radius: 999px;
-        padding: 16px 22px;
-        background: #050002;
-        color: white;
+        min-height: 58px;
+        border: 2px solid #050002;
+        border-radius: 18px;
+        padding: 15px 20px;
+        background: #f2a8a9;
+        color: #050002;
         font-weight: 950;
+        font-family: inherit;
         cursor: pointer;
+        box-shadow: 0 5px 0 #050002, 0 12px 22px rgba(5,0,2,.15);
+        transition: transform .16s ease, box-shadow .16s ease, background-color .16s ease;
       }
+
+      .accept-button { margin-top: 26px; }
+      .operation-button { margin-top: 12px; }
+      .accept-button:hover:not(:disabled),
+      .operation-button:hover:not(:disabled) {
+        background: #c37986;
+        transform: translateY(-2px);
+        box-shadow: 0 7px 0 #050002, 0 16px 25px rgba(5,0,2,.18);
+      }
+      .accept-button:active:not(:disabled),
+      .operation-button:active:not(:disabled) {
+        transform: translateY(3px);
+        box-shadow: 0 2px 0 #050002;
+      }
+      .accept-button:focus-visible,
+      .operation-button:focus-visible {
+        outline: 3px solid #050002;
+        outline-offset: 4px;
+      }
+      .accept-button:disabled,
+      .operation-button:disabled { opacity: .6; cursor: default; }
 
       .waiting-box,
       .ready-box {
