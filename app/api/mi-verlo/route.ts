@@ -1569,8 +1569,30 @@ export async function GET(
       }
     }
 
+    // Collapse identical search submissions in the response only.
+    // Existing advanced matches, payment and contract records are untouched.
+    const tenantByLead = new Map(leads.filter(x=>x.role==="tenant").map(x=>[x.id,x]))
+    const selected = new Map<string, MatchRow>()
+    const rank=(m:MatchRow)=>
+      (rentals.some(r=>r.lead_match_id===m.id)?20000:0)
+      +(contracts.some(c=>c.lead_match_id===m.id)?10000:0)
+      +(m.ready_to_connect_at?1000:0)+(m.tenant_interest_at?200:0)
+      +(m.owner_interest_at?100:0)+(m.tenant_verified_at?40:0)+(m.introduced_at?20:0)
+    for(const m of visibleMatches) {
+      const tenant=(tenantByLead.get(m.tenant_lead_id)||counterpartMap.get(m.tenant_lead_id)) as Record<string,any>|undefined
+      const email=clean(tenant?.email).toLowerCase()
+      const key=email?JSON.stringify([m.owner_lead_id,email,
+        tenant?.desired_property_type||"",tenant?.desired_rooms||"",
+        tenant?.budget_max??tenant?.budget_range??null,
+        [...(Array.isArray(tenant?.neighborhood_labels)?tenant.neighborhood_labels:[])].sort(),
+        tenant?.neighborhood_slug||""]):m.id
+      const prev=selected.get(key)
+      if(!prev||rank(m)>rank(prev))selected.set(key,m)
+    }
+    const uniqueVisibleMatches=Array.from(selected.values())
+
     const dashboardMatches =
-      visibleMatches.map(
+      uniqueVisibleMatches.map(
         (
           match
         ) => {

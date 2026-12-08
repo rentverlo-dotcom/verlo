@@ -67,6 +67,28 @@ export async function dispatchPowerMarketNotifications(input: DispatchInput): Pr
         !application.submitted_at ||
         Date.parse(application.submitted_at) < CUTOFF) return
 
+    // Global fan-out: every matched owner, even before accepting the tenant.
+    // Owner IDs are derived server-side from authorized matching records.
+    // Each (event, owner) is uniquely stored and is safe to replay.
+    if (input.table === "caucion_applications") {
+      const { data: matchedOwners, error: ownersError } = await supabaseAdmin
+        .from("lead_matches")
+        .select("owner_lead_id")
+        .eq("tenant_lead_id", application.tenant_lead_id)
+        .neq("status", "discarded")
+        .gte("score", 80)
+      if (ownersError) throw ownersError
+      const ownerIds = [...new Set((matchedOwners || []).map(row => row.owner_lead_id).filter(Boolean))]
+      if (ownerIds.length) {
+        const { error: insertError } = await supabaseAdmin.from("caucion_push_deliveries")
+          .upsert(ownerIds.map(ownerId => ({
+            event_id: event.id, recipient_lead_id: ownerId,
+            recipient_role: "owner" as const, status: "pending" as const,
+          })), { onConflict: "event_id,recipient_lead_id", ignoreDuplicates: true })
+        if (insertError) throw insertError
+      }
+    }
+
     const { data: rows, error: rowsError } = await supabaseAdmin
       .from("caucion_push_deliveries")
       .select("id,recipient_lead_id,recipient_role")
@@ -97,9 +119,11 @@ export async function dispatchPowerMarketNotifications(input: DispatchInput): Pr
       const email = emails.get(d.recipient_lead_id)
       if (!email) continue
       // Existing confirmed-payment email capture uses this exact event key.
-      const uniqueMailKey = event.event_type === "policy_payment_confirmed"
-        ? "powermarket:policy_payment_confirmed:" + input.id + ":" + d.recipient_role
-        : "powermarket:" + event.event_key + ":" + d.recipient_role
+      const uniqueMailKey = d.recipient_role === "owner"
+        ? "powermarket:" + event.event_key + ":owner:" + d.recipient_lead_id
+        : event.event_type === "policy_payment_confirmed"
+          ? "powermarket:policy_payment_confirmed:" + input.id + ":tenant"
+          : "powermarket:" + event.event_key + ":tenant"
       await enqueueVerloEmailSafely({
         area: "powermarket",
         eventType: event.event_type,

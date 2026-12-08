@@ -514,6 +514,7 @@ export async function GET(
         .select(`
           id,
           full_name,
+          email,
           desired_property_type,
           desired_rooms,
           budget_range,
@@ -1214,6 +1215,30 @@ waiting_verification:
           Boolean
         )
 
+    // Two identical searches by the same account must not generate two owner cards.
+    // Preserve the match with actual operation progress; never delete either record.
+    const winners = new Map<string, any>()
+    const matchById = new Map((matches || []).map(m => [m.id,m]))
+    const weight = (c:any) => {
+      const m=matchById.get(c.match.id)
+      return (c.match.operation_active?10000:0)+(m?.ready_to_connect_at?1000:0)
+        +(m?.tenant_interest_at?200:0)+(m?.owner_interest_at?100:0)
+        +(m?.tenant_verified_at?40:0)+(m?.introduced_at?20:0)
+    }
+    for(const candidate of candidates as any[]) {
+      const m=matchById.get(candidate.match.id)
+      const tenant=m?tenantById.get(m.tenant_lead_id):null
+      const email=String(tenant?.email||"").trim().toLowerCase()
+      const key=email&&m?JSON.stringify([m.owner_lead_id,email,
+        tenant?.desired_property_type||"",tenant?.desired_rooms||"",
+        tenant?.budget_max??tenant?.budget_range??null,
+        [...(tenant?.neighborhood_labels||[])].sort(),
+        tenant?.neighborhood_slug||""]):candidate.match.id
+      const prior=winners.get(key)
+      if(!prior||weight(candidate)>weight(prior))winners.set(key,candidate)
+    }
+    const uniqueCandidates=Array.from(winners.values())
+
     // =========================================================
     // 10. ORDEN
     //
@@ -1236,7 +1261,7 @@ waiting_verification:
       closed: 4,
     }
 
-    candidates.sort(
+    uniqueCandidates.sort(
       (
         a: any,
         b: any
@@ -1300,7 +1325,7 @@ waiting_verification:
 
     const counts = {
       new:
-        candidates.filter(
+        uniqueCandidates.filter(
           (
             item: any
           ) =>
@@ -1310,7 +1335,7 @@ waiting_verification:
         ).length,
 
       in_progress:
-        candidates.filter(
+        uniqueCandidates.filter(
           (
             item: any
           ) =>
@@ -1320,7 +1345,7 @@ waiting_verification:
         ).length,
 
       ready:
-        candidates.filter(
+        uniqueCandidates.filter(
           (
             item: any
           ) =>
@@ -1330,7 +1355,7 @@ waiting_verification:
         ).length,
 
       closed:
-        candidates.filter(
+        uniqueCandidates.filter(
           (
             item: any
           ) =>
@@ -1360,11 +1385,11 @@ waiting_verification:
         ownerResponse,
 
       count:
-        candidates.length,
+        uniqueCandidates.length,
 
       counts,
 
-      candidates,
+      candidates: uniqueCandidates,
     })
   } catch (
     error
