@@ -210,6 +210,7 @@ type ClosingData = {
   }
 
   legal: {
+    property_location_warning?: string | null
     tenant: {
       full_name:
         string | null
@@ -1653,6 +1654,7 @@ export default function ClosingPage() {
 
       setPropertyLegalForm({
         street:
+          json.legal.property_location_warning ? "" :
           json
             .legal
             .property
@@ -1660,6 +1662,7 @@ export default function ClosingPage() {
           "",
 
         number:
+          json.legal.property_location_warning ? "" :
           json
             .legal
             .property
@@ -1681,6 +1684,7 @@ export default function ClosingPage() {
           "",
 
         city:
+          json.legal.property_location_warning ? "" :
           json
             .legal
             .property
@@ -1688,6 +1692,7 @@ export default function ClosingPage() {
           "",
 
         province:
+          json.legal.property_location_warning ? "" :
           json
             .legal
             .property
@@ -3416,8 +3421,21 @@ if (json.both_agreed) {
                 <h2>La propiedad</h2>
                 <p>Fotos e información del inmueble de esta operación.</p>
                 <div className="property-summary-inline">
+              {data.legal.property_location_warning && (
+                <div role="alert" className="form-error no-print">
+                  <strong>Verificá la dirección del inmueble.</strong>
+                  <p>{data.legal.property_location_warning} La publicación indica {data.property.neighborhood || "una zona sin dirección exacta"}. No se puede generar el contrato con esta dirección.</p>
+                  {isOwner && !contractLocked && (
+                    <button type="button" className="primary-button" onClick={openLegalForm}>
+                      CORREGIR DIRECCIÓN DEL INMUEBLE
+                    </button>
+                  )}
+                </div>
+              )}
               <h2>
-                {data
+                {data.legal.property_location_warning
+                  ? "Dirección exacta del inmueble pendiente de corregir"
+                  : data
                   .legal
                   .property
                   .street &&
@@ -3435,17 +3453,7 @@ if (json.both_agreed) {
               <div className="info-grid">
                 <Info
                   label="Zona"
-                  value={
-                    propertyLegalForm.city ||
-                    data
-                      .legal
-                      .property
-                      .city ||
-                    data
-                      .property
-                      .neighborhood ||
-                    "—"
-                  }
+                  value={data.property.neighborhood || "Zona de publicación pendiente"}
                 />
 
                 <Info
@@ -3825,7 +3833,7 @@ if (json.both_agreed) {
               </article>
             )}
 
-            {secondDoubleOk && (isOwner || hasInvitedGuarantor) && (
+            {secondDoubleOk && (isOwner || Boolean(data.caucion) || hasInvitedGuarantor) && (
             <article className="verlo-card no-print">
               <div className="section-heading">
                 <div>
@@ -4073,6 +4081,15 @@ if (json.both_agreed) {
                           <h3>
                             Dirección contractual del inmueble
                           </h3>
+                          <p className="section-help">
+                            Zona publicada: <strong>{data.property.neighborhood || "Sin zona"}</strong>.
+                            La zona de publicación no es una dirección exacta: confirmá la calle, número, ciudad y provincia reales para el contrato.
+                          </p>
+                          {data.legal.property_location_warning && (
+                            <p role="alert" className="form-error">
+                              {data.legal.property_location_warning} Corregí los datos antes de guardar.
+                            </p>
+                          )}
 
                           {data
                             .legal
