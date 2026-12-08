@@ -44,6 +44,23 @@ async function context(token: string) {
     .select("status,review_status,document_revision,approved_revision,full_name")
     .eq("lead_contract_id",contract.id).limit(2)
   if (guarantorError) throw new Error("Guarantor state unavailable")
+  // Select the real, active insurance application for this contract's tenant.
+  // Never infer insurance from an owner form or from a generic guarantee string.
+  const {data:caucionApplications,error:caucionError} = await db
+    .from("caucion_applications")
+    .select("id,status,decision_expires_at")
+    .eq("tenant_lead_id", contract.tenant_lead_id)
+    .not("status","in","(draft,withdrawn,expired)")
+    .order("created_at",{ascending:false}).limit(2)
+  if(caucionError) throw new Error("Caucion status unavailable")
+  if ((caucionApplications || []).length > 1)
+    throw new Error("Ambiguous active caucion applications")
+  const activeCaucion = caucionApplications?.[0] || null
+  const caucionStatus = activeCaucion
+    ? (activeCaucion.decision_expires_at &&
+       Date.parse(activeCaucion.decision_expires_at) <= Date.now()
+       ? "expired" : activeCaucion.status)
+    : null
   // Multiple competing guarantors must not be interpreted as an approved guarantee.
   const guarantor = (guarantors || []).length === 1 ? guarantors![0] : null
   const generated = Boolean(contract.content) &&
@@ -61,6 +78,7 @@ async function context(token: string) {
     // finalize action can move responsibility to the guarantor or tenant.
     ownerEconomicComplete:Boolean(terms.owner_economic_finalized_at) &&
       economicTermsComplete(terms.owner_economic_draft),
+    caucion:caucionStatus ? {status:caucionStatus} : null,
     guarantor:guarantor ? {
       status:guarantor.status,
       review_status:guarantor.review_status,

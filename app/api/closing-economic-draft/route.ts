@@ -105,29 +105,46 @@ export async function POST(request: NextRequest) {
         .select("id").maybeSingle()
       if (saveError) return reply({ ok: false, error: "No pudimos guardar el borrador." }, 503)
       if (saved) {
-        // A meaningful handoff: the owner just completed their part and the
-        // tenant still has to invite a guarantor. Only one transactional
-        // notification per contract, never from ordinary draft autosaves.
+        // Distinct paths for EVERY traditional contract: PowerMarket caucion
+        // never asks the tenant to invite a personal guarantor.
+        // A saved draft is not a handoff. First finalize only, one event key.
         if (finalize && !current.owner_economic_finalized_at) {
-          const { data: guarantorRows, error: guarantorError } = await db
-            .from("contract_guarantors").select("id")
-            .eq("lead_contract_id",contract.id).limit(1)
-          if (guarantorError) {
-            console.error("Cannot check pending tenant invitation",guarantorError)
-          } else if (!guarantorRows?.length) {
-            try {
+          try {
+            const { data: caucionApplications, error: caucionError } = await db
+              .from("caucion_applications")
+              .select("id,status")
+              .eq("tenant_lead_id", contract.tenant_lead_id)
+              .not("status", "in", "(draft,withdrawn,expired)")
+              .order("created_at", { ascending: false }).limit(2)
+            if (caucionError) throw caucionError
+            // If insurance selection is ambiguous, do not send a misleading
+            // personal-guarantor CTA.
+            if ((caucionApplications || []).length > 1)
+              throw new Error("Ambiguous active caucion applications")
+            const hasCaucion = Boolean(caucionApplications?.length)
+            let shouldNotify = hasCaucion
+            if (!hasCaucion) {
+              const { data: guarantors, error: guarantorError } = await db
+                .from("contract_guarantors").select("id")
+                .eq("lead_contract_id", contract.id).limit(1)
+              if (guarantorError) throw guarantorError
+              shouldNotify = !guarantors?.length
+            }
+            if (shouldNotify) {
               await notifyLeadOnce({
                 eventKey: "owner_conditions_completed:tenant:" + contract.id,
                 eventType: "owner_conditions_completed",
                 leadId: contract.tenant_lead_id,
                 entityType: "contract", entityId: contract.id,
                 title: "VERLO · El propietario completó sus condiciones",
-                body: "Tu alquiler está avanzando. Invitá a tu garante desde Mi VERLO para continuar.",
+                body: hasCaucion
+                  ? "El propietario completó las condiciones. Tu garantía se gestiona con PowerMarket; entrá a Mi VERLO para completar tus datos legales y seguir la preparación del contrato. No necesitás invitar un garante."
+                  : "Tu alquiler está avanzando. Invitá a tu garante desde Mi VERLO para continuar.",
                 url: "/mi-verlo",
               })
-            } catch (error) {
-              console.error("Closing handoff notification failed",error)
             }
+          } catch (error) {
+            console.error("Closing handoff notification failed", error)
           }
         }
         return reply({ ok: true, saved: true, finalized: finalize })

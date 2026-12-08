@@ -83,6 +83,8 @@ type ClosingData = {
       string
   }
 
+  caucion?: {status:string} | null
+
   contract_pricing: {
     amount: number
     original_amount: number
@@ -3399,7 +3401,7 @@ if (json.both_agreed) {
               />
               </div>
             )}
-            {!isOwner && secondDoubleOk &&
+            {!isOwner && secondDoubleOk && !data.caucion &&
               ["draft","generated"].includes(data.contract.status) &&
               !data.contract.tenant_agreed && !data.contract.owner_agreed && (
                 <div id="guarantor-invitation"><TenantGuarantorInviteForm token={token} onInvitationStatus={setHasInvitedGuarantor} /></div>

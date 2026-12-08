@@ -7,6 +7,9 @@ export type ClosingGuidanceInput = {
   ownerLegalComplete: boolean
   tenantLegalComplete: boolean
   ownerEconomicComplete: boolean
+  caucion: null | {
+    status: string
+  }
   guarantor: null | {
     status: string
     review_status: string
@@ -38,7 +41,11 @@ export function resolveClosingGuidance(s: ClosingGuidanceInput): ClosingGuidance
     g.review_status === "approved" && g.approved_revision === g.document_revision)
   const revision = g ? String(g.document_revision || 0) : "0"
   const ownerDone = s.ownerLegalComplete && s.ownerEconomicComplete
-  const allReady = ownerDone && s.tenantLegalComplete && guaranteeApproved
+  // These are mutually exclusive paths: a real PowerMarket application is
+  // NEVER an invitation to a personal guarantor.
+  const hasCaucion = Boolean(s.caucion)
+  const allReady = ownerDone && s.tenantLegalComplete &&
+    (hasCaucion || guaranteeApproved)
 
   if (s.contractStatus === "agreed" || (s.viewerAgreed && s.otherAgreed))
     return stage("closing:agreed", "¡Esta etapa está completa!",
@@ -53,6 +60,42 @@ export function resolveClosingGuidance(s: ClosingGuidanceInput): ClosingGuidance
     return stage("closing:contract_ready", "El contrato está listo para revisar",
       "Ya está disponible el documento de esta operación. Revisá las condiciones antes de confirmarlo.",
       s.role, "Revisar contrato")
+  }
+
+  if (hasCaucion) {
+    const eligible = ["prequalified", "alternative_offered"].includes(s.caucion!.status)
+    if (s.role === "owner") {
+      if (!ownerDone)
+        return stage("closing:caucion:owner_conditions_pending",
+          "Completá las condiciones del alquiler",
+          "Podés guardar y finalizar las condiciones. Esta operación utiliza caución VERLO con PowerMarket, no garante personal.",
+          "owner", "Completar condiciones", false)
+      if (!s.tenantLegalComplete)
+        return stage("closing:caucion:owner_waiting_tenant_legal",
+          "¡Tu parte está completa!",
+          "Guardamos tus condiciones. El inquilino debe completar los datos legales antes de generar el contrato. La caución se gestiona con PowerMarket.",
+          "tenant", null)
+      if (!eligible)
+        return stage("closing:caucion:owner_waiting_prequalification",
+          "Condiciones guardadas",
+          "La caución con PowerMarket todavía necesita precalificación vigente antes de generar el contrato. No hace falta un garante personal.",
+          "tenant", null)
+      return stage("closing:caucion:ready_to_generate",
+        "¡Ya podés generar el contrato!",
+        "Las condiciones y los datos legales están completos. Generá el contrato para compartirlo con PowerMarket desde el módulo privado; PowerMarket gestiona la póliza y confirma el pago antes de habilitar las firmas.",
+        "owner", "Generar contrato")
+    }
+    if (!s.tenantLegalComplete)
+      return stage("closing:caucion:tenant_legal_pending",
+        "Completá tus datos legales",
+        "Tu garantía es caución VERLO con PowerMarket. Completá tus datos legales para preparar el contrato, sin invitar a un garante personal.",
+        "tenant", "Completar mis datos", ownerDone)
+    return stage(ownerDone ? "closing:caucion:tenant_waiting_contract" : "closing:caucion:tenant_waiting_owner",
+      ownerDone ? "El propietario completó sus condiciones" : "Tu caución está en trámite",
+      ownerDone
+        ? "Tus datos legales están completos. El propietario debe generar el contrato para que PowerMarket lo consulte y gestione la póliza. Te avisaremos cuando corresponda avanzar."
+        : "Tu solicitud de caución se gestiona con PowerMarket. El propietario debe completar las condiciones del alquiler. No necesitás invitar a un garante.",
+      "owner", null, ownerDone)
   }
 
   if (s.role === "owner") {

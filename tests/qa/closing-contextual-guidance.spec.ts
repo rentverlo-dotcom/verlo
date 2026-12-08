@@ -9,7 +9,7 @@ const base: ClosingGuidanceInput = {
   role:"owner", contractStatus:"draft", generated:false,
   viewerAgreed:false, otherAgreed:false,
   ownerLegalComplete:false, tenantLegalComplete:false,
-  ownerEconomicComplete:false, guarantor:null,
+  ownerEconomicComplete:false, caucion:null, guarantor:null,
 }
 const salary = {
   status:"accepted", review_status:"submitted",
@@ -161,4 +161,57 @@ test("tenant's review contract action has a visible document target before other
   expect(page).toContain('id="closing-contract"')
   expect(page).toContain('target.scrollIntoView({behavior:"smooth",block:"start"})')
   expect(page).toContain('void load(false).then(')
+})
+
+test("all caucion applicants bypass personal guarantor and follow PowerMarket steps", () => {
+  const caucion = {status:"prequalified"}
+  const ownerPending=resolveClosingGuidance({...base,caucion})
+  expect(ownerPending.action).toBe("Completar condiciones")
+  expect(ownerPending.message).not.toContain("invitar a")
+
+  const ownerWaiting=resolveClosingGuidance({...base,caucion,
+    ownerLegalComplete:true,ownerEconomicComplete:true})
+  expect(ownerWaiting.key).toBe("closing:caucion:owner_waiting_tenant_legal")
+  expect(ownerWaiting.actor).toBe("tenant")
+  expect(ownerWaiting.message).not.toContain("garante personal")
+
+  const ready=resolveClosingGuidance({...base,caucion,
+    ownerLegalComplete:true,ownerEconomicComplete:true,tenantLegalComplete:true})
+  expect(ready.action).toBe("Generar contrato")
+  expect(ready.message).toContain("PowerMarket")
+
+  const tenant=resolveClosingGuidance({...base,role:"tenant",caucion,
+    ownerLegalComplete:true,ownerEconomicComplete:true,tenantLegalComplete:false})
+  expect(tenant.action).toBe("Completar mis datos")
+  expect(tenant.action).not.toBe("Invitar garante")
+
+  const tenantReady=resolveClosingGuidance({...base,role:"tenant",caucion,
+    ownerLegalComplete:true,ownerEconomicComplete:true,tenantLegalComplete:true})
+  expect(tenantReady.action).toBeNull()
+  expect(tenantReady.message).toContain("PowerMarket")
+})
+
+test("non-prequalified caucion never unlocks contract, generated contract keeps its stage", () => {
+  const pending=resolveClosingGuidance({...base,caucion:{status:"under_review"},
+    ownerLegalComplete:true,ownerEconomicComplete:true,tenantLegalComplete:true})
+  expect(pending.action).toBeNull()
+  const generated=resolveClosingGuidance({...base,caucion:{status:"prequalified"},
+    generated:true,contractStatus:"generated"})
+  expect(generated.action).toBe("Revisar contrato")
+  const guarantor=resolveClosingGuidance({...base,caucion:null,guarantor:approved,
+    ownerLegalComplete:true,ownerEconomicComplete:true,tenantLegalComplete:true})
+  expect(guarantor.action).toBe("Generar contrato")
+})
+
+test("notification and invitation endpoints use real insurance selection", () => {
+  const draft=readFileSync("app/api/closing-economic-draft/route.ts","utf8")
+  const guidance=readFileSync("app/api/closing-guidance/route.ts","utf8")
+  const page=readFileSync("app/cierre/[token]/page.tsx","utf8")
+  const invite=readFileSync("app/api/closing-guarantor-invite/route.ts","utf8")
+  expect(draft).toContain('from("caucion_applications")')
+  expect(draft).toContain("hasCaucion")
+  expect(draft).toContain("owner_conditions_completed:tenant:")
+  expect(guidance).toContain('from("caucion_applications")')
+  expect(page).toContain("!data.caucion")
+  expect(invite).toContain("if(record.hasCaucion)")
 })
