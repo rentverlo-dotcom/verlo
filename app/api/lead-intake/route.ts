@@ -1803,27 +1803,6 @@ function getNeighborhoodCompatibility({
   }
 
 
-  // Preserve exact matches between old name-based leads and the canonical
-  // Georef keys introduced by the national selector. Never equate two places
-  // from explicitly different provinces.
-  const comparableName = (place: NeighborhoodLocation) =>
-    normalizeText(place.locality_name ||
-      (place.neighborhood_slug.startsWith("ar:") ? "" : place.neighborhood_slug))
-  const ownerName = comparableName(ownerLocation)
-  if (ownerName) {
-    for (const candidate of tenantLocations) {
-      if (candidate.province_id && ownerLocation.province_id &&
-          candidate.province_id !== ownerLocation.province_id) continue
-      if (comparableName(candidate) === ownerName) {
-        return {
-          ok: true,
-          type: "exact",
-          matchedTenantNeighborhood: candidate.neighborhood_slug,
-          distanceKm: 0,
-        }
-      }
-    }
-  }
   let nearest:
     {
       location:
