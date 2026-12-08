@@ -1708,6 +1708,12 @@ export async function GET(
               match.reasons,
 
             counterpart,
+            visit_counterpart_first_name: match.ready_to_connect_at
+              ? clean(counterpart?.full_name).split(/\s+/)[0] || null
+              : null,
+            visit_monthly_rent: match.ready_to_connect_at
+              ? Number((leads.find(l=>l.id===match.owner_lead_id) || counterpartMap.get(match.owner_lead_id))?.approx_price_number || 0) || null
+              : null,
 
             caucion_prequalification: role === "owner" && ["prequalified","alternative_offered"].includes(caucionByTenant.get(match.tenant_lead_id) || "")
               ? caucionByTenant.get(match.tenant_lead_id) : null,
