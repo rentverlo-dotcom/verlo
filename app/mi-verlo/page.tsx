@@ -2286,7 +2286,7 @@ function MatchCard({
         )}
       </h3>
 
-      {item.interest.ready && !item.contract && !item.rental &&
+      {item.interest.ready && (!item.contract || item.contract.status === "draft") && !item.rental &&
         item.post_visit.tenant !== "yes" && item.post_visit.owner !== "yes" && (
           <VisitMomentSavings
             counterpartName={item.visit_counterpart_first_name}
