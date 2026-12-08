@@ -1,4 +1,5 @@
 import { sortGeorefApi } from "@/lib/georef/spanish-sort"
+import nationalFallback from "@/lib/georef/national-fallback.json"
 import { NextResponse } from "next/server"
 
 export const runtime = "nodejs"
@@ -9,7 +10,7 @@ const BASE = "https://apis.datos.gob.ar/georef/api/"
 async function queryGeoref(endpoint: string, provinceId: string) {
   const params = new URLSearchParams({ provincia: provinceId, max: "5000" })
   const res = await fetch(BASE + endpoint + "?" + params, {
-    signal: AbortSignal.timeout(12000),
+    signal: AbortSignal.timeout(4500),
     next: { revalidate: 3600 },
   })
   if (!res.ok) throw new Error("georef_" + endpoint + "_" + res.status)
@@ -58,10 +59,16 @@ export async function GET(req: Request) {
       })
     }
 
-    // Both catalogues returned no entries or failed: tell the client instead
-    // of displaying a blank selector that looks like a user error.
-    return NextResponse.json({ error: "No se pudieron cargar las divisiones de esta provincia", municipios: [] }, { status:503 })
+    // National census-based fallback: keep intake usable during Georef outages.
+    const backup = nationalFallback.departments
+      .filter(unit => unit.province === provinceId)
+      .map(unit => ({ id: "dept:" + unit.id, nombre: unit.name }))
+    if (backup.length) return NextResponse.json({ municipios: sortGeorefApi(backup), source: "national-fallback" })
+    return NextResponse.json({ error: "Sin divisiones verificadas para la provincia", municipios: [] }, {status:503})
   } catch {
+    const backup = nationalFallback.departments.filter(unit => unit.province === provinceId)
+      .map(unit => ({ id: "dept:" + unit.id, nombre: unit.name }))
+    if (backup.length) return NextResponse.json({ municipios: sortGeorefApi(backup), source: "national-fallback" })
     return NextResponse.json({ error: "Servicio de localidades no disponible", municipios: [] }, {status:503})
   }
 }
