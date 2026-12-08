@@ -10,6 +10,9 @@ export async function POST(req:NextRequest){
   const leadId=verifyCaucionLead(String(body?.access||""))
   if(!leadId)return NextResponse.json({error:"Enlace inválido o vencido"},{status:401})
   const rent=Number(body?.rent), expenses=Number(body?.expenses),income=Number(body?.income),months=Number(body?.months),coIncome=body?.coIncome==null||body?.coIncome===""?null:Number(body.coIncome)
+  const cuitCuil=String(body?.cuit_cuil||"").replace(/\D/g,"")
+  // Argentina CUIT/CUIL: 11 digits with modulo-11 check digit.
+  const validCuitCuil=(()=>{if(!/^\d{11}$/.test(cuitCuil))return false;const weights=[5,4,3,2,7,6,5,4,3,2];const sum=weights.reduce((n,w,i)=>n+w*Number(cuitCuil[i]),0);const remainder=11-sum%11;return (remainder===11?0:remainder===10?-1:remainder)===Number(cuitCuil[10])})()
   const employment=String(body?.employment||"")
   const hasCo=body?.hasCo===true
   if(![rent,expenses,income,months].every(Number.isFinite)||rent<=0||expenses<0||income<0||!Number.isInteger(months)||months<1||months>120||!["salary_receipt","monotributo","self_employed","other_formal","none"].includes(employment)||hasCo&&(!Number.isFinite(coIncome)||coIncome<0)||coIncome!==null&&(!Number.isFinite(coIncome)||coIncome<0)||body?.consent!==true)
@@ -22,8 +25,9 @@ export async function POST(req:NextRequest){
   const {data:existing,error:lookupError}=await db.from("caucion_applications").select("id").eq("tenant_lead_id",leadId).limit(1)
   if(lookupError)throw lookupError
   if(existing?.length)return NextResponse.json({ok:true,already_submitted:true,application_id:existing[0].id})
+  if(!validCuitCuil)return NextResponse.json({error:"Ingresá un CUIT/CUIL válido de 11 dígitos"},{status:400})
   const {data,error}=await db.from("caucion_applications").insert({
-   tenant_lead_id:leadId,requested_rent_ars:rent,estimated_expenses_ars:expenses,duration_months:months,monthly_income_ars:income,
+   tenant_lead_id:leadId,cuit_cuil:cuitCuil,requested_rent_ars:rent,estimated_expenses_ars:expenses,duration_months:months,monthly_income_ars:income,
    employment_type:employment,has_co_tenant:hasCo,co_tenant_income_ars:hasCo?coIncome:null,
    status:"submitted",submitted_at:new Date().toISOString(),consent_at:new Date().toISOString(),consent_version:"powermarket-v1"
   }).select("id").single()
