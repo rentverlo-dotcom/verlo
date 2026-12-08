@@ -1,6 +1,7 @@
 
 import { NextRequest, NextResponse } from "next/server"
 import { createClient } from "@supabase/supabase-js"
+import { dispatchPowerMarketNotifications } from "@/lib/powermarket/dispatch-notifications"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -402,6 +403,10 @@ export async function PATCH(request: NextRequest) {
         { status: 500 }
       )
     }
+
+    // Database state and audit event are committed before any delivery.
+    // Notification failure never rolls back or repeats an operator decision.
+    if (current.status !== status) dispatchPowerMarketNotifications()
 
     return NextResponse.json({
       ok: true,
