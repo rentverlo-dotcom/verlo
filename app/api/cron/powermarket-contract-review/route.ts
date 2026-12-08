@@ -63,7 +63,7 @@ async function reconcile(req: NextRequest) {
       console.error("Caucion reconciliation unexpected error", cause)
     }
   }
-  return NextResponse.json({ ok: !outcomes.failed && !outcomes.contract_lookup_failed, processed: (applications ?? []).length, outcomes })
+  return NextResponse.json({ ok: !outcomes.failed && !outcomes.contract_lookup_failed && !outcomes.missing_or_ambiguous_contract, processed: (applications ?? []).length, outcomes })
 }
 
 export const GET = reconcile
