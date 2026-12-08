@@ -15,6 +15,7 @@ import {
 } from "@/lib/supabase/client"
 
 import VerloBrand from "@/components/VerloBrand"
+import VisitMomentSavings from "@/components/VisitMomentSavings"
 import { trackPostHog } from "@/lib/posthog-client"
 
 import PushSubscribeButton from "@/components/PushSubscribeButton"
@@ -89,6 +90,8 @@ type MatchMedia = {
 }
 
 type MatchItem = {
+  visit_counterpart_first_name?: string | null
+  visit_monthly_rent?: number | null
   caucion_prequalification?: "prequalified" | "alternative_offered" | null
   id: string
   role: Role
@@ -2282,6 +2285,15 @@ function MatchCard({
           item
         )}
       </h3>
+
+      {item.interest.ready && !item.contract && !item.rental &&
+        item.post_visit.tenant !== "yes" && item.post_visit.owner !== "yes" && (
+          <VisitMomentSavings
+            counterpartName={item.visit_counterpart_first_name}
+            monthlyRent={item.visit_monthly_rent}
+            compact
+          />
+      )}
 
       {!isTenant && item.caucion_prequalification && (
         <p style={{padding:"10px 14px",borderRadius:12,background:"#eff6ff",color:"#1e40af",fontSize:13,fontWeight:800,margin:"12px 0"}}>
