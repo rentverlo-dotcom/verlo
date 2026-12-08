@@ -24,6 +24,7 @@ type MatchStage =
   | "closed"
 
 type CandidateItem = {
+  caucion_prequalification?: "prequalified" | "alternative_offered" | null
   match: {
     id: string
     score: number
@@ -1084,6 +1085,16 @@ function CandidateCard({
       <MatchStatus
         match={match}
       />
+      {candidate.caucion_prequalification && (
+        <p style={{margin:"12px 0",padding:"10px 14px",borderRadius:12,background:"#eff6ff",color:"#1e40af",fontWeight:800,fontSize:13}}>
+          {candidate.caucion_prequalification === "prequalified"
+            ? "Seguro de caución: inquilino precalificado"
+            : "Seguro de caución: monto alternativo ofrecido"}
+          <span style={{display:"block",fontWeight:500,fontSize:12,marginTop:4}}>
+            La precalificación no implica póliza emitida ni pagada.
+          </span>
+        </p>
+      )}
 
       <div className="facts">
         <Fact
