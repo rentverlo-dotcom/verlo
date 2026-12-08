@@ -1,6 +1,7 @@
 import { signaturaEnvironment } from "@/lib/signatura/availability"
 import {loadApprovedAnnexes,annexManifest,annexDescription,type AnnexMeta} from "@/lib/contracts/guarantor-annexes"
 import { resolveVerifiedTenantDni } from "@/lib/signatura/verified-tenant-document"
+import { propertyZoneMismatch } from "@/lib/contracts/property-location"
 import {
   NextRequest,
   NextResponse,
@@ -1498,7 +1499,8 @@ export async function POST(
           phone_normalized,
           property_type,
           property_rooms,
-          accepted_guarantee_types
+          accepted_guarantee_types,
+          zone
         `)
         .in(
           "id",
@@ -1859,6 +1861,9 @@ export async function POST(
         }
       )
     }
+
+    const locationError=propertyZoneMismatch(owner.zone,propertyCity,propertyProvince)
+    if(locationError) return NextResponse.json({ok:false,error:locationError},{status:409})
 
     const propertyAddress =
       joinAddressParts(

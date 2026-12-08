@@ -15,9 +15,16 @@ export async function resolveVerifiedTenantDni(
   const email = tenantEmail.trim().toLowerCase()
   if (!email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return null
 
+  // Verified account identity is keyed by auth.users.id, not by the optional
+  // legacy tenant_email field. Resolve only an independently verified auth
+  // email through the service-role-only, non-public SQL lookup.
+  const { data: authUserId, error: identityError } = await db
+    .rpc("verlo_identity_auth_user_for_email", { p_email: email })
+  if (identityError) throw new Error("identity_auth_lookup_unavailable")
+  if (typeof authUserId !== "string") return null
   const { data: bindings, error } = await db.from("signatura_tenant_identity_bindings")
     .select("tenant_user_id,signatura_document_id,signatura_signature_id,verification_status,verified_document_number")
-    .eq("tenant_email", email).eq("verification_status", "verified").limit(2)
+    .eq("tenant_user_id", authUserId).eq("verification_status", "verified").limit(2)
   if (error) throw new Error("identity_lookup_unavailable")
   if (!bindings || bindings.length !== 1) return null
   const binding = bindings[0]

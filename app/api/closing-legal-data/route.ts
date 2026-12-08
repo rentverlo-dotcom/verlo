@@ -7,6 +7,7 @@ import {
   createClient,
 } from "@supabase/supabase-js"
 import { resolveVerifiedTenantDni } from "@/lib/signatura/verified-tenant-document"
+import { propertyZoneMismatch } from "@/lib/contracts/property-location"
 import { tenantLegalTermsComplete } from "@/lib/contracts/closing-guidance"
 import { notifyLeadOnce } from "@/lib/lead-notifications"
 
@@ -1015,6 +1016,15 @@ export async function POST(
           }
         )
       }
+
+      // The published zone is general; the exact address is separately
+      // supplied and must be coherent. No manual location confirmation can
+      // override a contradictory province.
+      const {data:ownerListing,error:ownerListingError}=await supabase
+        .from("lead_intake").select("zone").eq("id",contract.owner_lead_id).single()
+      if(ownerListingError || !ownerListing) throw new Error("No pudimos verificar la zona publicada.")
+      const locationError=propertyZoneMismatch(ownerListing.zone,propertyCity,propertyProvince)
+      if(locationError) return NextResponse.json({ok:false,error:locationError},{status:409})
 
       nextTerms
         .property_street =

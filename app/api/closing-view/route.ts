@@ -12,6 +12,7 @@ import {
 } from "@/lib/r2"
 import { getVerloContractPricing } from "@/lib/payments/caucion-contract-discount"
 import { resolveVerifiedTenantDni } from "@/lib/signatura/verified-tenant-document"
+import { propertyZoneMismatch } from "@/lib/contracts/property-location"
 
 export const runtime =
   "nodejs"
@@ -1523,8 +1524,9 @@ export async function GET(
           .country
       )
 
+    const propertyLocationError=propertyZoneMismatch(owner.zone,propertyLegal.city,propertyLegal.province)
     const propertyLegalComplete =
-      Boolean(
+      !propertyLocationError && Boolean(
         propertyLegal
           .street &&
         propertyLegal
@@ -1878,6 +1880,7 @@ const reviewAssetsReady =
 
         property:
           propertyLegal,
+        property_location_warning:propertyLocationError,
 
         furnishing,
 
