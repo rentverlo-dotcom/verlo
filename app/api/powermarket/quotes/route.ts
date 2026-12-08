@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server"
 import { dispatchPowerMarketNotifications } from "@/lib/powermarket/dispatch-notifications"
+import { dispatchPowerMarketNotifications } from "@/lib/powermarket/dispatch-notifications"
 import { createClient } from "@supabase/supabase-js"
 
 export const runtime = "nodejs"
@@ -106,6 +107,7 @@ export async function PATCH(request: NextRequest) {
       .select("id,status").maybeSingle()
     if (updateError) throw updateError
     if (!offered) return NextResponse.json({ error: "La cotización cambió. Actualizá la ficha." }, { status: 409 })
+    dispatchPowerMarketNotifications()
     dispatchPowerMarketNotifications()
     return NextResponse.json({ ok: true, quote: offered }, { headers: { "Cache-Control": "no-store" } })
   } catch (error) {
