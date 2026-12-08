@@ -1678,6 +1678,20 @@ const reviewAssetsReady =
     // 17. RESPONSE
     // =========================================================
 
+    // Both contract parties can see the status of a caucion application,
+    // never the private applicant documents or underwriting details.
+    const {data:insuranceApplications,error:insuranceError}=await supabase
+      .from("caucion_applications").select("id,status,decision_expires_at")
+      .eq("tenant_lead_id",contract.tenant_lead_id)
+      .not("status","in","(draft,withdrawn,expired)")
+      .order("created_at",{ascending:false}).limit(2)
+    if(insuranceError) throw insuranceError
+    const insurance = insuranceApplications?.length === 1 ? insuranceApplications[0] : null
+    const caucionStatus = insurance
+      ? insurance.decision_expires_at && Date.parse(insurance.decision_expires_at) <= Date.now()
+        ? "expired" : insurance.status
+      : null
+
     // Only the validated tenant sees contract pricing; owners never pay the fee.
     const contractPricing = accessToken.role === "tenant"
       ? await getVerloContractPricing(supabase, contract.id, contract.tenant_lead_id)
@@ -1687,6 +1701,7 @@ const reviewAssetsReady =
       ok: true,
 
       contract_pricing: contractPricing,
+      caucion: caucionStatus ? {status:caucionStatus} : null,
 
       viewer: {
         role:
