@@ -77,6 +77,12 @@ const powermarketCopy: Record<string, [string, string]> = {
 
 // Partner events sent to owners must never claim the owner paid the premium.
 const powermarketOwnerCopy: Record<string, [string, string]> = {
+  application_prequalified: ["Un candidato obtuvo precalificación de caución", "Un inquilino con el que tenés un match fue precalificado. Revisá el estado en Mi VERLO. Esto no implica póliza emitida ni pagada."],
+  application_alternative_offered: ["Un candidato tiene una alternativa de caución", "Un inquilino con el que tenés un match recibió una alternativa de caución. Consultá los próximos pasos en Mi VERLO."],
+  application_under_review: ["La caución de un candidato está en evaluación", "Un inquilino con el que tenés un match tiene su solicitud en evaluación. Podés ver las novedades en Mi VERLO."],
+  application_more_info_required: ["Un candidato debe completar su caución", "Un inquilino con el que tenés un match debe aportar información para continuar con su caución. Revisá Mi VERLO."],
+  application_not_eligible: ["Novedad sobre caución de un candidato", "Cambió el estado de caución de un inquilino con el que tenés un match. Consultá Mi VERLO."],
+  application_expired: ["Venció la precalificación de un candidato", "La precalificación de un inquilino con el que tenés un match venció. Consultá Mi VERLO."],
   review_pending: ["Contrato en revisión", "El contrato de tu alquiler está en revisión."],
   review_changes_requested: ["Hay observaciones sobre el contrato", "Se solicitaron correcciones al contrato de tu alquiler."],
   review_approved: ["Revisión contractual aprobada", "La versión revisada del contrato fue aprobada."],
