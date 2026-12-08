@@ -63,7 +63,7 @@ export default function MySignaturaIdentityStatus() {
         if (!verifiedAlreadyObserved.current) {
           verifiedAlreadyObserved.current = true
           trackPostHog("identity_verification_state_observed", {
-            area: "tradicionales", role: "tenant", provider: "signatura", state: "verified",
+            area: "mi-verlo", provider: "signatura", state: "verified",
           })
         }
       }
@@ -97,7 +97,7 @@ export default function MySignaturaIdentityStatus() {
       if (!response.ok || !result?.ok) {
         throw new Error("Todavía no está disponible tu enlace de validación.")
       }
-      trackPostHog("identity_verification_resumed", {area: "tradicionales", role: "tenant", provider: "signatura"})
+      trackPostHog("identity_verification_resumed", {area: "mi-verlo", provider: "signatura"})
       openSigningSession(result.signing_url)
     } catch (error) {
       setOpenError(error instanceof Error ? error.message : "No pudimos abrir la validación.")
@@ -127,7 +127,7 @@ export default function MySignaturaIdentityStatus() {
         throw new Error("No pudimos iniciar la declaración. Revisaremos el intento antes de repetirlo.")
       }
       trackPostHog("identity_verification_initiated", {
-        area: "tradicionales", role: "tenant", provider: "signatura",
+        area: "mi-verlo", provider: "signatura",
         created: result.created === true,
       })
       const nextStatus: Status = result.status === "verified" ? "verified" : "pending"
@@ -166,11 +166,11 @@ export default function MySignaturaIdentityStatus() {
       color: verified ? "#1e3a8a" : "#374151",
     }} aria-label="Estado de identidad VERLO">
       <strong style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
-        <span aria-hidden="true">{verified ? "✓" : "○"}</span>
+        <span aria-hidden="true" style={{display:"inline-flex",alignItems:"center",justifyContent:"center",width:22,height:22,borderRadius:"50%",background:verified?"#2563eb":"#e5e7eb",color:verified?"#fff":"#374151",fontSize:15,fontWeight:900}}>{verified ? "✓" : "○"}</span>
         {verified ? "Identidad verificada" : "Identidad VERLO"}
       </strong>
       <p style={{ margin: "6px 0 0", fontSize: 14 }}>
-        {verified ? "Tu identidad está verificada para solicitar visitas."
+        {verified ? "Tu identidad está verificada en VERLO y se reconoce cuando participás como inquilino, propietario o garante."
           : status === "pending" ? "Tu verificación de identidad está pendiente."
           : status === "failed" ? "No se pudo completar la verificación de identidad."
           : "Todavía no activaste tu identidad VERLO."}
