@@ -567,6 +567,22 @@ export async function GET(
         )
       )
 
+    // Caucion is per tenant, not per match. Reuse the latest decision for
+    // every authorized owner match; never disclose private financial data.
+    const { data: caucionRows, error: caucionError } = await supabase
+      .from("caucion_applications")
+      .select("tenant_lead_id,status,decision_expires_at,created_at")
+      .in("tenant_lead_id", tenantLeadIds)
+      .neq("status","draft")
+      .order("created_at",{ascending:false})
+    if (caucionError) throw caucionError
+    const caucionByTenant = new Map<string,string>()
+    for (const row of caucionRows || []) {
+      if (caucionByTenant.has(row.tenant_lead_id)) continue
+      const expired = row.decision_expires_at && new Date(row.decision_expires_at).getTime() <= Date.now()
+      caucionByTenant.set(row.tenant_lead_id, expired ? "expired" : row.status)
+    }
+
     // =========================================================
     // 6. VERIFICACIONES
     //
@@ -982,6 +998,8 @@ export async function GET(
   ) || "Candidato"
 
             return {
+              caucion_prequalification: ["prequalified","alternative_offered"].includes(caucionByTenant.get(match.tenant_lead_id) || "")
+                ? caucionByTenant.get(match.tenant_lead_id) : null,
               match: {
                 id:
                   match.id,
