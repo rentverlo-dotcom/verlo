@@ -195,9 +195,10 @@ export default function PushSubscribeButton({
       )
     }
 
-    return Boolean(
-      result.active
-    )
+    return {
+      active: Boolean(result.active),
+      revoked: Boolean(result.revoked),
+    }
   }
 
   async function registerSubscription(
@@ -279,241 +280,80 @@ export default function PushSubscribeButton({
       })
   }
 
+  // The user has already granted browser permission. Reconcile this exact
+  // authenticated Mi VERLO lead instead of blindly trusting stale localStorage.
+  // Keep a live endpoint when possible; replace only provider-revoked endpoints.
+  async function ensureCurrentSubscription() {
+    const registration = await getRegistration()
+    let subscription = await registration.pushManager.getSubscription()
+    if (!subscription) {
+      subscription = await createSubscription(registration)
+      await registerSubscription(subscription)
+    } else {
+      const backend = await getBackendStatus(subscription)
+      if (!backend.active) {
+        if (backend.revoked) {
+          await subscription.unsubscribe()
+          subscription = await createSubscription(registration)
+        }
+        await registerSubscription(subscription)
+      }
+    }
+    savePushIdentity(leadId, role)
+  }
+
   async function activatePush() {
     try {
-      setStatus(
-        'loading'
-      )
-
-      if (
-        !(
-          'Notification'
-          in window
-        )
-      ) {
-        throw new Error(
-          'Este navegador no soporta notificaciones.'
-        )
+      setStatus('loading')
+      if (!('Notification' in window)) {
+        throw new Error('Este navegador no soporta notificaciones.')
       }
-
-      const permission =
-        await Notification
-          .requestPermission()
-
-      if (
-        permission !==
-        'granted'
-      ) {
-        throw new Error(
-          'No se habilitaron las notificaciones.'
-        )
+      const permission = await Notification.requestPermission()
+      if (permission !== 'granted') {
+        throw new Error('No se habilitaron las notificaciones.')
       }
-
-      savePushIdentity(
-        leadId,
-        role
-      )
-
-      const registration =
-        await getRegistration()
-
-      let subscription =
-        await registration
-          .pushManager
-          .getSubscription()
-
-      if (
-        subscription
-      ) {
-        const active =
-          await getBackendStatus(
-            subscription
-          )
-
-        if (
-          !active
-        ) {
-          await subscription
-            .unsubscribe()
-
-          subscription =
-            await createSubscription(
-              registration
-            )
-        }
-      } else {
-        subscription =
-          await createSubscription(
-            registration
-          )
-      }
-
-      await registerSubscription(
-        subscription
-      )
-
-      setStatus(
-        'success'
-      )
-    } catch (
-      error
-    ) {
-      console.error(
-        'push activation error:',
-        error
-      )
-
-      setStatus(
-        'error'
-      )
+      await ensureCurrentSubscription()
+      setStatus('success')
+    } catch (error) {
+      console.error('push activation error:', error)
+      setStatus('error')
     }
   }
 
-  useEffect(
-    () => {
-      let cancelled =
-        false
-
-      async function checkPush() {
-        try {
-          if (
-            typeof window ===
-              'undefined'
-          ) {
-            return
-          }
-
-          const iosLike =
-            /iphone|ipad|ipod/i.test(
-              window.navigator.userAgent
-            ) ||
-            (
-              window.navigator.platform ===
-                'MacIntel' &&
-              window.navigator.maxTouchPoints >
-                1
-            )
-
-          const standalone =
-            window.matchMedia(
-              '(display-mode: standalone)'
-            ).matches ||
-            (
-              window.navigator as Navigator & {
-                standalone?: boolean
-              }
-            ).standalone ===
-              true
-
-          if (
-            iosLike &&
-            !standalone
-          ) {
-            if (!cancelled) {
-              setStatus(
-                'install_required'
-              )
-            }
-            return
-          }
-
-          if (
-            !(
-              'Notification'
-              in window
-            ) ||
-            !(
-              'serviceWorker'
-              in navigator
-            ) ||
-            !(
-              'PushManager'
-              in window
-            )
-          ) {
-            if (!cancelled) {
-              setStatus(
-                'unsupported'
-              )
-            }
-            return
-          }
-
-          // IMPORTANTE:
-          // permiso del navegador != suscripción Verlo para este lead.
-          // Nunca registramos ni re-vinculamos automáticamente.
-          if (
-            Notification
-              .permission !==
-            'granted'
-          ) {
-            if (!cancelled) {
-              setStatus(
-                'idle'
-              )
-            }
-            return
-          }
-
-          const registration =
-            await getRegistration()
-
-          const subscription =
-            await registration
-              .pushManager
-              .getSubscription()
-
-          if (
-            !subscription
-          ) {
-            if (!cancelled) {
-              setStatus(
-                'idle'
-              )
-            }
-            return
-          }
-
-          const active =
-            await getBackendStatus(
-              subscription
-            )
-
-          if (!cancelled) {
-            setStatus(
-              active
-                ? 'success'
-                : 'idle'
-            )
-          }
-        } catch (
-          error
-        ) {
-          console.error(
-            'push status check error:',
-            error
-          )
-
-          if (!cancelled) {
-            setStatus(
-              'idle'
-            )
-          }
+  useEffect(() => {
+    let cancelled = false
+    async function checkAndRepairPush() {
+      try {
+        const iosLike = /iphone|ipad|ipod/i.test(window.navigator.userAgent) ||
+          (window.navigator.platform === 'MacIntel' && window.navigator.maxTouchPoints > 1)
+        const standalone = window.matchMedia('(display-mode: standalone)').matches ||
+          (window.navigator as Navigator & {standalone?: boolean}).standalone === true
+        if (iosLike && !standalone) {
+          if (!cancelled) setStatus('install_required')
+          return
         }
+        if (!('Notification' in window) || !('serviceWorker' in navigator) || !('PushManager' in window)) {
+          if (!cancelled) setStatus('unsupported')
+          return
+        }
+        // Never ask for notification permission in the background.
+        if (Notification.permission !== 'granted') {
+          if (!cancelled) setStatus('idle')
+          return
+        }
+        // Existing consent: repair revoked/missing subscriptions automatically
+        // for the CURRENT Mi VERLO account and role.
+        await ensureCurrentSubscription()
+        if (!cancelled) setStatus('success')
+      } catch (error) {
+        console.error('push subscription health check failed:', error)
+        // Network/backend errors are not lack of user consent.
+        if (!cancelled) setStatus('error')
       }
-
-      checkPush()
-
-      return () => {
-        cancelled =
-          true
-      }
-    },
-    [
-      leadId,
-      role,
-    ]
-  )
+    }
+    void checkAndRepairPush()
+    return () => { cancelled = true }
+  }, [leadId, role])
 
   return (
     <PushNotificationCTA
