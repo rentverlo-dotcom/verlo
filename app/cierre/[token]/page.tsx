@@ -14,6 +14,7 @@ import {
 } from "next/navigation"
 
 import VerloBrand from "@/components/VerloBrand"
+import VisitMomentSavings from "@/components/VisitMomentSavings"
 import TenantGuarantorInviteForm from "@/components/guarantors/TenantGuarantorInviteForm"
 import ClosingNextStep from "@/components/closing/ClosingNextStep"
 import {
@@ -4915,6 +4916,12 @@ if (json.both_agreed) {
             </article>
             )}
 
+            {!secondDoubleOk && data.match.ready_to_connect_at && (
+              <VisitMomentSavings
+                counterpartName={isOwner ? data.tenant.full_name : data.owner.full_name}
+                monthlyRent={data.contract.monthly_price || data.property.approx_price_number}
+              />
+            )}
             {!secondDoubleOk && (
             <article className="verlo-card no-print post-visit-card">
               <span className="card-kicker">
