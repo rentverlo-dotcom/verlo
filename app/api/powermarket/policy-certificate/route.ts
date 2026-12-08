@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server"
+import { dispatchPowerMarketNotifications } from "@/lib/powermarket/dispatch-notifications"
 import { createClient } from "@supabase/supabase-js"
 import { randomUUID } from "node:crypto"
 import { checkPowerMarketSigningApproval } from "@/lib/powermarket/signing-approval"
@@ -83,6 +84,7 @@ export async function POST(req: NextRequest) {
       payload:{policy_id:policyId,contract_id:contract.id,insurer_name:insurerName,policy_number:policyNumber}
     })
     if (eventError) console.error("Policy was issued, event audit insert failed",{code:eventError.code,policyId})
+    await dispatchPowerMarketNotifications({ table: "caucion_policies", id: updated.id, status: "issued" })
     return NextResponse.json({ok:true,policy:updated,certificate_available:true},{
       headers:{"Cache-Control":"no-store"}
     })

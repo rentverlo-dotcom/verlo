@@ -406,7 +406,7 @@ export async function PATCH(request: NextRequest) {
 
     // Database state and audit event are committed before any delivery.
     // Notification failure never rolls back or repeats an operator decision.
-    if (current.status !== status) dispatchPowerMarketNotifications()
+    if (current.status !== status) await dispatchPowerMarketNotifications({ table: "caucion_applications", id, status })
 
     return NextResponse.json({
       ok: true,

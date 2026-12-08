@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server"
+import { dispatchPowerMarketNotifications } from "@/lib/powermarket/dispatch-notifications"
 import { createClient } from "@supabase/supabase-js"
 import { enqueueVerloEmailSafely } from "@/lib/notifications/verlo-email-outbox"
 import { recordVerifiedCommercialEvent } from "@/lib/posthog-server"
@@ -125,6 +126,7 @@ export async function POST(req: NextRequest) {
     paymentReceiver: "powermarket",
   })
 
+  await dispatchPowerMarketNotifications({ table: "caucion_policies", id: policyId, status: "payment_confirmed" })
   return NextResponse.json({
     ok: true, operation: data, paid_to: "powermarket",
     payment_confirmed_by_partner: true, policy_issued: false,

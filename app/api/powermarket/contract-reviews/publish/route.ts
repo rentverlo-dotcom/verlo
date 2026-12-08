@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server"
+import { dispatchPowerMarketNotifications } from "@/lib/powermarket/dispatch-notifications"
 import { createHash, timingSafeEqual } from "node:crypto"
 import { createClient } from "@supabase/supabase-js"
 import { createCaucionContractPdf } from "@/lib/powermarket/contract-pdf"
@@ -44,6 +45,7 @@ export async function POST(req:NextRequest){
    p_pdf_sha256:pdfHash,p_private_key:storageKey,p_version:version
   })
   if(pe){console.error("Publish review failed",pe);return NextResponse.json({error:"No se registró la revisión; archivo no publicado"},{status:409})}
+  if (typeof id === "string") await dispatchPowerMarketNotifications({ table: "caucion_contract_reviews", id, status: "pending" })
   return NextResponse.json({ok:true,review_id:id,version,pdf_sha256:pdfHash})
  }catch(e){console.error("PowerMarket contract publication failed",e);return NextResponse.json({error:"No se pudo publicar el contrato"},{status:500})}
 }

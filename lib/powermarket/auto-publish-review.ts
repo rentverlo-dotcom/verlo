@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto"
 import type { SupabaseClient } from "@supabase/supabase-js"
 import { createCaucionContractPdf } from "./contract-pdf"
+import { dispatchPowerMarketNotifications } from "./dispatch-notifications"
 
 type Outcome = { status: "not_applicable" | "disabled" | "already_published" | "published" | "failed"; detail?: string }
 
@@ -42,7 +43,7 @@ export async function autoPublishPowerMarketReview(
     .upload(key, pdf, { upsert: false, contentType: "application/pdf" })
   if (uploadError) return { status: "failed", detail: "upload_failed" }
 
-  const { error: publicationError } = await db.rpc("caucion_publish_contract_review", {
+  const { data: reviewId, error: publicationError } = await db.rpc("caucion_publish_contract_review", {
     p_application_id: applicationId,
     p_contract_id: params.contractId,
     p_content_sha256: contentHash,
@@ -51,5 +52,6 @@ export async function autoPublishPowerMarketReview(
     p_version: version
   })
   if (publicationError) return { status: "failed", detail: "publication_failed" }
+  if (typeof reviewId === "string") await dispatchPowerMarketNotifications({ table: "caucion_contract_reviews", id: reviewId, status: "pending" })
   return { status: "published" }
 }

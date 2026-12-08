@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server"
+import { dispatchPowerMarketNotifications } from "@/lib/powermarket/dispatch-notifications"
 import { createClient } from "@supabase/supabase-js"
 import { checkPowerMarketCaucionEligibility } from "@/lib/powermarket/signing-approval"
 
@@ -81,6 +82,7 @@ export async function POST(req: NextRequest) {
       .insert({ application_id: application.id, quote_id: quote.id, lead_contract_id: contractId, status: "pending" })
       .select("id,status").single()
     if (insertError) throw insertError
+    await dispatchPowerMarketNotifications({ table: "caucion_policies", id: policy.id, status: "pending" })
     return NextResponse.json({ ok: true, policy, emitted: false, paid: false }, { status: 201 })
   } catch (error) {
     console.error("PowerMarket policy initialization failed", error)
@@ -128,6 +130,7 @@ export async function PATCH(req: NextRequest) {
       .eq("id", id).eq("status", policy.status).select("id,status").maybeSingle()
     if (error) throw error
     if (!updated) return NextResponse.json({ error: "El registro cambió. Volvé a consultar." }, { status: 409 })
+    await dispatchPowerMarketNotifications({ table: "caucion_policies", id: updated.id, status: next })
     return NextResponse.json({ ok: true, policy: updated, paid: false, emitted: false },
       { headers: { "Cache-Control": "no-store" } })
   } catch (error) {
