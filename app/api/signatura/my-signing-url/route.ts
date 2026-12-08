@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server"
-import { requireSignaturaTenant, getSignaturaBearer } from "@/lib/signatura/tenant-auth"
+import { requireSignaturaPerson, getSignaturaBearer } from "@/lib/signatura/tenant-auth"
 import { getSignaturaSigningUrl } from "@/lib/signatura/client"
 import { signaturaEnvironment } from "@/lib/signatura/availability"
 
@@ -16,7 +16,7 @@ export async function GET(request: NextRequest) {
   }
 
   const token = getSignaturaBearer(request)
-  const tenant = token ? await requireSignaturaTenant(token) : null
+  const tenant = token ? await requireSignaturaPerson(token) : null
   if (!tenant) return reply({ ok: false }, 403)
   const { user, db } = tenant
 
