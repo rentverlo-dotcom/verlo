@@ -36,39 +36,18 @@ export async function GET(req: Request) {
   const provinceId = /^\d{2}$/.test(provided) ? provided : provinces[provided]
   if (!provinceId) return NextResponse.json({ error: "Provincia inválida", municipios: [] }, {status:400})
 
-  try {
-    // In many provinces municipalities are present; in others the canonical
-    // unit containing a locality is a department. Don't hardcode 2-3 provinces.
-    const [towns, departments] = await Promise.allSettled([
-      queryGeoref("municipios", provinceId),
-      queryGeoref("departamentos", provinceId),
-    ])
-    const municipios = towns.status === "fulfilled" && Array.isArray(towns.value?.municipios)
-      ? towns.value.municipios : []
-    const departamentos = departments.status === "fulfilled" && Array.isArray(departments.value?.departamentos)
-      ? departments.value.departamentos : []
-
-    if (municipios.length) {
-      return NextResponse.json({ municipios: sortGeorefApi(municipios), source: "municipios" })
-    }
-    if (departamentos.length) {
-      return NextResponse.json({
-        municipios: sortGeorefApi(departamentos.map((d: {id: string | number; nombre: string}) =>
-          ({ id: "dept:" + String(d.id), nombre: d.nombre }))),
-        source: "departamentos",
-      })
-    }
-
-    // National census-based fallback: keep intake usable during Georef outages.
-    const backup = nationalFallback.departments
-      .filter(unit => unit.province === provinceId)
-      .map(unit => ({ id: "dept:" + unit.id, nombre: unit.name }))
-    if (backup.length) return NextResponse.json({ municipios: sortGeorefApi(backup), source: "national-fallback" })
-    return NextResponse.json({ error: "Sin divisiones verificadas para la provincia", municipios: [] }, {status:503})
-  } catch {
-    const backup = nationalFallback.departments.filter(unit => unit.province === provinceId)
-      .map(unit => ({ id: "dept:" + unit.id, nombre: unit.name }))
-    if (backup.length) return NextResponse.json({ municipios: sortGeorefApi(backup), source: "national-fallback" })
-    return NextResponse.json({ error: "Servicio de localidades no disponible", municipios: [] }, {status:503})
-  }
+  // National offline catalogue is the canonical selector source. Both selectors
+  // now receive the same department IDs regardless of external API outages.
+  // CABA continues to use actual named barrios in the shared UI component.
+  const units = nationalFallback.departments
+    .filter(unit => unit.province === provinceId)
+    .map(unit => ({ id: "dept:" + unit.id, nombre: unit.name }))
+  if (units.length) return NextResponse.json({
+    municipios: sortGeorefApi(units),
+    source: "national-catalog",
+  }, { headers: { "Cache-Control": "public, max-age=300, s-maxage=86400" } })
+  return NextResponse.json({
+    error: "No hay divisiones verificadas para esta provincia",
+    municipios: [],
+  }, {status:503})
 }
