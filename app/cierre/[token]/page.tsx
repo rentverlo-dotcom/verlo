@@ -2131,7 +2131,9 @@ export default function ClosingPage() {
       event.preventDefault()
       return
     }
-    await saveLegalData(event, true)
+    // After the economics were finalized, correcting the property's
+    // legal address must not force the owner to finalize them again.
+    await saveLegalData(event, !Boolean(data?.contract.terms?.owner_economic_finalized_at))
   }
 
   async function saveLegalData(
@@ -3421,6 +3423,13 @@ if (json.both_agreed) {
                 <h2>La propiedad</h2>
                 <p>Fotos e información del inmueble de esta operación.</p>
                 <div className="property-summary-inline">
+              {isOwner && !contractLocked && !showLegalForm && (
+                <div className="no-print" style={{display:"flex",justifyContent:"flex-end",marginBottom:12}}>
+                  <button type="button" className="primary-button" onClick={openLegalForm}>
+                    EDITAR DIRECCIÓN DEL INMUEBLE
+                  </button>
+                </div>
+              )}
               {data.legal.property_location_warning && (
                 <div role="alert" className="form-error no-print">
                   <strong>Verificá la dirección del inmueble.</strong>
@@ -3854,9 +3863,11 @@ if (json.both_agreed) {
                   </p>
                 </div>
 
-                {!isOwner && !contractLocked && !showLegalForm && (
+                {!contractLocked && !showLegalForm && (
                   <button type="button" className="primary-button" onClick={openLegalForm}>
-                    {myLegalComplete ? "ACTUALIZAR MIS DATOS" : "COMPLETAR MIS DATOS"}
+                    {isOwner
+                      ? "EDITAR DATOS DEL CONTRATO"
+                      : myLegalComplete ? "ACTUALIZAR MIS DATOS" : "COMPLETAR MIS DATOS"}
                   </button>
                 )}
               </div>
@@ -3880,7 +3891,11 @@ if (json.both_agreed) {
                           continueOwnerToContract
                         }
                       >
-                        <p className="economic-stage-description">Paso 1 de 2 · Datos legales y del inmueble.</p>
+                        <p className="economic-stage-description">
+                          {data.contract.terms?.owner_economic_finalized_at
+                            ? "Edición de los datos legales y del inmueble. Las condiciones económicas finalizadas se conservan."
+                            : "Paso 1 de 2 · Datos legales y del inmueble."}
+                        </p>
                         <div className="edit-alert">
                           <strong>
                             Estos datos forman parte del contrato
@@ -4415,7 +4430,9 @@ if (json.both_agreed) {
                             className="primary-button"
                             disabled={savingLegal}
                           >
-                            {savingLegal ? "GUARDANDO..." : "CONTINUAR"}
+                            {savingLegal ? "GUARDANDO..." : data.contract.terms?.owner_economic_finalized_at
+                              ? "GUARDAR DATOS DEL CONTRATO"
+                              : "GUARDAR Y CONTINUAR"}
                           </button>
                         </div>
                       </form>
