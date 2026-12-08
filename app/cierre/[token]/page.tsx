@@ -3434,11 +3434,6 @@ if (json.both_agreed) {
                 <div role="alert" className="form-error no-print">
                   <strong>Verificá la dirección del inmueble.</strong>
                   <p>{data.legal.property_location_warning} La publicación indica {data.property.neighborhood || "una zona sin dirección exacta"}. No se puede generar el contrato con esta dirección.</p>
-                  {isOwner && !contractLocked && (
-                    <button type="button" className="primary-button" onClick={openLegalForm}>
-                      CORREGIR DIRECCIÓN DEL INMUEBLE
-                    </button>
-                  )}
                 </div>
               )}
               <h2>
