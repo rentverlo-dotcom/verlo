@@ -1,6 +1,7 @@
 'use client'
 
 import PushNotificationCTA from './PushNotificationCTA'
+import { supabase } from '@/lib/supabase/client'
 
 import {
   useEffect,
@@ -120,6 +121,37 @@ export default function PushSubscribeButton({
     useState<Status>(
       'checking'
     )
+
+  const [testing, setTesting] = useState(false)
+  const [testFeedback, setTestFeedback] = useState('')
+
+  async function sendDiagnosticPush() {
+    setTesting(true)
+    setTestFeedback('')
+    try {
+      if (role !== 'owner' || status !== 'success') throw new Error('Activá las notificaciones antes de probar.')
+      const registration = await getRegistration()
+      const subscription = await registration.pushManager.getSubscription()
+      if (!subscription) throw new Error('El dispositivo no tiene una suscripción activa.')
+      const { data: { session } } = await supabase.auth.getSession()
+      if (!session?.access_token) throw new Error('Iniciá sesión en Mi VERLO nuevamente.')
+      const response = await fetch('/api/push/owner-self-test', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: 'Bearer ' + session.access_token,
+        },
+        body: JSON.stringify({ lead_id: leadId, endpoint: subscription.endpoint }),
+      })
+      const result = await response.json().catch(() => null)
+      if (!response.ok || !result?.ok) throw new Error(result?.error || 'No se pudo comprobar el canal.')
+      setTestFeedback('Prueba enviada. Revisá si apareció una notificación en ESTE teléfono.')
+    } catch (error) {
+      setTestFeedback(error instanceof Error ? error.message : 'Falló la prueba técnica.')
+    } finally {
+      setTesting(false)
+    }
+  }
 
   async function getRegistration() {
     if (
@@ -356,9 +388,21 @@ export default function PushSubscribeButton({
   }, [leadId, role])
 
   return (
-    <PushNotificationCTA
-      status={status}
-      onActivate={activatePush}
-    />
+    <div style={{display:'flex',flexDirection:'column',gap:7,minWidth:0}}>
+      <PushNotificationCTA status={status} onActivate={activatePush} />
+      {role === 'owner' && status === 'success' && (
+        <button type="button" onClick={sendDiagnosticPush} disabled={testing}
+          style={{
+            border:'1px solid #050002', borderRadius:13, background:'#fff',
+            color:'#050002', fontWeight:750, padding:'9px 12px', fontSize:12,
+            cursor:testing?'wait':'pointer',
+          }}>
+          {testing ? 'Comprobando...' : 'Probar notificación en este dispositivo'}
+        </button>
+      )}
+      {testFeedback && <div role="status" aria-live="polite" style={{
+        color:'#050002',fontSize:12,lineHeight:1.4,maxWidth:320,
+      }}>{testFeedback}</div>}
+    </div>
   )
 }
