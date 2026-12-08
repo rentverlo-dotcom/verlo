@@ -98,6 +98,7 @@ export default function ArgentinaLocationSelector({
   const [selected, setSelected] = useState<LocationItem[]>([])
   const [loadingMunicipalities, setLoadingMunicipalities] = useState(false)
   const [loadingLocalities, setLoadingLocalities] = useState(false)
+  const [locationError, setLocationError] = useState("")
 
   const province = useMemo(
     () => ARG_PROVINCES.find((item) => item.id === provinceId) || null,
@@ -153,11 +154,12 @@ export default function ArgentinaLocationSelector({
   }, [seoLocation, municipalityId, localities])
 
   useEffect(() => {
+    let cancelled = false
     setMunicipalityId("")
     setLocalityId("")
     setMunicipalities([])
     setLocalities([])
-
+    setLocationError("")
     if (!provinceId || !province) return
 
     if (provinceId === "02") {
@@ -168,27 +170,39 @@ export default function ArgentinaLocationSelector({
     }
 
     setLoadingMunicipalities(true)
-    fetch(`/api/georef/municipios?provincia=${encodeURIComponent(province.name)}`)
-      .then((response) => response.json())
-      .then((data) => {
-        setMunicipalities(
-          sortGeorefNames((data.municipios || []).map((item: any) => ({
-            id: String(item.id),
-            name: item.nombre,
-          })))
-        )
+    const controller = new AbortController()
+    fetch(`/api/georef/municipios?provincia=${encodeURIComponent(province.id)}`, {
+      cache: "no-store",
+      signal: controller.signal,
+    })
+      .then(async response => {
+        const data = await response.json().catch(() => ({}))
+        if (!response.ok || !Array.isArray(data.municipios) || data.municipios.length === 0)
+          throw new Error("No pudimos cargar los municipios y departamentos. Volvé a elegir la provincia.")
+        return data
       })
-      .catch(() => setMunicipalities([]))
-      .finally(() => setLoadingMunicipalities(false))
+      .then(data => {
+        if (cancelled) return
+        setMunicipalities(sortGeorefNames(data.municipios.map((item: {id: string | number; nombre: string}) => ({
+          id: String(item.id),
+          name: item.nombre,
+        }))))
+      })
+      .catch(error => {
+        if (cancelled || error?.name === "AbortError") return
+        setMunicipalities([])
+        setLocationError(error instanceof Error ? error.message : "No pudimos cargar las localidades.")
+      })
+      .finally(() => { if (!cancelled) setLoadingMunicipalities(false) })
+    return () => { cancelled = true; controller.abort() }
   }, [provinceId])
 
   useEffect(() => {
+    let cancelled = false
     setLocalityId("")
-
-    if (!municipalityId) {
-      setLocalities([])
-      return
-    }
+    setLocalities([])
+    setLocationError("")
+    if (!municipalityId) return
 
     if (provinceId === "02" && municipalityId === CABA_MUNICIPALITY.id) {
       setLocalities(sortGeorefNames(CABA_BARRIOS))
@@ -196,26 +210,33 @@ export default function ArgentinaLocationSelector({
     }
 
     setLoadingLocalities(true)
-    fetch(`/api/georef/localidades?municipio=${encodeURIComponent(municipalityId)}`)
-      .then((response) => response.json())
-      .then((data) => {
-        setLocalities(
-          sortGeorefNames((data.localidades || []).map((item: any) => ({
-            id: String(item.id),
-            name: item.nombre,
-            latitude:
-              typeof item?.centroide?.lat === "number"
-                ? item.centroide.lat
-                : null,
-            longitude:
-              typeof item?.centroide?.lon === "number"
-                ? item.centroide.lon
-                : null,
-          })))
-        )
+    const controller = new AbortController()
+    fetch(`/api/georef/localidades?municipio=${encodeURIComponent(municipalityId)}`, {
+      cache: "no-store",
+      signal: controller.signal,
+    })
+      .then(async response => {
+        const data = await response.json().catch(() => ({}))
+        if (!response.ok || !Array.isArray(data.localidades) || data.localidades.length === 0)
+          throw new Error("No pudimos cargar las localidades. Volvé a elegir el municipio o departamento.")
+        return data
       })
-      .catch(() => setLocalities([]))
-      .finally(() => setLoadingLocalities(false))
+      .then(data => {
+        if (cancelled) return
+        setLocalities(sortGeorefNames(data.localidades.map((item: any) => ({
+          id: String(item.id),
+          name: item.nombre,
+          latitude: typeof item?.centroide?.lat === "number" ? item.centroide.lat : null,
+          longitude: typeof item?.centroide?.lon === "number" ? item.centroide.lon : null,
+        }))))
+      })
+      .catch(error => {
+        if (cancelled || error?.name === "AbortError") return
+        setLocalities([])
+        setLocationError(error instanceof Error ? error.message : "No pudimos cargar las localidades.")
+      })
+      .finally(() => { if (!cancelled) setLoadingLocalities(false) })
+    return () => { cancelled = true; controller.abort() }
   }, [municipalityId, provinceId])
 
   function buildCurrentLocation(): LocationItem | null {
@@ -341,6 +362,12 @@ export default function ArgentinaLocationSelector({
           <div />
         )}
       </div>
+
+      {locationError && (
+        <p role="alert" style={{ color: "#b91c1c", fontSize: 13, fontWeight: 700, marginTop: 8 }}>
+          {locationError}
+        </p>
+      )}
 
       {selected.length > 0 && (
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 10 }}>
