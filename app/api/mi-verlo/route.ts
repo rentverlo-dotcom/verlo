@@ -1550,6 +1550,25 @@ export async function GET(
         }
       )
 
+    // A tenant keeps the same prequalification across every authorized match.
+    // The owner receives only a public business status, never private finance data.
+    const caucionTenantIds = Array.from(new Set(visibleMatches.map(item => item.tenant_lead_id)))
+    const caucionByTenant = new Map<string,string>()
+    if (caucionTenantIds.length) {
+      const {data:caucionRows,error:caucionError} = await supabaseAdmin
+        .from("caucion_applications")
+        .select("tenant_lead_id,status,decision_expires_at,created_at")
+        .in("tenant_lead_id",caucionTenantIds)
+        .neq("status","draft")
+        .order("created_at",{ascending:false})
+      if(caucionError)throw caucionError
+      for(const row of caucionRows || []) {
+        if(caucionByTenant.has(row.tenant_lead_id))continue
+        const expired = row.decision_expires_at && new Date(row.decision_expires_at).getTime() <= Date.now()
+        caucionByTenant.set(row.tenant_lead_id,expired?"expired":row.status)
+      }
+    }
+
     const dashboardMatches =
       visibleMatches.map(
         (
@@ -1689,6 +1708,9 @@ export async function GET(
               match.reasons,
 
             counterpart,
+
+            caucion_prequalification: role === "owner" && ["prequalified","alternative_offered"].includes(caucionByTenant.get(match.tenant_lead_id) || "")
+              ? caucionByTenant.get(match.tenant_lead_id) : null,
 
             media:
               role ===
