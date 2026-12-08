@@ -15,7 +15,6 @@ export async function POST(req:NextRequest){
   const validCuitCuil=(()=>{if(!/^\d{11}$/.test(cuitCuil))return false;const weights=[5,4,3,2,7,6,5,4,3,2];const sum=weights.reduce((n,w,i)=>n+w*Number(cuitCuil[i]),0);const remainder=11-sum%11;return (remainder===11?0:remainder===10?-1:remainder)===Number(cuitCuil[10])})()
   const employment=String(body?.employment||"")
   const hasCo=body?.hasCo===true
-  if(!validCuitCuil)return NextResponse.json({error:"Ingresá un CUIT/CUIL válido de 11 dígitos"},{status:400})
   if(![rent,expenses,income,months].every(Number.isFinite)||rent<=0||expenses<0||income<0||!Number.isInteger(months)||months<1||months>120||!["salary_receipt","monotributo","self_employed","other_formal","none"].includes(employment)||hasCo&&(!Number.isFinite(coIncome)||coIncome<0)||coIncome!==null&&(!Number.isFinite(coIncome)||coIncome<0)||body?.consent!==true)
    return NextResponse.json({error:"Completá todos los datos y autorizá el tratamiento de la solicitud"},{status:400})
   const url=process.env.NEXT_PUBLIC_SUPABASE_URL,key=process.env.SUPABASE_SERVICE_ROLE_KEY
@@ -26,6 +25,7 @@ export async function POST(req:NextRequest){
   const {data:existing,error:lookupError}=await db.from("caucion_applications").select("id").eq("tenant_lead_id",leadId).limit(1)
   if(lookupError)throw lookupError
   if(existing?.length)return NextResponse.json({ok:true,already_submitted:true,application_id:existing[0].id})
+  if(!validCuitCuil)return NextResponse.json({error:"Ingresá un CUIT/CUIL válido de 11 dígitos"},{status:400})
   const {data,error}=await db.from("caucion_applications").insert({
    tenant_lead_id:leadId,cuit_cuil:cuitCuil,requested_rent_ars:rent,estimated_expenses_ars:expenses,duration_months:months,monthly_income_ars:income,
    employment_type:employment,has_co_tenant:hasCo,co_tenant_income_ars:hasCo?coIncome:null,
