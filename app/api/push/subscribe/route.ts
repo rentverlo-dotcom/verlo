@@ -48,6 +48,10 @@ export async function POST(
     const subscription =
       body?.subscription
 
+    // Silent rechecks/recovery must never generate another welcome.
+    // Only an explicit user click on "Activar notificaciones" requests one.
+    const welcomeRequested = body?.welcome_requested === true
+
     const endpoint =
       clean(
         subscription
@@ -282,6 +286,7 @@ export async function POST(
       null
 
     try {
+      if (welcomeRequested) {
       welcomeResult =
         await notifyLeadOnce({
           eventKey:
@@ -310,6 +315,7 @@ export async function POST(
           skipWhatsApp:
             true,
         })
+      }
     } catch (
       welcomeError
     ) {
