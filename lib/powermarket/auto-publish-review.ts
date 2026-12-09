@@ -41,7 +41,21 @@ export async function autoPublishPowerMarketReview(
   if (bucketError || !bucket || bucket.public) return { status: "failed", detail: "private_bucket_unavailable" }
   const { error: uploadError } = await db.storage.from("tenant-documents")
     .upload(key, pdf, { upsert: false, contentType: "application/pdf" })
-  if (uploadError) return { status: "failed", detail: "upload_failed" }
+  if (uploadError) {
+    // A previous request may have uploaded this immutable version before the
+    // database publication failed. Retry only if its bytes match exactly:
+    // never overwrite an existing contract document or assume it is ours.
+    const { data: existing, error: downloadError } = await db.storage
+      .from("tenant-documents").download(key)
+    if (downloadError || !existing) {
+      return { status: "failed", detail: "upload_failed" }
+    }
+    const existingHash = createHash("sha256")
+      .update(Buffer.from(await existing.arrayBuffer())).digest("hex")
+    if (existingHash !== pdfHash) {
+      return { status: "failed", detail: "pdf_conflict" }
+    }
+  }
 
   const { data: reviewId, error: publicationError } = await db.rpc("caucion_publish_contract_review", {
     p_application_id: applicationId,

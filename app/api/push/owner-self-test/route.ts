@@ -93,7 +93,8 @@ export async function POST(req: NextRequest) {
       .eq("delivery_id", deliveryId)
     return NextResponse.json({
       ok: true, accepted_by_push_service: true, delivered_to_phone: false,
-      message: "Enviado al servicio push. Confirmá si apareció en este teléfono.",
+      delivery_id: deliveryId,
+      message: "El servicio push aceptó el envío. Verificando recepción en este dispositivo.",
     }, { headers: { "Cache-Control": "no-store" } })
   } catch (error) {
     const statusCode = Number((error as {statusCode?:number})?.statusCode || 0)
