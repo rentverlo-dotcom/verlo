@@ -3200,7 +3200,7 @@ if (json.both_agreed) {
 
               <p className="final-lead">
                 Las dos partes aceptaron el contrato. El alquiler todavía NO está firmado ni activo:
-                falta completar la firma electrónica y cualquier autorización pendiente de caución.
+                falta completar la firma del contrato de forma electrónica y cualquier autorización pendiente de caución.
                 VERLO mostrará el siguiente paso según el estado real de esta operación.
               </p>
               {data.caucion && <ClosingNextStep token={token} viewerRole={data.viewer.role}
