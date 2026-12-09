@@ -115,7 +115,7 @@ export default function ClosingNextStep({
       <div className="verlo-caucion-item"><span aria-hidden="true">{progress.tenantAccepted?"✓":"○"}</span><span><b>Inquilino</b> · {progress.tenantAccepted?"Aceptación registrada":"Debe revisar y aceptar el contrato"}</span></div>
       <div className="verlo-caucion-item"><span aria-hidden="true">{progress.ownerAccepted?"✓":"○"}</span><span><b>Propietario</b> · {progress.ownerAccepted?"Aceptación registrada":"Debe revisar y aceptar el contrato"}</span></div>
       <div className="verlo-caucion-item"><span aria-hidden="true">{progress.partnerApproved?"✓":"◷"}</span><span><b>Caución VERLO</b> · {progress.partnerApproved?"Operación aprobada":"PowerMarket está gestionando la aprobación"}</span></div>
-      <small>Las tres condiciones pueden completarse en cualquier orden. La firma requiere además todos los controles de identidad, contrato y pagos aplicables.</small>
+      <small>Primero debe aprobar PowerMarket. Después, el inquilino realiza el pago bonificado y ambas partes aceptan el contrato. Las aceptaciones pueden ocurrir en cualquier orden. La firma electrónica requiere todos los controles completos.</small>
     </section>}
     <section className="verlo-next-step no-print" aria-label="Tu próxima acción">
       <div className="verlo-next-step-icon" aria-hidden="true">✓</div>
