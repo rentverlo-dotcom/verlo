@@ -409,37 +409,6 @@ export default function PowerMarketDashboard(){
       <div><strong>Ingresos</strong><p>Declarados: {money(current.monthly_income_ars)}<br/>Tipo: {employmentLabels[current.employment_type]||current.employment_type}<br/>Co-inquilino: {current.has_co_tenant?money(current.co_tenant_income_ars):"No"}</p></div>
      </div>
      <div style={{borderTop:"1px solid #eee6e8",paddingTop:17,marginTop:8}}>
-      <div style={{border:"1px solid #e7dde0",borderRadius:14,padding:15,marginBottom:16}}>
-       <strong>Registros de póliza</strong>
-       <p style={{fontSize:12,color:"#66565b"}}>Estados internos. No acreditan cobro ni emisión por la aseguradora.</p>
-       <PowerMarketButton label="Consultar registros" icon="file" compact busyLabel="Consultando..." loading={pendingAction==="policies"} disabled={uiBusy} onClick={()=>void runUiAction("policies",async()=>{const total=await loadPolicies();return total?total+" registro(s) de póliza cargado(s).":"Todavía no hay registros de póliza."})}/>
-       {policies!==null&&(policies.length===0?<p>Todavía no hay registros de póliza.</p>:policies.map(p=><div key={p.id} style={{borderTop:"1px solid #eee6e8",marginTop:10,paddingTop:10}}>
-        <strong>{p.status==="pending"?"Pendiente":p.status==="final_review"?"Revisión final":p.status==="payment_pending"?"Pago pendiente":p.status==="payment_confirmed"?"Pago confirmado por PowerMarket":p.status}</strong>
-        <p style={{fontSize:12}}>Contrato: {p.lead_contract_id}</p>
-        {(p.status==="pending"||p.status==="final_review")&&<PowerMarketButton label="Avanzar al siguiente estado" icon="arrow" compact loading={pendingAction==="policy:"+p.id} busyLabel="Actualizando..." disabled={uiBusy} onClick={()=>void advancePolicy(p)}/>}
-        {p.status==="payment_pending"&&<div style={{marginTop:10}}><p>PowerMarket cobra directamente al cliente. Confirmá solo cuando el pago esté acreditado.</p><PowerMarketButton label="Confirmar operación" icon="shield" compact loading={pendingAction==="confirm:"+p.id} busyLabel="Confirmando..." disabled={uiBusy} onClick={()=>void confirmOperation(p)}/></div>}
-         {p.status==="payment_confirmed"&&<div style={{display:"grid",gap:9,marginTop:12,maxWidth:480}}>
-          <strong>Pago confirmado. Falta registrar el certificado oficial de emisión de la aseguradora.</strong>
-          <form onSubmit={e=>{e.preventDefault();const f=new FormData(e.currentTarget);const file=f.get("certificate");if(file instanceof File)void uploadCertificate(p,file,String(f.get("insurer_name")||""),String(f.get("policy_number")||""))}} style={{display:"grid",gap:8}}>
-           <label>Aseguradora<input name="insurer_name" required maxLength={180} style={control}/></label>
-           <label>Número de póliza<input name="policy_number" required maxLength={100} style={control}/></label>
-           <label>Certificado oficial en PDF<input name="certificate" type="file" accept="application/pdf" required style={control}/></label>
-           <PowerMarketButton type="submit" label="Registrar póliza emitida y vincular al contrato" icon="shield" compact loading={pendingAction==="certificate:"+p.id} busyLabel="Registrando póliza..." disabled={uiBusy}/>
-          </form>
-         </div>}
-         {p.status==="issued"&&<p style={{color:"#226344",fontWeight:700}}>Póliza emitida y certificado archivado como anexo del contrato. Aseguradora: {p.insurer_name} · Póliza Nº {p.policy_number}</p>}
-       </div>))}
-      </div>
-      <strong>Cotizaciones de caución</strong>
-      <p style={{color:"#66565b",fontSize:12}}>La cotización publicada aparece en Mi VERLO del inquilino.</p>
-      <PowerMarketButton label="Consultar cotizaciones" icon="file" compact busyLabel="Consultando..." loading={pendingAction==="quotes"} disabled={uiBusy} onClick={()=>void runUiAction("quotes",async()=>{const total=await loadQuotes();return total?total+" cotización(es) cargada(s).":"No hay cotizaciones registradas."})}/>
-      {quotes!==null&&(quotes.length===0?<p>No hay cotizaciones registradas.</p>:quotes.map(q=><div key={q.id} style={{padding:"12px 0",borderBottom:"1px solid #eee6e8"}}>
-       <strong>{q.status}</strong><p>Prima: {money(q.premium_ars)} · Cobertura: {money(q.coverage_total_ars)}</p>
-       {q.valid_until&&<p>Vence: {new Date(q.valid_until).toLocaleDateString("es-AR")}</p>}
-       {q.status==="draft"&&<PowerMarketButton label="Publicar oferta" icon="arrow" compact loading={pendingAction==="quote:"+q.id} busyLabel="Publicando..." disabled={uiBusy} onClick={()=>void offerQuote(q)}/>}
-      </div>))}
-     </div>
-     <div style={{borderTop:"1px solid #eee6e8",paddingTop:17,marginTop:8}}>
       <div style={{margin:"18px 0",padding:16,border:"1px solid #e7dde0",borderRadius:14}}>
        <strong>Contrato de alquiler asociado</strong>
        <p style={{color:"#66565b",fontSize:12}}>Etapa 2: cuando las partes generen su contrato, PowerMarket lo puede consultar aquí. Para habilitar la firma, PowerMarket debe confirmar el cobro de la caución desde «Confirmar operación»; no aprueba ni modifica cláusulas.</p>
