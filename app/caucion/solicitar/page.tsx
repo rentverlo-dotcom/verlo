@@ -5,11 +5,12 @@ import {trackPostHog} from "@/lib/posthog-client"
 export default function CaucionApplication(){
  const [rent,setRent]=useState(""),[expenses,setExpenses]=useState(""),[income,setIncome]=useState(""),[months,setMonths]=useState("24")
  const [employment,setEmployment]=useState("salary_receipt"),[hasCo,setHasCo]=useState(false),[coIncome,setCoIncome]=useState("")
+ const [cuitCuil,setCuitCuil]=useState("")
  const [applicationId,setApplicationId]=useState(""),[uploadMessage,setUploadMessage]=useState(""),[uploading,setUploading]=useState(false)
  const [consent,setConsent]=useState(false),[busy,setBusy]=useState(false),[message,setMessage]=useState(""),[done,setDone]=useState(false)
  async function submit(e:React.FormEvent){e.preventDefault();trackPostHog("caucion_application_submitted",{area:"powermarket",role:"tenant"});setBusy(true);setMessage("")
   const access=new URLSearchParams(window.location.search).get("access")
-  const res=await fetch("/api/powermarket/apply",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({access,rent:Number(rent),expenses:Number(expenses),income:Number(income),months:Number(months),employment,hasCo,coIncome:hasCo?Number(coIncome):null,consent})}).catch(()=>null)
+  const res=await fetch("/api/powermarket/apply",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({access,rent:Number(rent),expenses:Number(expenses),income:Number(income),months:Number(months),employment,hasCo,coIncome:hasCo?Number(coIncome):null,cuitCuil:cuitCuil.trim(),consent})}).catch(()=>null)
   const data=await res?.json().catch(()=>({}))
   if(res?.ok&&data?.ok){setApplicationId(data.application_id||"");setDone(true);trackPostHog("caucion_application_completed",{area:"powermarket",role:"tenant"})}
   else {setMessage(data?.error||"No pudimos enviar tu solicitud");trackPostHog("caucion_application_failed",{area:"powermarket",role:"tenant",http_status:res?.status||0})}
@@ -27,6 +28,7 @@ export default function CaucionApplication(){
    <label style={label}>Alquiler mensual estimado (ARS)<input style={input} type="number" min="1" required value={rent} onChange={e=>setRent(e.target.value)}/></label>
    <label style={label}>Expensas mensuales estimadas (ARS; 0 si no corresponde)<input style={input} type="number" min="0" required value={expenses} onChange={e=>setExpenses(e.target.value)}/></label>
    <label style={label}>Duración del contrato en meses<input style={input} type="number" min="1" max="120" required value={months} onChange={e=>setMonths(e.target.value)}/></label>
+   <label style={label}>CUIT/CUIL del solicitante (11 dígitos)<input style={input} type="text" inputMode="numeric" autoComplete="off" maxLength={13} pattern="[0-9-]{11,13}" placeholder="XX-XXXXXXXX-X" required value={cuitCuil} onChange={e=>setCuitCuil(e.target.value)} /></label>
    <label style={label}>Ingresos mensuales documentables (ARS)<input style={input} type="number" min="0" required value={income} onChange={e=>setIncome(e.target.value)}/></label>
    <label style={label}>Situación laboral<select style={input} value={employment} onChange={e=>setEmployment(e.target.value)}><option value="salary_receipt">Relación de dependencia</option><option value="monotributo">Monotributista</option><option value="self_employed">Independiente</option><option value="other_formal">Otros ingresos formales</option><option value="none">Sin ingresos formales</option></select></label>
    <label style={label}><input type="checkbox" checked={hasCo} onChange={e=>setHasCo(e.target.checked)}/> Agregar ingresos de co-inquilino</label>

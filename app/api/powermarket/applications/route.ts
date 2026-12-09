@@ -205,8 +205,8 @@ export async function GET(request: NextRequest) {
       const duplicate = new Set<string>()
       for (const identity of identities || []) {
         const email = String(identity.email || "").trim().toLowerCase()
-        const dni = String(identity.dni || "").replace(/\\D/g, "")
-        if (!email || !identity.verified_at || !/^\\d{7,8}$/.test(dni)) continue
+        const dni = String(identity.dni || "").replace(/\D/g, "")
+        if (!email || !identity.verified_at || !/^\d{7,8}$/.test(dni)) continue
         if (verifiedByEmail.has(email) && verifiedByEmail.get(email) !== dni) duplicate.add(email)
         else verifiedByEmail.set(email, dni)
       }
@@ -227,8 +227,8 @@ export async function GET(request: NextRequest) {
       if (contractsError) throw contractsError
       const inconsistent = new Set<string>()
       for (const contract of contracts || []) {
-        const dni = String(contract.terms_json?.tenant_dni || "").replace(/\\D/g, "")
-        if (!/^\\d{7,8}$/.test(dni)) continue
+        const dni = String(contract.terms_json?.tenant_dni || "").replace(/\D/g, "")
+        if (!/^\d{7,8}$/.test(dni)) continue
         if (contractDniByLead.has(contract.tenant_lead_id) &&
             contractDniByLead.get(contract.tenant_lead_id) !== dni)
           inconsistent.add(contract.tenant_lead_id)
