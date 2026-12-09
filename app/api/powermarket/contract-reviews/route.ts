@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { createClient } from "@supabase/supabase-js"
 import { createHash } from "node:crypto"
+import { autoPublishPowerMarketReview } from "@/lib/powermarket/auto-publish-review"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -57,6 +58,50 @@ export async function GET(req: NextRequest) {
   } catch (e) {
     console.error("PowerMarket contract review GET failed", e)
     return NextResponse.json({ error: "No se pudieron consultar las revisiones" }, { status: 500 })
+  }
+}
+
+
+/**
+ * Partner-authenticated fallback: if the event-triggered publication was
+ * interrupted, recover only the contract belonging to the chosen application.
+ * No contract, payment, signing or caucion decision is modified.
+ */
+export async function POST(req: NextRequest) {
+  try {
+    const ctx = await authorize(req)
+    if (!ctx) return NextResponse.json({ error: "No autorizado" }, { status: 403 })
+    const input = await req.json().catch(() => ({}))
+    const applicationId = String(input?.application_id || "")
+    if (!isUuid(applicationId)) return NextResponse.json({ error: "Solicitud inválida" }, { status: 400 })
+    const { data: application, error: applicationError } = await ctx.db
+      .from("caucion_applications").select("id,tenant_lead_id,status")
+      .eq("id", applicationId).maybeSingle()
+    if (applicationError || !application) return NextResponse.json({ error: "Solicitud no disponible" }, { status: 404 })
+    if (!["under_review", "prequalified", "alternative_offered"].includes(application.status)) {
+      return NextResponse.json({ error: "La solicitud no está habilitada para publicar contrato" }, { status: 409 })
+    }
+    const { data: contracts, error: contractError } = await ctx.db
+      .from("lead_contracts").select("id,content,status")
+      .eq("tenant_lead_id", application.tenant_lead_id)
+      .in("status", ["generated", "agreed"]).limit(2)
+    if (contractError) throw contractError
+    if (contracts?.length !== 1 || !contracts[0].content?.trim()) {
+      return NextResponse.json({ error: "El contrato todavía no está generado o hay más de uno asociado" }, { status: 409 })
+    }
+    const published = await autoPublishPowerMarketReview(ctx.db, {
+      tenantLeadId: application.tenant_lead_id,
+      contractId: contracts[0].id,
+      contractContent: contracts[0].content,
+    })
+    if (published.status === "failed" || published.status === "disabled") {
+      console.error("PowerMarket review synchronization incomplete", published)
+      return NextResponse.json({ error: "No se pudo sincronizar el contrato", status: published.status }, { status: 503 })
+    }
+    return NextResponse.json({ ok: true, status: published.status }, { headers: { "Cache-Control": "no-store" } })
+  } catch (error) {
+    console.error("PowerMarket review sync failed", error)
+    return NextResponse.json({ error: "No se pudo sincronizar el contrato" }, { status: 500 })
   }
 }
 
