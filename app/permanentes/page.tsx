@@ -14,6 +14,22 @@ import {
   trackPostHog,
 } from "@/lib/posthog-client"
 
+// A magic-link fallback can land at the public Site URL when a redirect
+// is not allowlisted. Complete auth at /login and return to Mi VERLO.
+function routeMagicLinkToMiVerlo() {
+  if (typeof window === "undefined") return false
+  const fragment = new URLSearchParams(window.location.hash.replace(/^#/, ""))
+  const search = new URLSearchParams(window.location.search)
+  const type = fragment.get("type") || search.get("type")
+  const hasAuthTokens = Boolean(fragment.get("access_token") && fragment.get("refresh_token"))
+  const hasOtpCode = Boolean(search.get("code") || search.get("token_hash"))
+  if (type === "recovery") return false
+  if (!hasAuthTokens && !hasOtpCode) return false
+  const next = "/login?next=%2Fmi-verlo"
+  window.location.replace(next + (hasAuthTokens ? window.location.hash : ("&"+window.location.search.slice(1))))
+  return true
+}
+
 const CONTACT_HREF =
   "https://mail.zoho.com/zm/#compose?to=hola@verlo.lat&subject=Consulta%20Verlo"
 
@@ -2087,6 +2103,8 @@ function MiniPhone({
 }
 
 export default function PageDePrueba() {
+  useEffect(() => { routeMagicLinkToMiVerlo() }, [])
+
   const [seoZone, setSeoZone] = useState("")
   useEffect(() => {
     const zone = new URLSearchParams(window.location.search).get("zona") || ""
