@@ -1311,6 +1311,17 @@ const styles = `
       block;
   }
 
+  .mv-match-card {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    min-width: 0;
+  }
+  .mv-match-card > .mv-action,
+  .mv-match-card > .mv-action.disabled {
+    margin-top: auto;
+  }
+
   .mv-media-empty {
     width:
       100%;
@@ -2169,7 +2180,7 @@ function MatchCard({
 
   return (
     <article className="mv-match-card">
-      {isTenant && (
+      {(
         <>
           <div className="mv-media">
             {media?.url ? (
