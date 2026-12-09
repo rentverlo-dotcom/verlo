@@ -352,7 +352,7 @@ export async function POST(
 
     // Verify the exact contract/tenant relationship before calculating a discount.
     // A DB lookup failure stops checkout rather than potentially overcharging.
-    const pricing = await getVerloContractPricing(supabaseAdmin, contract.id, contract.tenant_lead_id)
+    const pricing = await getVerloContractPricing(supabaseAdmin, contract.id, contract.tenant_lead_id, partnerApproval.reason === "operation_approved")
 
     // =========================================================
     // SALDO A FAVOR
