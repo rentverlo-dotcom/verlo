@@ -3199,8 +3199,13 @@ if (json.both_agreed) {
               </h1>
 
               <p className="final-lead">
-                Las dos partes aceptaron las condiciones. El alquiler todavía NO está firmado ni activo: deben firmar todos los participantes que correspondan, incluido el garante cuando exista, mediante Signatura.
+                Las dos partes aceptaron el contrato. El alquiler todavía NO está firmado ni activo:
+                falta completar la firma del contrato de forma electrónica y cualquier autorización pendiente de caución.
+                VERLO mostrará el siguiente paso según el estado real de esta operación.
               </p>
+              {data.caucion && <ClosingNextStep token={token} viewerRole={data.viewer.role}
+                refreshKey={[data.contract.id,data.contract.updated_at||"",data.contract.status].join(":")}
+                hideAction={true} onAction={()=>router.push("/mi-verlo")} />}
 
               <div className="final-signature-note">
                 <div className="final-signature-icon">
@@ -3209,11 +3214,11 @@ if (json.both_agreed) {
 
                 <div>
                   <strong>
-                    Siguiente paso: firma electrónica
+                    Próximo paso: comprobar requisitos para la firma
                   </strong>
 
                   <p>
-                    Ingresá a Mi VERLO para revisar el estado de Signatura, preparar la firma y acceder a tu enlace personal cuando esté disponible. La aceptación anterior no reemplaza la firma del contrato.
+                    Consultá Mi VERLO: si la caución y los demás requisitos están completos, podrás avanzar con la firma. Si todavía falta la aprobación, VERLO mostrará la espera y te notificará cuando cambie el estado. Tu aceptación sigue registrada.
                   </p>
                 </div>
               </div>
@@ -3224,7 +3229,7 @@ if (json.both_agreed) {
                   className="final-primary-button"
                   onClick={() => router.push("/mi-verlo")}
                 >
-                  CONTINUAR A LAS FIRMAS
+                  {data.caucion ? "CONSULTAR ESTADO EN MI VERLO" : "CONTINUAR A LAS FIRMAS"}
                 </button>
               </div>
               {isOwner && /garant[ií]a propietaria|garante|recibo de sueldo/i.test(

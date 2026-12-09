@@ -9,6 +9,7 @@ export type ClosingGuidanceInput = {
   ownerEconomicComplete: boolean
   caucion: null | {
     status: string
+    operationApproved?: boolean
   }
   guarantor: null | {
     status: string
@@ -46,6 +47,36 @@ export function resolveClosingGuidance(s: ClosingGuidanceInput): ClosingGuidance
   const hasCaucion = Boolean(s.caucion)
   const allReady = ownerDone && s.tenantLegalComplete &&
     (hasCaucion || guaranteeApproved)
+
+  // Contract acceptance and partner approval can happen in either order.
+  // Keep the displayed next action aligned with the independent signing gate.
+  if (hasCaucion && s.generated) {
+    const approved = s.caucion?.operationApproved === true
+    if (s.viewerAgreed && s.otherAgreed && !approved)
+      return stage("closing:caucion:accepted_waiting_partner",
+        "Contrato aceptado. Esperando aprobación de caución",
+        "Las dos partes aceptaron esta versión del contrato. La caución todavía está en gestión. No tenés que volver a aceptar ni firmar ahora. VERLO te notificará por email y notificaciones cuando puedas continuar. También podés revisar el estado desde Mi VERLO.",
+        "none", null, false)
+    if (s.viewerAgreed && s.otherAgreed && approved)
+      return stage("closing:caucion:accepted_partner_approved",
+        "Contrato aceptado y caución aprobada",
+        "Las aceptaciones y la autorización de caución están registradas. VERLO verifica los requisitos de identidad, pagos y firma. Si están completos, podés continuar desde Mi VERLO.",
+        "none", null, false)
+    if (s.viewerAgreed && !s.otherAgreed)
+      return stage("closing:caucion:accepted_waiting_counterpart",
+        "Tu aceptación quedó registrada",
+        approved
+          ? "La caución ya fue aprobada. Estamos esperando la aceptación de la otra parte. No tenés que repetir tu aceptación."
+          : "Estamos esperando la aceptación de la otra parte y la aprobación de caución. No tenés que repetir tu aceptación. Te avisaremos cuando haya novedades.",
+        s.role === "owner" ? "tenant" : "owner", null, false)
+    if (!s.viewerAgreed)
+      return stage("closing:caucion:contract_ready",
+        approved ? "Caución aprobada. Revisá tu contrato" : "El contrato está listo para revisar",
+        approved
+          ? "La operación de caución fue aprobada. Revisá y aceptá esta versión del contrato para avanzar. La aceptación no es una firma electrónica."
+          : "Podés revisar y aceptar el contrato ahora. La aprobación de caución continúa en paralelo y no necesitás esperar para aceptar.",
+        s.role, "Revisar contrato", false)
+  }
 
   if (s.contractStatus === "agreed" || (s.viewerAgreed && s.otherAgreed))
     return stage("closing:agreed", "¡Esta etapa está completa!",

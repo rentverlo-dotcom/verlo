@@ -21,6 +21,7 @@ export default function ClosingNextStep({
   hideAction?: boolean
 }) {
   const [guidance, setGuidance] = useState<Guidance | null>(null)
+  const [progress, setProgress] = useState<{tenantAccepted:boolean;ownerAccepted:boolean;partnerApproved:boolean}|null>(null)
   const [modal, setModal] = useState(false)
   const [saving, setSaving] = useState(false)
   const [acknowledged, setAcknowledged] = useState(false)
@@ -36,6 +37,7 @@ export default function ClosingNextStep({
       })
       const result = await res.json().catch(() => ({}))
       if (requestedRef.current !== requestId || !res.ok || !result.ok) return
+      setProgress(result.progress && typeof result.progress === "object" ? result.progress : null)
       const next = result.guidance as Guidance
       if (!next || typeof next.key !== "string") return
       if (currentKeyRef.current !== next.key) {
@@ -56,6 +58,15 @@ export default function ClosingNextStep({
   }, [token])
 
   useEffect(() => { void refresh() }, [refresh, refreshKey])
+  // Keep the three independent milestones current while the user is waiting.
+  // No reload and no mutation: the server always authorizes each read.
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === "visible") void refresh()
+    }, 15000)
+    return () => window.clearInterval(timer)
+  }, [refresh])
+
   useEffect(() => {
     const update = () => { if (document.visibilityState === "visible") void refresh() }
     document.addEventListener("visibilitychange", update)
@@ -93,6 +104,19 @@ export default function ClosingNextStep({
   const nextActionIsMine = guidance.actor === "both" ||
     (guidance.actor === viewerRole && guidance.action !== null)
   return <>
+    {progress && <section className="verlo-caucion-milestones no-print" aria-label="Estado del contrato y la caución">
+      <strong>Tu contrato · próximos pasos</strong>
+      <div className="verlo-caucion-progress" role="progressbar"
+        aria-valuemin={0} aria-valuemax={3}
+        aria-valuenow={Number(progress.tenantAccepted)+Number(progress.ownerAccepted)+Number(progress.partnerApproved)}
+        aria-label="Requisitos principales completos">
+        <div style={{width:(100*(Number(progress.tenantAccepted)+Number(progress.ownerAccepted)+Number(progress.partnerApproved))/3)+"%"}} />
+      </div>
+      <div className="verlo-caucion-item"><span aria-hidden="true">{progress.tenantAccepted?"✓":"○"}</span><span><b>Inquilino</b> · {progress.tenantAccepted?"Aceptación registrada":"Debe revisar y aceptar el contrato"}</span></div>
+      <div className="verlo-caucion-item"><span aria-hidden="true">{progress.ownerAccepted?"✓":"○"}</span><span><b>Propietario</b> · {progress.ownerAccepted?"Aceptación registrada":"Debe revisar y aceptar el contrato"}</span></div>
+      <div className="verlo-caucion-item"><span aria-hidden="true">{progress.partnerApproved?"✓":"◷"}</span><span><b>Caución VERLO</b> · {progress.partnerApproved?"Operación aprobada":"PowerMarket está gestionando la aprobación"}</span></div>
+      <small>Las tres condiciones pueden completarse en cualquier orden. La firma requiere además todos los controles de identidad, contrato y pagos aplicables.</small>
+    </section>}
     <section className="verlo-next-step no-print" aria-label="Tu próxima acción">
       <div className="verlo-next-step-icon" aria-hidden="true">✓</div>
       <div className="verlo-next-step-content">
@@ -120,6 +144,13 @@ export default function ClosingNextStep({
       </div>
     )}
     <style jsx>{`
+      .verlo-caucion-milestones{display:flex;flex-direction:column;gap:12px;margin-bottom:14px;padding:18px 20px;background:white;border:1px solid #eadfe3;border-radius:20px;color:#050002}
+      .verlo-caucion-milestones>strong{font-size:17px}
+      .verlo-caucion-progress{height:8px;overflow:hidden;background:#f2ebec;border-radius:100px}
+      .verlo-caucion-progress div{height:100%;background:#f2a8a9;border-radius:100px;transition:width .25s ease}
+      .verlo-caucion-item{display:flex;gap:10px;align-items:flex-start;font-size:13px;line-height:1.5}
+      .verlo-caucion-item>span:first-child{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:#f2ebec;font-weight:800;flex-shrink:0}
+      .verlo-caucion-milestones small{color:#66565b;line-height:1.5}
       .verlo-next-step{display:flex;gap:14px;padding:18px 20px;background:#fff;border:1px solid #eadfe3;border-radius:20px}
       .verlo-next-step-icon{width:32px;height:32px;flex-shrink:0;border-radius:50%;display:grid;place-items:center;background:#f8e1e7;color:#050002;font-weight:900}
       .verlo-next-step-content{min-width:0;display:flex;flex-direction:column;gap:6px}

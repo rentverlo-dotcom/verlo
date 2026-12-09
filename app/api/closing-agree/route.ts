@@ -1,4 +1,5 @@
 import { signaturaEnvironment } from "@/lib/signatura/availability"
+import { getPowerMarketOperationApproval } from "@/lib/powermarket/operation-approval"
 import {
   NextRequest,
   NextResponse,
@@ -1298,6 +1299,32 @@ export async function POST(
       }
     }
 
+    // The parties may agree BEFORE PowerMarket authorizes the caucion.
+    // Determine the status before choosing a notification. Never imply a
+    // signature is already available merely because both accepted.
+    let caucionWaiting = false
+    if (becameBothAgreed) {
+      const { data: cauciones, error: caucionError } = await supabase
+        .from("caucion_applications")
+        .select("id,status")
+        .eq("tenant_lead_id", contract.tenant_lead_id)
+        .in("status", ["under_review","prequalified","alternative_offered"])
+        .limit(2)
+      if (caucionError) throw caucionError
+      if ((cauciones || []).length > 1)
+        throw new Error("Multiple active caucion applications")
+      if (cauciones?.length === 1) {
+        const partner = await getPowerMarketOperationApproval(supabase, {
+          applicationId: cauciones[0].id,
+          contractId: contract.id,
+          contractContent: contract.content,
+        })
+        if (["operation_approval_lookup_failed","operation_review_lookup_failed"].includes(partner.reason))
+          throw new Error("Partner approval could not be checked")
+        caucionWaiting = !partner.allowed
+      }
+    }
+
     // =========================================================
     // 9B. AMBOS ACEPTARON → ALQUILER CONFIRMADO
     //
@@ -1317,7 +1344,7 @@ export async function POST(
                 `contract_agreed_pending_signature:tenant:${contract.id}:${contractVersion}`,
 
               eventType:
-                "contract_agreed_pending_signature",
+                caucionWaiting ? "contract_accepted_waiting_caucion" : "contract_agreed_pending_signature",
 
               leadId:
                 contract
@@ -1330,10 +1357,12 @@ export async function POST(
                 contract.id,
 
               title:
-                "Contrato aceptado: falta la firma electrónica",
+                caucionWaiting ? "Contrato aceptado · esperando aprobación de caución" : "Contrato aceptado · verificando firma electrónica",
 
               body:
-                "El pago y las aceptaciones están registrados. Todavía deben firmar todas las partes en Signatura. Continuá desde Mi VERLO.",
+                caucionWaiting
+                  ? "Las dos partes aceptaron el contrato. Estamos esperando la aprobación de la caución. No tenés que repetir tu aceptación. Te avisaremos cuando puedas continuar desde Mi VERLO."
+                  : "Las dos partes aceptaron el contrato. Ingresá a Mi VERLO para consultar los requisitos pendientes y continuar con la firma electrónica cuando esté disponible.",
 
               url:
                 "/mi-verlo",
@@ -1361,7 +1390,7 @@ export async function POST(
                 `contract_agreed_pending_signature:owner:${contract.id}:${contractVersion}`,
 
               eventType:
-                "contract_agreed_pending_signature",
+                caucionWaiting ? "contract_accepted_waiting_caucion" : "contract_agreed_pending_signature",
 
               leadId:
                 contract
@@ -1374,10 +1403,12 @@ export async function POST(
                 contract.id,
 
               title:
-                "Contrato aceptado: falta la firma electrónica",
+                caucionWaiting ? "Contrato aceptado · esperando aprobación de caución" : "Contrato aceptado · verificando firma electrónica",
 
               body:
-                "El pago y las aceptaciones están registrados. Todavía deben firmar todas las partes en Signatura. Continuá desde Mi VERLO.",
+                caucionWaiting
+                  ? "Las dos partes aceptaron el contrato. Estamos esperando la aprobación de la caución. No tenés que repetir tu aceptación. Te avisaremos cuando puedas continuar desde Mi VERLO."
+                  : "Las dos partes aceptaron el contrato. Ingresá a Mi VERLO para consultar los requisitos pendientes y continuar con la firma electrónica cuando esté disponible.",
 
               url:
                 "/mi-verlo",

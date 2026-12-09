@@ -36,7 +36,7 @@ async function loadOperation(db: NonNullable<Awaited<ReturnType<typeof authorize
     .select("id,tenant_lead_id,status,decision_expires_at")
     .eq("id", review.application_id).maybeSingle()
   const { data: contract } = await db.from("lead_contracts")
-    .select("id,tenant_lead_id,owner_lead_id,status,content")
+    .select("id,tenant_lead_id,owner_lead_id,status,content,tenant_agreed_at,owner_agreed_at")
     .eq("id", review.lead_contract_id).maybeSingle()
   if (!application || !contract || application.tenant_lead_id !== contract.tenant_lead_id ||
       !["prequalified", "alternative_offered"].includes(application.status) ||
@@ -56,7 +56,7 @@ async function loadOperation(db: NonNullable<Awaited<ReturnType<typeof authorize
   return { application, contract, review, hash }
 }
 
-async function deliver(tenantId: string, ownerId: string, reviewId: string, contractId: string) {
+async function deliver(tenantId: string, ownerId: string, reviewId: string, contractId: string, tenantAgreed: boolean, ownerAgreed: boolean) {
   // Unique keys prevent duplicates even when the authenticated operator retries.
   // Each channel is independent: a push failure cannot cancel a queued email.
   const failures: string[] = []
@@ -68,10 +68,16 @@ async function deliver(tenantId: string, ownerId: string, reviewId: string, cont
         leadId,
         entityType: "contract",
         entityId: contractId,
-        title: "PowerMarket aprobó la operación de caución",
-        body: role === "tenant"
-          ? "Tu operación de caución fue aprobada. Volvé a Mi VERLO para revisar y aceptar el contrato y continuar hacia la firma."
-          : "La operación de caución del inquilino fue aprobada. Volvé a Mi VERLO para continuar el contrato y su firma.",
+        title: tenantAgreed && ownerAgreed ? "Caución aprobada · revisá tu firma" : "Caución aprobada · falta aceptar el contrato",
+        body: tenantAgreed && ownerAgreed
+          ? "La caución y las aceptaciones del contrato están registradas. Ingresá a Mi VERLO: verificaremos los demás requisitos para que puedas firmar."
+          : role === "tenant"
+            ? tenantAgreed
+              ? "La caución fue aprobada. Tu aceptación ya está registrada; falta la aceptación del propietario. Consultá el estado en Mi VERLO."
+              : "La caución fue aprobada. Revisá y aceptá el contrato desde Mi VERLO para continuar."
+            : ownerAgreed
+              ? "La caución fue aprobada. Tu aceptación ya está registrada; falta la del inquilino. Consultá Mi VERLO."
+              : "La caución fue aprobada. Revisá y aceptá el contrato desde Mi VERLO para continuar.",
         url: "/mi-verlo", skipWhatsApp: true,
       })
     } catch (error) {
@@ -131,6 +137,7 @@ export async function POST(req: NextRequest) {
     if (!verified.allowed) return reply({ ok: false, error: "No se confirmó la autorización" }, 503)
     const notificationFailures = await deliver(
       contract.tenant_lead_id, contract.owner_lead_id, reviewId, contract.id,
+      Boolean(contract.tenant_agreed_at), Boolean(contract.owner_agreed_at),
     )
     return reply({
       ok: true, operation_approved: true, contract_id: contract.id,

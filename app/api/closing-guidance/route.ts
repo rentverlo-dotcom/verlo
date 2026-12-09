@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server"
 import { createHash } from "node:crypto"
+import { getPowerMarketOperationApproval } from "@/lib/powermarket/operation-approval"
 import { createClient } from "@supabase/supabase-js"
 import {
   economicTermsComplete, ownerLegalTermsComplete, tenantLegalTermsComplete,
@@ -61,10 +62,23 @@ async function context(token: string) {
        Date.parse(activeCaucion.decision_expires_at) <= Date.now()
        ? "expired" : activeCaucion.status)
     : null
-  // Multiple competing guarantors must not be interpreted as an approved guarantee.
-  const guarantor = (guarantors || []).length === 1 ? guarantors![0] : null
   const generated = Boolean(contract.content) &&
     ["generated","agreed","signed"].includes(contract.status)
+  // Verify authorization against this exact contract version, never the
+  // chronology or the application status alone.
+  const caucionApproval = activeCaucion && generated && contract.content
+    ? await getPowerMarketOperationApproval(db, {
+        applicationId: activeCaucion.id,
+        contractId: contract.id,
+        contractContent: contract.content,
+      })
+    : null
+  if (caucionApproval?.reason === "operation_approval_lookup_failed" ||
+      caucionApproval?.reason === "operation_review_lookup_failed")
+    throw new Error("PowerMarket approval verification unavailable")
+
+  // Multiple competing guarantors must not be interpreted as an approved guarantee.
+  const guarantor = (guarantors || []).length === 1 ? guarantors![0] : null
   const role = access.role as "owner" | "tenant"
   const guidance = resolveClosingGuidance({
     role,
@@ -78,7 +92,7 @@ async function context(token: string) {
     // finalize action can move responsibility to the guarantor or tenant.
     ownerEconomicComplete:Boolean(terms.owner_economic_finalized_at) &&
       economicTermsComplete(terms.owner_economic_draft),
-    caucion:caucionStatus ? {status:caucionStatus} : null,
+    caucion:caucionStatus ? {status:caucionStatus,operationApproved:caucionApproval?.allowed === true} : null,
     guarantor:guarantor ? {
       status:guarantor.status,
       review_status:guarantor.review_status,
@@ -93,7 +107,14 @@ async function context(token: string) {
       .digest("hex").slice(0,16)
     guidance.key = guidance.key + ":" + version
   }
-  return {db,access,contract,guidance}
+  return {
+    db, access, contract, guidance,
+    progress: activeCaucion ? {
+      tenantAccepted: Boolean(contract.tenant_agreed_at),
+      ownerAccepted: Boolean(contract.owner_agreed_at),
+      partnerApproved: caucionApproval?.allowed === true,
+    } : null,
+  }
 }
 
 export async function GET(request: NextRequest) {
@@ -108,7 +129,7 @@ export async function GET(request: NextRequest) {
       .eq("event_key",ctx.guidance.key)
       .maybeSingle()
     if(error)throw new Error("Guidance receipt read failed")
-    return reply({ok:true,guidance:ctx.guidance,acknowledged:Boolean(receipt)})
+    return reply({ok:true,guidance:ctx.guidance,progress:ctx.progress,acknowledged:Boolean(receipt)})
   } catch(error) {
     console.error("closing-guidance GET",error)
     return reply({ok:false,error:"No pudimos cargar el siguiente paso"},503)
