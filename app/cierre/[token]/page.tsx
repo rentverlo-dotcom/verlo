@@ -956,6 +956,22 @@ export default function ClosingPage() {
       null
     )
 
+  const [certificateAvailable,setCertificateAvailable]=useState(false)
+  useEffect(()=>{
+    if(!token||!data?.caucion){setCertificateAvailable(false);return}
+    let alive=true
+    const check=async()=>{
+      try{
+        const res=await fetch("/api/powermarket/policy-certificate?token="+encodeURIComponent(token),{cache:"no-store"})
+        const body=await res.json().catch(()=>({}))
+        if(alive)setCertificateAvailable(Boolean(res.ok&&body?.available&&body?.url))
+      }catch{if(alive)setCertificateAvailable(false)}
+    }
+    void check()
+    const timer=window.setInterval(()=>{if(document.visibilityState==="visible")void check()},30000)
+    return ()=>{alive=false;window.clearInterval(timer)}
+  },[token,data?.contract.id,data?.caucion?.status])
+
   const [
     loading,
     setLoading,
@@ -5270,19 +5286,6 @@ if (json.both_agreed) {
 
                         <div className="document-rule" />
 
-                        <div className="no-print" style={{padding:"12px 0",marginTop:12}}>
-                          <button type="button" className="agree-button" onClick={async()=>{
-                            const win=window.open("","_blank")
-                            try{
-                              const res=await fetch(`/api/powermarket/policy-certificate?token=${encodeURIComponent(token)}`,{cache:"no-store"})
-                              const json=await res.json()
-                              if(!res.ok||!json.url)throw Error(json.error||"Certificado no disponible")
-                              if(win)win.location.href=json.url
-                              else setError("Permití abrir ventanas para ver el certificado de caución.")
-                            }catch(e){win?.close();setError(e instanceof Error?e.message:"Certificado no disponible")}
-                          }}>VER CERTIFICADO DE CAUCIÓN (SI FUE EMITIDO)</button>
-                          <p style={{fontSize:12}}>El certificado de la aseguradora se archiva como anexo independiente de este contrato. Su disponibilidad depende de la emisión real.</p>
-                        </div>
                         <div className="contract-copy">
                           {
                             data
@@ -5292,6 +5295,23 @@ if (json.both_agreed) {
                         </div>
                       </article>
                     </div>
+
+                    {data.caucion && <div className="no-print" style={{margin:"20px 0 26px",padding:"16px 18px",border:"1px solid #e7dde0",borderRadius:16,background:"#fff",display:"grid",gap:10}}>
+                      <strong>Certificado de caución</strong>
+                      {certificateAvailable
+                        ? <button type="button" className="agree-button" style={{width:"fit-content",maxWidth:"100%",margin:0}} onClick={async()=>{
+                            const win=window.open("","_blank")
+                            try{
+                              const res=await fetch("/api/powermarket/policy-certificate?token="+encodeURIComponent(token),{cache:"no-store"})
+                              const json=await res.json().catch(()=>({}))
+                              if(!res.ok||!json.url)throw Error(json.error||"Certificado no disponible")
+                              if(win)win.location.href=json.url
+                              else setError("Permití abrir ventanas para ver el certificado de caución.")
+                            }catch(e){win?.close();setError(e instanceof Error?e.message:"Certificado no disponible")}
+                          }}>VER CERTIFICADO DE CAUCIÓN</button>
+                        : <p role="status" style={{fontSize:13,color:"#66565b",margin:0}}>Certificado de caución pendiente. Te avisaremos cuando PowerMarket lo adjunte.</p>}
+                      <p style={{fontSize:12,color:"#66565b",margin:0}}>Este documento se conserva como anexo de la documentación contractual y está disponible para ambas partes.</p>
+                    </div>}
 
                     {!isOwner &&
                     contractGenerated &&
