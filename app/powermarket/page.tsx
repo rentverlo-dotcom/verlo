@@ -15,7 +15,7 @@ type Application = {
 type PolicyRow={id:string;status:string;quote_id:string;lead_contract_id:string;insurer_name:string|null;policy_number:string|null;issued_at:string|null}
 type QuoteRow={id:string;status:string;premium_ars:number|null;coverage_total_ars:number|null;valid_until:string|null}
 type DocumentRow={id:string;kind:string;original_filename:string|null}
-type ContractReview={id:string;lead_contract_id:string;version:number;status:string;pdf_sha256:string;partner_note:string|null;reviewed_at:string|null;current:boolean}
+type ContractReview={id:string;lead_contract_id:string;version:number;status:string;pdf_sha256:string;partner_note:string|null;reviewed_at:string|null;current:boolean;operation_approved?:boolean}
 
 const supabase=createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!,process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!)
 const money=(n:number|null|undefined)=>n==null?"—":new Intl.NumberFormat("es-AR",{style:"currency",currency:"ARS",maximumFractionDigits:0}).format(n)
@@ -200,6 +200,26 @@ export default function PowerMarketDashboard(){
    win.location.href=data.url
    return "PDF privado abierto en otra pestaña."
   }catch(err){win?.close();throw err}
+ }
+ async function approveOperation(review:ContractReview):Promise<string>{
+  if(!current||!review.current||review.operation_approved)
+    throw Error("Esta operación ya fue aprobada o el contrato no es vigente.")
+  if(!window.confirm("¿Confirmás que PowerMarket aprobó esta operación y que corresponde continuar el contrato en VERLO? No modifica el contrato ni genera un cobro en VERLO."))return "No se registraron cambios."
+  const access=await token()
+  if(!access)throw Error("Tu sesión venció. Volvé a ingresar.")
+  const res=await fetch("/api/powermarket/approve-operation",{
+    method:"POST",
+    headers:{"Content-Type":"application/json",Authorization:"Bearer "+access},
+    body:JSON.stringify({review_id:review.id,acknowledged:true}),
+    cache:"no-store",
+  })
+  const data=await res.json().catch(()=>({}))
+  if(!res.ok)throw Error(data.error||"No se pudo aprobar la operación.")
+  trackPostHog("powermarket_operation_approved", {area:"powermarket",role:"partner"})
+  await loadReviews().catch(()=>console.error("No se pudo actualizar el estado de la operación"))
+  return data.notification_errors?.length
+    ? "Operación aprobada. La notificación de alguna parte requiere reintento; pueden continuar desde Mi VERLO."
+    : "Operación aprobada. Las partes pueden retomar desde Mi VERLO; se iniciaron las notificaciones por email y push."
  }
  async function loadQuotes():Promise<number>{
   if(!current)throw Error("Elegí una solicitud.")
@@ -428,6 +448,11 @@ export default function PowerMarketDashboard(){
          <p style={{fontSize:12,color:"#66565b"}}>Versión disponible para consulta</p>
          {r.partner_note&&<p>Observación: {r.partner_note}</p>}
          <PowerMarketButton label="Abrir PDF privado" icon="file" compact style={{marginBottom:10}} loading={pendingAction==="pdf:"+r.id} busyLabel="Abriendo..." disabled={uiBusy} onClick={()=>void runUiAction("pdf:"+r.id,()=>openReviewPdf(r))}/>
+         {r.operation_approved?<p style={{fontWeight:750,color:"#226344"}}>Operación aprobada. Las partes pueden retomar su contrato desde Mi VERLO.</p>
+          :r.current&&["prequalified","alternative_offered"].includes(current.status)&&
+          <PowerMarketButton label="APROBAR OPERACIÓN" icon="shield" compact style={{marginBottom:10}}
+            loading={pendingAction==="approve:"+r.id} busyLabel="Aprobando operación..." disabled={uiBusy}
+            onClick={()=>void runUiAction("approve:"+r.id,()=>approveOperation(r))}/>}
          {!r.current&&<p style={{fontWeight:750}}>Esta versión fue reemplazada. Consultá la vigente desde VERLO.</p>}
        </div>))}
       </div><PowerMarketButton label="Consultar comprobantes" icon="file" compact loading={pendingAction==="docs"} busyLabel="Consultando..." disabled={uiBusy} onClick={()=>void runUiAction("docs",async()=>{const total=await documents();return total?total+" comprobante(s) cargado(s).":"No hay comprobantes cargados."})}/>
