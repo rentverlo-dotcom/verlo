@@ -15,7 +15,7 @@ type Application = {
 type PolicyRow={id:string;status:string;quote_id:string;lead_contract_id:string;insurer_name:string|null;policy_number:string|null;issued_at:string|null}
 type QuoteRow={id:string;status:string;premium_ars:number|null;coverage_total_ars:number|null;valid_until:string|null}
 type DocumentRow={id:string;kind:string;original_filename:string|null}
-type ContractReview={id:string;lead_contract_id:string;version:number;status:string;pdf_sha256:string;partner_note:string|null;reviewed_at:string|null;current:boolean}
+type ContractReview={id:string;lead_contract_id:string;version:number;status:string;pdf_sha256:string;partner_note:string|null;reviewed_at:string|null;current:boolean;operation_approved?:boolean;viewed_by_operator?:boolean}
 
 const supabase=createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!,process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!)
 const money=(n:number|null|undefined)=>n==null?"—":new Intl.NumberFormat("es-AR",{style:"currency",currency:"ARS",maximumFractionDigits:0}).format(n)
@@ -198,8 +198,29 @@ export default function PowerMarketDashboard(){
    if(!res.ok||!data.url)throw Error(data.error||"No se pudo abrir el PDF.")
    if(!win)throw Error("Permití ventanas emergentes para visualizar el PDF.")
    win.location.href=data.url
+   await loadReviews().catch(()=>console.error("No se pudo actualizar la visualización del contrato"))
    return "PDF privado abierto en otra pestaña."
   }catch(err){win?.close();throw err}
+ }
+ async function approveOperation(review:ContractReview):Promise<string>{
+  if(!current||!review.current||review.operation_approved)
+    throw Error("Esta operación ya fue aprobada o el contrato no es vigente.")
+  if(!window.confirm("¿Confirmás que PowerMarket aprobó esta operación y que corresponde continuar el contrato en VERLO? No modifica el contrato ni genera un cobro en VERLO."))return "No se registraron cambios."
+  const access=await token()
+  if(!access)throw Error("Tu sesión venció. Volvé a ingresar.")
+  const res=await fetch("/api/powermarket/approve-operation",{
+    method:"POST",
+    headers:{"Content-Type":"application/json",Authorization:"Bearer "+access},
+    body:JSON.stringify({review_id:review.id,acknowledged:true}),
+    cache:"no-store",
+  })
+  const data=await res.json().catch(()=>({}))
+  if(!res.ok)throw Error(data.error||"No se pudo aprobar la operación.")
+  trackPostHog("powermarket_operation_approved", {area:"powermarket",role:"partner"})
+  await loadReviews().catch(()=>console.error("No se pudo actualizar el estado de la operación"))
+  return data.notification_errors?.length
+    ? "Operación aprobada. La notificación de alguna parte requiere reintento; pueden continuar desde Mi VERLO."
+    : "Operación aprobada. Las partes pueden retomar desde Mi VERLO; se iniciaron las notificaciones por email y push."
  }
  async function loadQuotes():Promise<number>{
   if(!current)throw Error("Elegí una solicitud.")
@@ -388,37 +409,6 @@ export default function PowerMarketDashboard(){
       <div><strong>Ingresos</strong><p>Declarados: {money(current.monthly_income_ars)}<br/>Tipo: {employmentLabels[current.employment_type]||current.employment_type}<br/>Co-inquilino: {current.has_co_tenant?money(current.co_tenant_income_ars):"No"}</p></div>
      </div>
      <div style={{borderTop:"1px solid #eee6e8",paddingTop:17,marginTop:8}}>
-      <div style={{border:"1px solid #e7dde0",borderRadius:14,padding:15,marginBottom:16}}>
-       <strong>Registros de póliza</strong>
-       <p style={{fontSize:12,color:"#66565b"}}>Estados internos. No acreditan cobro ni emisión por la aseguradora.</p>
-       <PowerMarketButton label="Consultar registros" icon="file" compact busyLabel="Consultando..." loading={pendingAction==="policies"} disabled={uiBusy} onClick={()=>void runUiAction("policies",async()=>{const total=await loadPolicies();return total?total+" registro(s) de póliza cargado(s).":"Todavía no hay registros de póliza."})}/>
-       {policies!==null&&(policies.length===0?<p>Todavía no hay registros de póliza.</p>:policies.map(p=><div key={p.id} style={{borderTop:"1px solid #eee6e8",marginTop:10,paddingTop:10}}>
-        <strong>{p.status==="pending"?"Pendiente":p.status==="final_review"?"Revisión final":p.status==="payment_pending"?"Pago pendiente":p.status==="payment_confirmed"?"Pago confirmado por PowerMarket":p.status}</strong>
-        <p style={{fontSize:12}}>Contrato: {p.lead_contract_id}</p>
-        {(p.status==="pending"||p.status==="final_review")&&<PowerMarketButton label="Avanzar al siguiente estado" icon="arrow" compact loading={pendingAction==="policy:"+p.id} busyLabel="Actualizando..." disabled={uiBusy} onClick={()=>void advancePolicy(p)}/>}
-        {p.status==="payment_pending"&&<div style={{marginTop:10}}><p>PowerMarket cobra directamente al cliente. Confirmá solo cuando el pago esté acreditado.</p><PowerMarketButton label="Confirmar operación" icon="shield" compact loading={pendingAction==="confirm:"+p.id} busyLabel="Confirmando..." disabled={uiBusy} onClick={()=>void confirmOperation(p)}/></div>}
-         {p.status==="payment_confirmed"&&<div style={{display:"grid",gap:9,marginTop:12,maxWidth:480}}>
-          <strong>Pago confirmado. Falta registrar el certificado oficial de emisión de la aseguradora.</strong>
-          <form onSubmit={e=>{e.preventDefault();const f=new FormData(e.currentTarget);const file=f.get("certificate");if(file instanceof File)void uploadCertificate(p,file,String(f.get("insurer_name")||""),String(f.get("policy_number")||""))}} style={{display:"grid",gap:8}}>
-           <label>Aseguradora<input name="insurer_name" required maxLength={180} style={control}/></label>
-           <label>Número de póliza<input name="policy_number" required maxLength={100} style={control}/></label>
-           <label>Certificado oficial en PDF<input name="certificate" type="file" accept="application/pdf" required style={control}/></label>
-           <PowerMarketButton type="submit" label="Registrar póliza emitida y vincular al contrato" icon="shield" compact loading={pendingAction==="certificate:"+p.id} busyLabel="Registrando póliza..." disabled={uiBusy}/>
-          </form>
-         </div>}
-         {p.status==="issued"&&<p style={{color:"#226344",fontWeight:700}}>Póliza emitida y certificado archivado como anexo del contrato. Aseguradora: {p.insurer_name} · Póliza Nº {p.policy_number}</p>}
-       </div>))}
-      </div>
-      <strong>Cotizaciones de caución</strong>
-      <p style={{color:"#66565b",fontSize:12}}>La cotización publicada aparece en Mi VERLO del inquilino.</p>
-      <PowerMarketButton label="Consultar cotizaciones" icon="file" compact busyLabel="Consultando..." loading={pendingAction==="quotes"} disabled={uiBusy} onClick={()=>void runUiAction("quotes",async()=>{const total=await loadQuotes();return total?total+" cotización(es) cargada(s).":"No hay cotizaciones registradas."})}/>
-      {quotes!==null&&(quotes.length===0?<p>No hay cotizaciones registradas.</p>:quotes.map(q=><div key={q.id} style={{padding:"12px 0",borderBottom:"1px solid #eee6e8"}}>
-       <strong>{q.status}</strong><p>Prima: {money(q.premium_ars)} · Cobertura: {money(q.coverage_total_ars)}</p>
-       {q.valid_until&&<p>Vence: {new Date(q.valid_until).toLocaleDateString("es-AR")}</p>}
-       {q.status==="draft"&&<PowerMarketButton label="Publicar oferta" icon="arrow" compact loading={pendingAction==="quote:"+q.id} busyLabel="Publicando..." disabled={uiBusy} onClick={()=>void offerQuote(q)}/>}
-      </div>))}
-     </div>
-     <div style={{borderTop:"1px solid #eee6e8",paddingTop:17,marginTop:8}}>
       <div style={{margin:"18px 0",padding:16,border:"1px solid #e7dde0",borderRadius:14}}>
        <strong>Contrato de alquiler asociado</strong>
        <p style={{color:"#66565b",fontSize:12}}>Etapa 2: cuando las partes generen su contrato, PowerMarket lo puede consultar aquí. Para habilitar la firma, PowerMarket debe confirmar el cobro de la caución desde «Confirmar operación»; no aprueba ni modifica cláusulas.</p>
@@ -428,6 +418,12 @@ export default function PowerMarketDashboard(){
          <p style={{fontSize:12,color:"#66565b"}}>Versión disponible para consulta</p>
          {r.partner_note&&<p>Observación: {r.partner_note}</p>}
          <PowerMarketButton label="Abrir PDF privado" icon="file" compact style={{marginBottom:10}} loading={pendingAction==="pdf:"+r.id} busyLabel="Abriendo..." disabled={uiBusy} onClick={()=>void runUiAction("pdf:"+r.id,()=>openReviewPdf(r))}/>
+         {r.operation_approved?<p style={{fontWeight:750,color:"#226344"}}>Operación aprobada. Las partes pueden retomar su contrato desde Mi VERLO.</p>
+          :r.current&&r.viewed_by_operator&&["prequalified","alternative_offered"].includes(current.status)&&
+          <PowerMarketButton label="APROBAR OPERACIÓN" icon="shield" compact style={{marginBottom:10}}
+            loading={pendingAction==="approve:"+r.id} busyLabel="Aprobando operación..." disabled={uiBusy}
+            onClick={()=>void runUiAction("approve:"+r.id,()=>approveOperation(r))}/>}
+         {r.current&&!r.viewed_by_operator&&!r.operation_approved&&<p style={{fontSize:12,color:"#66565b"}}>Abrí el PDF para habilitar «Aprobar operación».</p>}
          {!r.current&&<p style={{fontWeight:750}}>Esta versión fue reemplazada. Consultá la vigente desde VERLO.</p>}
        </div>))}
       </div><PowerMarketButton label="Consultar comprobantes" icon="file" compact loading={pendingAction==="docs"} busyLabel="Consultando..." disabled={uiBusy} onClick={()=>void runUiAction("docs",async()=>{const total=await documents();return total?total+" comprobante(s) cargado(s).":"No hay comprobantes cargados."})}/>

@@ -49,10 +49,33 @@ export async function GET(req: NextRequest) {
     const currentHashes = new Map((currentContracts || []).map(contract =>
       [contract.id, typeof contract.content === "string"
         ? createHash("sha256").update(contract.content, "utf8").digest("hex") : null]))
+    const eventKeys = (data || []).flatMap(row => ["powermarket:operation_approved:" + row.id, "powermarket:contract_viewed:" + row.id + ":" + ctx.userId])
+    const { data: approvedEvents, error: approvalsError } = eventKeys.length
+      ? await ctx.db.from("caucion_events")
+          .select("event_key,actor_user_id,event_type,payload")
+          .eq("application_id", applicationId)
+          .in("event_type", ["operation_approved", "contract_viewed"])
+          .in("event_key", eventKeys)
+      : { data: [], error: null }
+    if (approvalsError) throw approvalsError
+    const approvals = new Map((approvedEvents || []).map(row => [row.event_key, row]))
     const reviews = (data || []).map(({contract_content_sha256, ...review}) => ({
       ...review,
       current: review.status !== "superseded" &&
-        currentHashes.get(review.lead_contract_id) === contract_content_sha256
+        currentHashes.get(review.lead_contract_id) === contract_content_sha256,
+      viewed_by_operator: Boolean(
+        approvals.get("powermarket:contract_viewed:" + review.id + ":" + ctx.userId)?.actor_user_id === ctx.userId &&
+        approvals.get("powermarket:contract_viewed:" + review.id + ":" + ctx.userId)?.payload?.review_id === review.id &&
+        approvals.get("powermarket:contract_viewed:" + review.id + ":" + ctx.userId)?.payload?.contract_sha256 === contract_content_sha256
+      ),
+      operation_approved: Boolean(
+        review.status !== "superseded" &&
+        currentHashes.get(review.lead_contract_id) === contract_content_sha256 &&
+        approvals.get("powermarket:operation_approved:" + review.id)?.actor_user_id &&
+        approvals.get("powermarket:operation_approved:" + review.id)?.payload?.review_id === review.id &&
+        approvals.get("powermarket:operation_approved:" + review.id)?.payload?.contract_id === review.lead_contract_id &&
+        approvals.get("powermarket:operation_approved:" + review.id)?.payload?.contract_sha256 === contract_content_sha256
+      )
     }))
     return NextResponse.json({ ok: true, reviews }, { headers: { "Cache-Control": "no-store" } })
   } catch (e) {

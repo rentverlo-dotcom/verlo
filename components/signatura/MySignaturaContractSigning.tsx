@@ -117,6 +117,10 @@ export default function MySignaturaContractSigning({contracts,canPrepare=true,va
     rental_payment_link_unavailable:"Estamos verificando los datos de tu alquiler.",
     verlo_payment_not_verified:"Falta confirmar el pago del servicio VERLO.",
     caucion_payment_not_confirmed:"Estamos esperando la confirmación del pago de tu garantía de alquiler.",
+    operation_not_approved:"PowerMarket todavía no aprobó la operación de caución. Retomaremos el contrato cuando lo haga.",
+    operation_contract_review_pending:"PowerMarket todavía no recibió la versión vigente del contrato.",
+    operation_review_lookup_failed:"Estamos verificando el contrato con PowerMarket.",
+    operation_approval_lookup_failed:"Estamos verificando la aprobación de PowerMarket.",
     guarantor_acceptance_pending:"Falta la aceptación del garante.",
     guarantor_owner_review_pending:"Falta la aprobación de la documentación del garante.",
     guarantor_signature_flow_pending:"Estamos preparando el contrato para que también pueda firmarlo tu garante.",
@@ -167,7 +171,7 @@ export default function MySignaturaContractSigning({contracts,canPrepare=true,va
       <p style={{margin:"8px 0"}}>Una firma tiene que demostrar que esa persona aceptó este contrato y no otro. El dibujo de una firma es una imagen que puede copiarse y pegarse en otro documento. Además, no registra la presión ni el trazo como una firma manuscrita en papel.</p>
       <p style={{margin:0}}>Por eso, en Signatura cada firmante valida su identidad y confirma su consentimiento sobre el documento exacto. El proceso genera evidencias técnicas y un certificado de firma electrónica para verificar la operación, sin necesitar una imagen de la firma.</p>
     </div>
-    <p>La validación de identidad y la firma se realizan en Signatura, en otra pestaña. Esta página de Mi VERLO permanece abierta y detecta tu firma. Al terminar en Signatura, cerrá esa pestaña y volvé a Mi VERLO.</p>
+    <p>La validación y firma se realizan en una pestaña segura. Al finalizar, Signatura vuelve a Mi VERLO y esta página comprueba automáticamente tu firma. Si el navegador impide la redirección, Mi VERLO permanece abierto y recupera el estado de tu firma sin pedirte que firmes de nuevo.</p>
     {items.map(item=><div key={item.id} style={{margin:"12px 0",padding:"12px 0",borderTop:"1px solid #eee"}}>
       <p>Tu contrato: {item.status==="completed"?"firmado":item.status==="ready"?"listo para preparar":item.status==="pending"?"verificando el cierre de firmas":item.status==="blocked"?"pendiente de requisitos":"requiere revisión"}</p>
       {item.status==="blocked"&&<p role="status">{blockedReasons[item.reason||""]||"Estamos verificando los requisitos de tu contrato antes de habilitar la firma."}</p>}
