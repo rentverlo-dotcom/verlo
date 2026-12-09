@@ -18,7 +18,8 @@ export async function POST(req:NextRequest){
     const weights=[5,4,3,2,7,6,5,4,3,2]
     const sum=weights.reduce((total,weight,index)=>total+Number(digits[index])*weight,0)
     const mod=11-(sum%11)
-    const check=mod===11?0:mod===10?9:mod
+    if(mod===10)return false
+    const check=mod===11?0:mod
     return Number(digits[10])===check
   }
   if(!validateCuitCuil(cuitCuil))
