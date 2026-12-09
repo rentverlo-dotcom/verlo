@@ -11,6 +11,7 @@ import {
   createR2ReadUrl,
 } from "@/lib/r2"
 import { getVerloContractPricing } from "@/lib/payments/caucion-contract-discount"
+import { checkPowerMarketSigningApproval } from "@/lib/powermarket/signing-approval"
 import { resolveVerifiedTenantDni } from "@/lib/signatura/verified-tenant-document"
 import { propertyZoneMismatch } from "@/lib/contracts/property-location"
 
@@ -1694,16 +1695,24 @@ const reviewAssetsReady =
         ? "expired" : insurance.status
       : null
 
+    // PowerMarket approval is contract-version-specific; never infer it from
+    // precalification or a quote.
+    const partnerGate = insurance ? await checkPowerMarketSigningApproval(supabase, {
+      contractId: contract.id,
+      tenantLeadId: contract.tenant_lead_id,
+      contractContent: String(contract.content || ""),
+    }) : null
+
     // Only the validated tenant sees contract pricing; owners never pay the fee.
     const contractPricing = accessToken.role === "tenant"
-      ? await getVerloContractPricing(supabase, contract.id, contract.tenant_lead_id)
+      ? await getVerloContractPricing(supabase, contract.id, contract.tenant_lead_id, partnerGate?.reason === "operation_approved")
       : null
 
     return NextResponse.json({
       ok: true,
 
       contract_pricing: contractPricing,
-      caucion: caucionStatus ? {status:caucionStatus} : null,
+      caucion: caucionStatus ? {status:caucionStatus,operation_approved:partnerGate?.allowed === true} : null,
 
       viewer: {
         role:

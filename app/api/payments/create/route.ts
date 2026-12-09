@@ -6,6 +6,7 @@ import {
 import {
   supabaseAdmin,
 } from "@/lib/supabase/admin"
+import { checkPowerMarketSigningApproval } from "@/lib/powermarket/signing-approval"
 import { CONTRACT_FEE_ARS, getVerloContractPricing } from "@/lib/payments/caucion-contract-discount"
 
 export const runtime =
@@ -337,9 +338,21 @@ export async function POST(
       )
     }
 
+    // PowerMarket FIRST: never create or reopen Mercado Pago checkout for a
+    // caucion contract until this exact version is explicitly approved.
+    const partnerApproval = await checkPowerMarketSigningApproval(supabaseAdmin, {
+      contractId: contract.id,
+      tenantLeadId: contract.tenant_lead_id,
+      contractContent: contract.content,
+    })
+    if (!partnerApproval.allowed) return NextResponse.json({
+      ok: false, error: "Estamos esperando la aprobación de PowerMarket. No tenés que pagar todavía. Te avisaremos por email y notificaciones cuando esté habilitado el pago con tu bonificación del 50 %.",
+      reason: partnerApproval.reason,
+    }, { status: 409 })
+
     // Verify the exact contract/tenant relationship before calculating a discount.
     // A DB lookup failure stops checkout rather than potentially overcharging.
-    const pricing = await getVerloContractPricing(supabaseAdmin, contract.id, contract.tenant_lead_id)
+    const pricing = await getVerloContractPricing(supabaseAdmin, contract.id, contract.tenant_lead_id, partnerApproval.reason === "operation_approved")
 
     // =========================================================
     // SALDO A FAVOR
@@ -508,6 +521,48 @@ export async function POST(
       const existing = pendingAttempts.find(item => item.provider_preference_id &&
         (item.raw_payload?.init_point || item.raw_payload?.sandbox_init_point))
       if (existing) {
+        // Never reuse an old full-price preference after a newly granted discount.
+        const oldAmount = Number(existing.raw_payload?.items?.[0]?.unit_price ?? 0)
+        if (oldAmount !== pricing.amount) {
+          // The old checkout was created before PowerMarket's approval.
+          // Change that SAME preference to the authorized discounted amount;
+          // never create a second preference/payment attempt.
+          const changed = await fetch(
+            "https://api.mercadopago.com/checkout/preferences/" +
+              encodeURIComponent(existing.provider_preference_id), {
+              method:"PUT",
+              headers:{Authorization:`Bearer ${accessToken}`,"Content-Type":"application/json"},
+              body:JSON.stringify({
+                items:[{
+                  id:"verlo-contract-fee",
+                  title:"Verlo · Gestión de contrato",
+                  quantity:1,currency_id:"ARS",unit_price:pricing.amount,
+                }],
+              }),
+              cache:"no-store",
+            },
+          )
+          const newPreference=await changed.json().catch(()=>null)
+          if(!changed.ok || newPreference?.id !== existing.provider_preference_id ||
+             Number(newPreference?.items?.[0]?.unit_price) !== pricing.amount)
+            return NextResponse.json({
+              ok:false,
+              error:"No pudimos actualizar de forma segura el importe de Mercado Pago. No vuelvas a pagar desde el enlace anterior.",
+              reason:"stale_payment_preference",
+            },{status:409})
+          const {data:priceUpdated,error:updateError}=await supabaseAdmin
+            .from("lead_payments")
+            .update({amount:pricing.amount,raw_payload:newPreference,
+              updated_at:new Date().toISOString()})
+            .eq("id",existing.id).eq("status","pending")
+            .eq("lead_contract_id",contract.id)
+            .select("id").maybeSingle()
+          if(updateError||!priceUpdated)
+            return NextResponse.json({
+              ok:false,error:"El nuevo importe de la operación necesita una verificación. No repitas el pago.",
+            },{status:409})
+          existing.raw_payload=newPreference
+        }
         const sandbox = accessToken.startsWith("TEST-")
         const initPoint = sandbox
           ? (existing.raw_payload.sandbox_init_point || existing.raw_payload.init_point)

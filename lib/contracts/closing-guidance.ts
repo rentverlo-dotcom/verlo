@@ -48,14 +48,19 @@ export function resolveClosingGuidance(s: ClosingGuidanceInput): ClosingGuidance
   const allReady = ownerDone && s.tenantLegalComplete &&
     (hasCaucion || guaranteeApproved)
 
-  // Contract acceptance and partner approval can happen in either order.
-  // Keep the displayed next action aligned with the independent signing gate.
+  // Caucion contracts stop at PowerMarket approval: no new acceptance or
+  // payment may proceed before its decision for this exact document.
   if (hasCaucion && s.generated) {
     const approved = s.caucion?.operationApproved === true
+    if (!approved && !(s.viewerAgreed && s.otherAgreed)) return stage(
+      "closing:caucion:waiting_partner",
+      "Esperando aprobación de caución",
+      "PowerMarket está revisando la operación. VERLO todavía no permite pagar ni aceptar el contrato. Una vez aprobada, tendrás una bonificación del 50 % en la gestión del contrato. Te avisaremos por email y notificaciones y también podés consultar Mi VERLO.",
+      "none", null, false)
     if (s.viewerAgreed && s.otherAgreed && !approved)
       return stage("closing:caucion:accepted_waiting_partner",
         "Contrato aceptado. Esperando aprobación de caución",
-        "Las dos partes aceptaron esta versión del contrato. La caución todavía está en gestión. No tenés que volver a aceptar ni firmar ahora. VERLO te notificará por email y notificaciones cuando puedas continuar. También podés revisar el estado desde Mi VERLO.",
+        "Estas aceptaciones anteriores quedaron registradas, pero no habilitan el pago ni la firma: primero debe aprobar PowerMarket. VERLO te avisará cuando puedas continuar.",
         "none", null, false)
     if (s.viewerAgreed && s.otherAgreed && approved)
       return stage("closing:caucion:accepted_partner_approved",
@@ -71,10 +76,8 @@ export function resolveClosingGuidance(s: ClosingGuidanceInput): ClosingGuidance
         s.role === "owner" ? "tenant" : "owner", null, false)
     if (!s.viewerAgreed)
       return stage("closing:caucion:contract_ready",
-        approved ? "Caución aprobada. Revisá tu contrato" : "El contrato está listo para revisar",
-        approved
-          ? "La operación de caución fue aprobada. Revisá y aceptá esta versión del contrato para avanzar. La aceptación no es una firma electrónica."
-          : "Podés revisar y aceptar el contrato ahora. La aprobación de caución continúa en paralelo y no necesitás esperar para aceptar.",
+        "Caución aprobada. Revisá tu contrato",
+        "La caución fue aprobada por PowerMarket. Ahora podés continuar con el pago bonificado y revisar la aceptación del contrato. La aceptación no es una firma electrónica.",
         s.role, "Revisar contrato", false)
   }
 

@@ -1,4 +1,5 @@
 import { signaturaEnvironment } from "@/lib/signatura/availability"
+import { checkPowerMarketSigningApproval } from "@/lib/powermarket/signing-approval"
 import { getPowerMarketOperationApproval } from "@/lib/powermarket/operation-approval"
 import {
   NextRequest,
@@ -459,6 +460,19 @@ export async function POST(
         }
       )
     }
+
+    // PowerMarket FIRST for caucion cases: owner and tenant cannot accept
+    // until the partner authorizes this exact contract version.
+    const partnerGate = await checkPowerMarketSigningApproval(supabase, {
+      contractId: contract.id,
+      tenantLeadId: contract.tenant_lead_id,
+      contractContent: contract.content,
+    })
+    if (!partnerGate.allowed) return NextResponse.json({
+      ok:false,
+      error:"La operación de caución está pendiente de aprobación por PowerMarket. No aceptes ni pagues el contrato todavía. VERLO te notificará cuando puedas avanzar.",
+      reason:partnerGate.reason,
+    },{status:409})
 
     // =========================================================
     // 5B. PAGO DEL INQUILINO OBLIGATORIO

@@ -19,13 +19,24 @@ export type ContractPricing = {
 export async function getVerloContractPricing(
   db: SupabaseClient,
   contractId: string,
-  tenantLeadId: string
+  tenantLeadId: string,
+  partnerApproved = false,
 ): Promise<ContractPricing> {
   const regular: ContractPricing = {
     amount: CONTRACT_FEE_ARS,
     original_amount: CONTRACT_FEE_ARS,
     discount_ars: 0,
     discount_percent: 0,
+    caucion_policy_id: null,
+  }
+
+  // A verified partner approval for this exact contract (checked by the caller)
+  // grants the VERLO 50% benefit without requiring a second caucion policy row.
+  if(partnerApproved) return {
+    amount: CAUCION_BONIFIED_FEE_ARS,
+    original_amount: CONTRACT_FEE_ARS,
+    discount_ars: CONTRACT_FEE_ARS-CAUCION_BONIFIED_FEE_ARS,
+    discount_percent: 50,
     caucion_policy_id: null,
   }
 
