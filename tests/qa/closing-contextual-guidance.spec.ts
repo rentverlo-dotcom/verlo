@@ -197,7 +197,8 @@ test("non-prequalified caucion never unlocks contract, generated contract keeps 
   expect(pending.action).toBeNull()
   const generated=resolveClosingGuidance({...base,caucion:{status:"prequalified"},
     generated:true,contractStatus:"generated"})
-  expect(generated.action).toBe("Revisar contrato")
+  expect(generated.action).toBeNull()
+  expect(generated.title).toContain("Esperando aprobación")
   const guarantor=resolveClosingGuidance({...base,caucion:null,guarantor:approved,
     ownerLegalComplete:true,ownerEconomicComplete:true,tenantLegalComplete:true})
   expect(guarantor.action).toBe("Generar contrato")
@@ -235,8 +236,8 @@ test("caucion contract acceptance and partner approval are independent in every 
             expect(state.title).toContain("aceptación")
             expect(state.message).toContain("otra parte")
           } else {
-            expect(state.action).toBe("Revisar contrato")
-            expect(state.message).toContain(approvedByPartner?"aprobada":"paralelo")
+            expect(state.action).toBe(approvedByPartner ? "Revisar contrato" : null)
+            expect(state.message).toContain(approvedByPartner ? "aprobada" : "PowerMarket")
           }
         }
       }
