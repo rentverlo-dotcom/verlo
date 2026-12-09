@@ -62,6 +62,8 @@ async function context(token: string) {
        Date.parse(activeCaucion.decision_expires_at) <= Date.now()
        ? "expired" : activeCaucion.status)
     : null
+  const generated = Boolean(contract.content) &&
+    ["generated","agreed","signed"].includes(contract.status)
   // Verify authorization against this exact contract version, never the
   // chronology or the application status alone.
   const caucionApproval = activeCaucion && generated && contract.content
@@ -77,8 +79,6 @@ async function context(token: string) {
 
   // Multiple competing guarantors must not be interpreted as an approved guarantee.
   const guarantor = (guarantors || []).length === 1 ? guarantors![0] : null
-  const generated = Boolean(contract.content) &&
-    ["generated","agreed","signed"].includes(contract.status)
   const role = access.role as "owner" | "tenant"
   const guidance = resolveClosingGuidance({
     role,
