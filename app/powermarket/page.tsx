@@ -93,7 +93,7 @@ export default function PowerMarketDashboard(){
     await refresh()
   })()
  },[])
- function select(item:Application){if(uiBusy)return;trackPostHog("powermarket_application_opened",{area:"powermarket",role:"partner",status:item.status});setSelected(item.id);setActionFeedback(null);setDocs(null);setReviews(null);setQuotes(null);setPolicies(null);setNote("");setAmount(String(item.approved_max_total_ars??""))}
+ function select(item:Application){if(uiBusy)return;trackPostHog("powermarket_application_opened",{area:"powermarket",role:"partner",status:item.status});setSelected(item.id);setActionFeedback(null);setDocs(null);setReviews(null);setQuotes(null);setPolicies(null);setNote("");setAmount(String(item.approved_max_total_ars??""));void runUiAction("reviews",async()=>{const total=await loadReviews(item.id);return total?total+" contrato(s) disponible(s).":"Todavía no hay un contrato generado para esta solicitud."})}
  async function requestVerloAccess(){
   setError("");setNotice("")
   const address=email.trim().toLowerCase()
@@ -165,11 +165,20 @@ export default function PowerMarketDashboard(){
    return "Decisión guardada: "+label+". El estado está disponible en Mi VERLO del inquilino."
   })
  }
- async function loadReviews():Promise<number>{
-  if(!current)throw Error("Elegí una solicitud.")
+ async function loadReviews(applicationId?:string):Promise<number>{
+  const id=applicationId||current?.id
+  if(!id)throw Error("Elegí una solicitud.")
   const access=await token()
   if(!access)throw Error("Tu sesión venció. Volvé a ingresar.")
-  const res=await fetch("/api/powermarket/contract-reviews?application_id="+encodeURIComponent(current.id),{headers:{Authorization:"Bearer "+access},cache:"no-store"})
+  // A recovered contract is displayed immediately in the partner's existing
+  // view-only module; no tenant/owner action or second contract is needed.
+  const sync=await fetch("/api/powermarket/contract-reviews",{
+    method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+access},
+    body:JSON.stringify({application_id:id}),cache:"no-store",
+  })
+  const syncResult=await sync.json().catch(()=>({}))
+  if(!sync.ok)throw Error(syncResult.error||"No se pudo sincronizar el contrato con VERLO.")
+  const res=await fetch("/api/powermarket/contract-reviews?application_id="+encodeURIComponent(id),{headers:{Authorization:"Bearer "+access},cache:"no-store"})
   const data=await res.json().catch(()=>({}))
   if(!res.ok)throw Error(data.error||"No se pudieron consultar los contratos.")
   const rows:ContractReview[]=data.reviews||[]
@@ -414,7 +423,7 @@ export default function PowerMarketDashboard(){
        <strong>Contrato de alquiler asociado</strong>
        <p style={{color:"#66565b",fontSize:12}}>Etapa 2: cuando las partes generen su contrato, PowerMarket lo puede consultar aquí. Para habilitar la firma, PowerMarket debe confirmar el cobro de la caución desde «Confirmar operación»; no aprueba ni modifica cláusulas.</p>
        <PowerMarketButton label="Consultar contratos" icon="file" compact loading={pendingAction==="reviews"} busyLabel="Consultando..." disabled={uiBusy} onClick={()=>void runUiAction("reviews",async()=>{const total=await loadReviews();return total?total+" contrato(s) disponible(s).":"Todavía no hay contrato asociado."})}/>
-       {reviews!==null&&(reviews.length===0?<p>Etapa 1: todavía no hay contrato. PowerMarket puede precalificar la caución. Cuando propietario e inquilino generen el contrato en VERLO, aparecerá aquí automáticamente para consulta.</p>:reviews.map(r=><div key={r.id} style={{borderTop:"1px solid #e7dde0",marginTop:14,paddingTop:12}}>
+       {reviews!==null&&(reviews.length===0?<p>Todavía no existe un contrato generado para esta solicitud.</p>:reviews.map(r=><div key={r.id} style={{borderTop:"1px solid #e7dde0",marginTop:14,paddingTop:12}}>
          <strong>Contrato · versión {r.version}</strong>
          <p style={{fontSize:12,color:"#66565b"}}>Versión disponible para consulta</p>
          {r.partner_note&&<p>Observación: {r.partner_note}</p>}
