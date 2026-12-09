@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js"
+import { getPowerMarketOperationApproval } from "@/lib/powermarket/operation-approval"
 
 export type SigningApproval = { allowed: boolean; reason: string }
 
@@ -51,20 +52,12 @@ export async function checkPowerMarketSigningApproval(
   if (!eligibility.allowed || eligibility.reason === "no_caucion") return eligibility
   if (!eligibility.applicationId) return { allowed: false, reason: "caucion_lookup_unavailable" }
 
-  const { data: policies, error } = await db.from("caucion_policies")
-    .select("id,status,payment_confirmed_at,payment_confirmed_by,application_id,lead_contract_id")
-    .eq("application_id", eligibility.applicationId)
-    .eq("lead_contract_id", params.contractId)
-    .in("status", ["payment_confirmed", "issued"])
-    .limit(2)
-
-  if (error) return { allowed: false, reason: "caucion_payment_lookup_unavailable" }
-  // Exactly one recorded operation, with a timestamp set by the partner-only
-  // atomic payment-confirmation RPC. Do not mistake a quote for paid coverage.
-  if (policies?.length !== 1 || !policies[0].payment_confirmed_at ||
-      !policies[0].payment_confirmed_by ||
-      !Number.isFinite(Date.parse(policies[0].payment_confirmed_at)))
-    return { allowed: false, reason: "caucion_payment_not_confirmed" }
-
-  return { allowed: true, reason: "caucion_payment_confirmed" }
+  // PowerMarket is the collector. Its authenticated "Operación aprobada" event
+  // authorizes VERLO to resume THIS immutable contract, without forcing
+  // VERLO to record or simulate the partner's payment or issue a policy.
+  return getPowerMarketOperationApproval(db, {
+    applicationId: eligibility.applicationId,
+    contractId: params.contractId,
+    contractContent: params.contractContent,
+  })
 }
