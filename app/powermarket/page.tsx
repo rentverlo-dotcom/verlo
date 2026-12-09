@@ -15,7 +15,7 @@ type Application = {
 type PolicyRow={id:string;status:string;quote_id:string;lead_contract_id:string;insurer_name:string|null;policy_number:string|null;issued_at:string|null}
 type QuoteRow={id:string;status:string;premium_ars:number|null;coverage_total_ars:number|null;valid_until:string|null}
 type DocumentRow={id:string;kind:string;original_filename:string|null}
-type ContractReview={id:string;lead_contract_id:string;version:number;status:string;pdf_sha256:string;partner_note:string|null;reviewed_at:string|null;current:boolean;operation_approved?:boolean}
+type ContractReview={id:string;lead_contract_id:string;version:number;status:string;pdf_sha256:string;partner_note:string|null;reviewed_at:string|null;current:boolean;operation_approved?:boolean;viewed_by_operator?:boolean}
 
 const supabase=createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!,process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!)
 const money=(n:number|null|undefined)=>n==null?"—":new Intl.NumberFormat("es-AR",{style:"currency",currency:"ARS",maximumFractionDigits:0}).format(n)
@@ -198,6 +198,7 @@ export default function PowerMarketDashboard(){
    if(!res.ok||!data.url)throw Error(data.error||"No se pudo abrir el PDF.")
    if(!win)throw Error("Permití ventanas emergentes para visualizar el PDF.")
    win.location.href=data.url
+   await loadReviews().catch(()=>console.error("No se pudo actualizar la visualización del contrato"))
    return "PDF privado abierto en otra pestaña."
   }catch(err){win?.close();throw err}
  }
@@ -449,10 +450,11 @@ export default function PowerMarketDashboard(){
          {r.partner_note&&<p>Observación: {r.partner_note}</p>}
          <PowerMarketButton label="Abrir PDF privado" icon="file" compact style={{marginBottom:10}} loading={pendingAction==="pdf:"+r.id} busyLabel="Abriendo..." disabled={uiBusy} onClick={()=>void runUiAction("pdf:"+r.id,()=>openReviewPdf(r))}/>
          {r.operation_approved?<p style={{fontWeight:750,color:"#226344"}}>Operación aprobada. Las partes pueden retomar su contrato desde Mi VERLO.</p>
-          :r.current&&["prequalified","alternative_offered"].includes(current.status)&&
+          :r.current&&r.viewed_by_operator&&["prequalified","alternative_offered"].includes(current.status)&&
           <PowerMarketButton label="APROBAR OPERACIÓN" icon="shield" compact style={{marginBottom:10}}
             loading={pendingAction==="approve:"+r.id} busyLabel="Aprobando operación..." disabled={uiBusy}
             onClick={()=>void runUiAction("approve:"+r.id,()=>approveOperation(r))}/>}
+         {r.current&&!r.viewed_by_operator&&!r.operation_approved&&<p style={{fontSize:12,color:"#66565b"}}>Abrí el PDF para habilitar «Aprobar operación».</p>}
          {!r.current&&<p style={{fontWeight:750}}>Esta versión fue reemplazada. Consultá la vigente desde VERLO.</p>}
        </div>))}
       </div><PowerMarketButton label="Consultar comprobantes" icon="file" compact loading={pendingAction==="docs"} busyLabel="Consultando..." disabled={uiBusy} onClick={()=>void runUiAction("docs",async()=>{const total=await documents();return total?total+" comprobante(s) cargado(s).":"No hay comprobantes cargados."})}/>
