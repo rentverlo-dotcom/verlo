@@ -6,6 +6,7 @@ import {
 import {
   supabaseAdmin,
 } from "@/lib/supabase/admin"
+import { checkPowerMarketSigningApproval } from "@/lib/powermarket/signing-approval"
 import { CONTRACT_FEE_ARS, getVerloContractPricing } from "@/lib/payments/caucion-contract-discount"
 
 export const runtime =
@@ -337,6 +338,18 @@ export async function POST(
       )
     }
 
+    // PowerMarket FIRST: never create or reopen Mercado Pago checkout for a
+    // caucion contract until this exact version is explicitly approved.
+    const partnerApproval = await checkPowerMarketSigningApproval(supabaseAdmin, {
+      contractId: contract.id,
+      tenantLeadId: contract.tenant_lead_id,
+      contractContent: contract.content,
+    })
+    if (!partnerApproval.allowed) return NextResponse.json({
+      ok: false, error: "Estamos esperando la aprobación de PowerMarket. No tenés que pagar todavía. Te avisaremos por email y notificaciones cuando esté habilitado el pago con tu bonificación del 50 %.",
+      reason: partnerApproval.reason,
+    }, { status: 409 })
+
     // Verify the exact contract/tenant relationship before calculating a discount.
     // A DB lookup failure stops checkout rather than potentially overcharging.
     const pricing = await getVerloContractPricing(supabaseAdmin, contract.id, contract.tenant_lead_id)
@@ -508,6 +521,13 @@ export async function POST(
       const existing = pendingAttempts.find(item => item.provider_preference_id &&
         (item.raw_payload?.init_point || item.raw_payload?.sandbox_init_point))
       if (existing) {
+        // Never reuse an old full-price preference after a newly granted discount.
+        const oldAmount = Number(existing.raw_payload?.items?.[0]?.unit_price ?? 0)
+        if (oldAmount !== pricing.amount) return NextResponse.json({
+          ok:false,
+          error:"Existe un intento anterior con otro importe. No lo pagues. VERLO debe verificarlo antes de crear el cobro bonificado.",
+          reason:"stale_payment_preference",
+        },{status:409})
         const sandbox = accessToken.startsWith("TEST-")
         const initPoint = sandbox
           ? (existing.raw_payload.sandbox_init_point || existing.raw_payload.init_point)
