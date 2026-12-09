@@ -233,8 +233,13 @@ test("caucion contract acceptance and partner approval are independent in every 
               :"closing:caucion:accepted_waiting_partner")
             expect(state.action).toBeNull()
           } else if(viewerAgreed){
-            expect(state.title).toContain("aceptación")
-            expect(state.message).toContain("otra parte")
+            if (approvedByPartner) {
+              expect(state.title).toContain("aceptación")
+              expect(state.message).toContain("otra parte")
+            } else {
+              expect(state.title).toContain("Esperando aprobación")
+              expect(state.action).toBeNull()
+            }
           } else {
             expect(state.action).toBe(approvedByPartner ? "Revisar contrato" : null)
             expect(state.message).toContain(approvedByPartner ? "aprobada" : "PowerMarket")
