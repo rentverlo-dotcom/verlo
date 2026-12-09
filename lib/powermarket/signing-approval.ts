@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js"
 import { getPowerMarketOperationApproval } from "@/lib/powermarket/operation-approval"
 
-export type SigningApproval = { allowed: boolean; reason: string }
+export type SigningApproval = { allowed: boolean; reason: string; applicationId?: string; reviewId?: string }
 
 type CaucionStatus = SigningApproval & { applicationId?: string }
 
@@ -55,9 +55,10 @@ export async function checkPowerMarketSigningApproval(
   // PowerMarket is the collector. Its authenticated "Operación aprobada" event
   // authorizes VERLO to resume THIS immutable contract, without forcing
   // VERLO to record or simulate the partner's payment or issue a policy.
-  return getPowerMarketOperationApproval(db, {
+  const approval = await getPowerMarketOperationApproval(db, {
     applicationId: eligibility.applicationId,
     contractId: params.contractId,
     contractContent: params.contractContent,
   })
+  return { ...approval, applicationId: eligibility.applicationId }
 }
