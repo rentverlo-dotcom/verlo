@@ -80,6 +80,8 @@ type ApplicationRow = {
   id: string
   tenant_lead_id: string
   tenant_user_id: string | null
+  applicant_cuit_cuil: string | null
+  cuit_cuil: string | null
   status: string
   requested_rent_ars: number
   estimated_expenses_ars: number
@@ -114,6 +116,8 @@ export async function GET(request: NextRequest) {
           "id",
           "tenant_lead_id",
           "tenant_user_id",
+          "applicant_cuit_cuil",
+          "cuit_cuil",
           "status",
           "requested_rent_ars",
           "estimated_expenses_ars",
@@ -189,6 +193,50 @@ export async function GET(request: NextRequest) {
       }
     }
 
+    // Single verified identity persists across roles. Match by normalized email
+    // ONLY when it uniquely identifies the lead; never copy data across people.
+    const verifiedByEmail = new Map<string, string>()
+    const emails = Array.from(new Set(leads.map(lead => (lead.email || "").trim().toLowerCase()).filter(Boolean)))
+    if (emails.length) {
+      const { data: identities, error: verifiedError } = await ctx.db
+        .from("verlo_verified_identities")
+        .select("email,dni,verified_at").in("email", emails)
+      if (verifiedError) throw verifiedError
+      const duplicate = new Set<string>()
+      for (const identity of identities || []) {
+        const email = String(identity.email || "").trim().toLowerCase()
+        const dni = String(identity.dni || "").replace(/\\D/g, "")
+        if (!email || !identity.verified_at || !/^\\d{7,8}$/.test(dni)) continue
+        if (verifiedByEmail.has(email) && verifiedByEmail.get(email) !== dni) duplicate.add(email)
+        else verifiedByEmail.set(email, dni)
+      }
+      for (const email of duplicate) verifiedByEmail.delete(email)
+    }
+
+    // Legacy caucion submissions predate the user-account binding. A generated
+    // contract linked to the EXACT tenant lead already contains legal DNI.
+    // Do not expose an owner's or guarantor's identity as the applicant.
+    const contractDniByLead = new Map<string, string>()
+    if (leadIds.length) {
+      const { data: contracts, error: contractsError } = await ctx.db
+        .from("lead_contracts")
+        .select("tenant_lead_id,terms_json,status")
+        .in("tenant_lead_id", leadIds)
+        .in("status", ["generated", "agreed", "ready_to_sign", "signed"])
+        .limit(200)
+      if (contractsError) throw contractsError
+      const inconsistent = new Set<string>()
+      for (const contract of contracts || []) {
+        const dni = String(contract.terms_json?.tenant_dni || "").replace(/\\D/g, "")
+        if (!/^\\d{7,8}$/.test(dni)) continue
+        if (contractDniByLead.has(contract.tenant_lead_id) &&
+            contractDniByLead.get(contract.tenant_lead_id) !== dni)
+          inconsistent.add(contract.tenant_lead_id)
+        else contractDniByLead.set(contract.tenant_lead_id, dni)
+      }
+      for (const leadId of inconsistent) contractDniByLead.delete(leadId)
+    }
+
     // QA presentation: keep the explicitly labelled PowerMarket demo and
     // legitimate non-QA leads, but hide automated synthetic E2E submissions.
     // Do not delete or mutate test data; production is deliberately unchanged.
@@ -211,8 +259,11 @@ export async function GET(request: NextRequest) {
           }),
           first_name: application.tenant_user_id ? byUser.get(application.tenant_user_id)?.first_name || null : null,
           last_name: application.tenant_user_id ? byUser.get(application.tenant_user_id)?.last_name || null : null,
-          dni: (application.tenant_user_id ? byUser.get(application.tenant_user_id)?.dni : null)
+          dni: verifiedByEmail.get((leadsById.get(application.tenant_lead_id)?.email || "").trim().toLowerCase())
+            || contractDniByLead.get(application.tenant_lead_id)
+            || (application.tenant_user_id ? byUser.get(application.tenant_user_id)?.dni : null)
             || byLead.get(application.tenant_lead_id) || null,
+          cuit_cuil: application.applicant_cuit_cuil || application.cuit_cuil || null,
         },
       }))
 

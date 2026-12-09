@@ -10,7 +10,7 @@ type Application = {
  id:string;tenant_lead_id:string;status:string;requested_rent_ars:number;estimated_expenses_ars:number;monthly_income_ars:number;
  duration_months:number;employment_type:string;has_co_tenant:boolean;co_tenant_income_ars:number|null;
  approved_max_total_ars:number|null;approved_max_rent_ars:number|null;decision_expires_at:string|null;created_at:string;
- tenant?:{full_name:string|null;first_name?:string|null;last_name?:string|null;dni?:string|null;email:string|null;phone:string|null}|null
+ tenant?:{full_name:string|null;first_name?:string|null;last_name?:string|null;dni?:string|null;cuit_cuil?:string|null;email:string|null;phone:string|null}|null
 }
 type PolicyRow={id:string;status:string;quote_id:string;lead_contract_id:string;insurer_name:string|null;policy_number:string|null;issued_at:string|null}
 type QuoteRow={id:string;status:string;premium_ars:number|null;coverage_total_ars:number|null;valid_until:string|null}
@@ -197,8 +197,12 @@ export default function PowerMarketDashboard(){
    const data=await res.json().catch(()=>({}))
    if(!res.ok||!data.url)throw Error(data.error||"No se pudo abrir el PDF.")
    if(!win)throw Error("Permití ventanas emergentes para visualizar el PDF.")
+   // The authenticated PDF endpoint has already committed the view receipt.
+   // Unlock immediately in local state; do not require an F5 or a second click.
+   setReviews(previous=>previous?.map(row=>row.id===review.id?{...row,viewed_by_operator:true}:row)??previous)
    win.location.href=data.url
-   await loadReviews().catch(()=>console.error("No se pudo actualizar la visualización del contrato"))
+   // Reconcile server state without blocking the immediate UI transition.
+   void loadReviews().catch(()=>console.error("No se pudo actualizar la visualización del contrato"))
    return "PDF privado abierto en otra pestaña."
   }catch(err){win?.close();throw err}
  }
@@ -404,14 +408,14 @@ export default function PowerMarketDashboard(){
     {current&&<section id="powermarket-ficha" style={{background:"#fff",marginTop:18,padding:"22px",borderRadius:18,border:"1px solid #e7dde0"}}>
      <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:12,flexWrap:"wrap"}}><h2 style={{fontSize:21,margin:0}}>Ficha · {current.tenant?.full_name||"Interesado"}</h2><PowerMarketButton label="Cerrar ficha" icon="x" compact disabled={uiBusy} onClick={()=>{setSelected(null);setActionFeedback(null)}}/></div>
      <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(220px,1fr))",gap:18,marginTop:20}}>
-      <div><strong>Identificación del solicitante</strong><p>Nombre y apellido: {([current.tenant?.first_name,current.tenant?.last_name].filter(Boolean).join(" ") || current.tenant?.full_name || "No informado")}<br/>DNI: {current.tenant?.dni || "No informado"}</p><p style={{fontSize:12,color:"#66565b"}}>DNI declarado o registrado; no implica validación biométrica.</p><strong>Contacto</strong><p>Email: {current.tenant?.email||"No informado"}<br/>Teléfono: {current.tenant?.phone||"No informado"}</p><p>Estado: {labels[current.status]||current.status}</p></div>
+      <div><strong>Identificación del solicitante</strong><p>Nombre y apellido: {([current.tenant?.first_name,current.tenant?.last_name].filter(Boolean).join(" ") || current.tenant?.full_name || "No informado")}<br/>DNI: {current.tenant?.dni || "No registrado"}<br/>CUIT/CUIL: {current.tenant?.cuit_cuil || "No registrado"}</p><p style={{fontSize:12,color:"#66565b"}}>Los datos provienen de la identidad registrada, el contrato o la solicitud. Nunca se calculan ni se inventan números.</p><strong>Contacto</strong><p>Email: {current.tenant?.email||"No informado"}<br/>Teléfono: {current.tenant?.phone||"No informado"}</p><p>Estado: {labels[current.status]||current.status}</p></div>
       <div><strong>Solicitud</strong><p>Alquiler: {money(current.requested_rent_ars)}<br/>Expensas: {money(current.estimated_expenses_ars)}<br/>Plazo: {current.duration_months} meses</p></div>
       <div><strong>Ingresos</strong><p>Declarados: {money(current.monthly_income_ars)}<br/>Tipo: {employmentLabels[current.employment_type]||current.employment_type}<br/>Co-inquilino: {current.has_co_tenant?money(current.co_tenant_income_ars):"No"}</p></div>
      </div>
      <div style={{borderTop:"1px solid #eee6e8",paddingTop:17,marginTop:8}}>
       <div style={{margin:"18px 0",padding:16,border:"1px solid #e7dde0",borderRadius:14}}>
        <strong>Contrato de alquiler asociado</strong>
-       <p style={{color:"#66565b",fontSize:12}}>Etapa 2: cuando las partes generen su contrato, PowerMarket lo puede consultar aquí. Para habilitar la firma, PowerMarket debe confirmar el cobro de la caución desde «Confirmar operación»; no aprueba ni modifica cláusulas.</p>
+       <p style={{color:"#66565b",fontSize:12}}>Etapa 2: consultá el contrato vigente. Después de abrir el PDF, se habilita «APROBAR OPERACIÓN» para continuar el contrato y las firmas en Mi VERLO. El cobro de caución se gestiona directamente con PowerMarket; VERLO no modifica cláusulas.</p>
        <PowerMarketButton label="Consultar contratos" icon="file" compact loading={pendingAction==="reviews"} busyLabel="Consultando..." disabled={uiBusy} onClick={()=>void runUiAction("reviews",async()=>{const total=await loadReviews();return total?total+" contrato(s) disponible(s).":"Todavía no hay contrato asociado."})}/>
        {reviews!==null&&(reviews.length===0?<p>Todavía no existe un contrato generado para esta solicitud.</p>:reviews.map(r=><div key={r.id} style={{borderTop:"1px solid #e7dde0",marginTop:14,paddingTop:12}}>
          <strong>Contrato · versión {r.version}</strong>
