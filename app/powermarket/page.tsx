@@ -310,27 +310,6 @@ export default function PowerMarketDashboard(){
    return "Pago confirmado por PowerMarket. La póliza aún no está emitida."
   })
  }
- async function uploadCertificate(policy:PolicyRow,file:File,insurerName:string,policyNumber:string){
-  if(uiBusy||policy.status!=="payment_confirmed")return
-  if(!window.confirm("¿Este PDF es el certificado oficial de emisión de la aseguradora? Se vinculará al contrato y no podrá reemplazarse desde este formulario."))return
-  await runUiAction("certificate:"+policy.id,async()=>{
-   const access=await token()
-   if(!access)throw Error("Tu sesión venció. Volvé a ingresar.")
-   const form=new FormData()
-   form.set("policy_id",policy.id)
-   form.set("insurer_name",insurerName)
-   form.set("policy_number",policyNumber)
-   form.set("certificate",file)
-   const res=await fetch("/api/powermarket/policy-certificate",{
-    method:"POST",headers:{Authorization:"Bearer "+access},body:form,
-   })
-   const data=await res.json().catch(()=>({}))
-   if(!res.ok)throw Error(data.error||"No se pudo registrar el certificado.")
-   trackPostHog("powermarket_certificate_registered",{area:"powermarket",role:"partner"})
-   await loadPolicies().catch(()=>console.error("No se pudo refrescar la lista de pólizas"))
-   return "Póliza emitida registrada. Certificado vinculado al contrato."
-  })
- }
  async function submitCertificate(review:ContractReview){
   if(uiBusy||!review.current||!review.operation_approved||review.certificate_available)return
   const file=certificateFiles[review.id]
