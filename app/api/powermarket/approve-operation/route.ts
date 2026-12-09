@@ -97,6 +97,15 @@ export async function POST(req: NextRequest) {
     if (!operation) return reply({ ok: false, error: "Contrato o precalificación sin vigencia" }, 409)
 
     const { application, contract, hash } = operation
+    const { data: viewed, error: viewError } = await ctx.db.from("caucion_events")
+      .select("id")
+      .eq("application_id", application.id)
+      .eq("event_key", "powermarket:contract_viewed:" + reviewId + ":" + ctx.actor)
+      .eq("event_type", "contract_viewed")
+      .maybeSingle()
+    if (viewError || !viewed)
+      return reply({ ok: false, error: "Primero abrí y revisá el contrato vigente desde PowerMarket." }, 409)
+
     const existing = await getPowerMarketOperationApproval(ctx.db, {
       applicationId: application.id, contractId: contract.id, contractContent: contract.content,
     })
