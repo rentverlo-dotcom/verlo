@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server"
 import { createClient, type SupabaseClient } from "@supabase/supabase-js"
 import { createHash, randomUUID } from "node:crypto"
 import { getPowerMarketOperationApproval } from "@/lib/powermarket/operation-approval"
+import { notifyLeadOnce } from "@/lib/lead-notifications"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -102,6 +103,23 @@ export async function POST(req:NextRequest){
       await ctx.db.storage.from(BUCKET).remove([key])
       return reply({ok:false,error:eventError.code==="23505"
         ?"El certificado ya está adjuntado":"No se pudo registrar el certificado"},409)
+    }
+    // A document becoming available is a new event, not another approval.
+    // Email/push are independent and idempotent; failure never discards the PDF.
+    for(const [role,leadId] of [["tenant",op.contract.tenant_lead_id],
+                               ["owner",op.contract.owner_lead_id]] as const){
+      try{
+        await notifyLeadOnce({
+          eventKey:"powermarket_certificate_uploaded:"+reviewId+":"+role,
+          eventType:"powermarket_certificate_uploaded",
+          leadId,entityType:"contract",entityId:op.contract.id,
+          title:"Certificado de caución disponible",
+          body:"PowerMarket adjuntó el certificado de caución de tu alquiler. Ya podés verlo desde Mi VERLO, dentro de tu contrato.",
+          url:"/mi-verlo",skipWhatsApp:true,
+        })
+      }catch(error){
+        console.error("PowerMarket certificate notification failed",{role,type:error instanceof Error?error.name:"unknown"})
+      }
     }
     return reply({ok:true,certificate_available:true})
   }catch(e){
