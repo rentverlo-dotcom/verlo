@@ -78,3 +78,25 @@ test("Caucion certificate is available only to contract parties and bound to sig
  expect(signing).toContain('event.payload?.sha256')
  expect(signing).toContain('...(caucionCertificate?[caucionCertificate]:[])')
 })
+
+test("Mi VERLO shows uploaded property photos for owners and tenants in the same account",()=>{
+ const api=source("app/api/mi-verlo/route.ts")
+ const page=source("app/mi-verlo/page.tsx")
+ expect(api).toContain("mediaByOwnerId.get(match.owner_lead_id) || []")
+ expect(api).not.toContain('role ===\n                "tenant"\n                ? (\n                    mediaByOwnerId.get(')
+ expect(page).toContain('{(\n        <>\n          <div className="mv-media">')
+ expect(page).toContain("height: 100%;")
+})
+test("Mi VERLO never shows old caucion prequalification after active rental",()=>{
+ const api=source("app/api/mi-verlo/route.ts")
+ expect(api).toContain('caucion_prequalification: role === "owner" && !rental')
+ expect(api).toContain('!["agreed","signed"].includes(contract?.status||"")')
+})
+test("Magic link fallback goes to login completion, not the public form",()=>{
+ const page=source("app/permanentes/page.tsx")
+ expect(page).toContain("function routeMagicLinkToMiVerlo()")
+ expect(page).toContain('const next = "/login?next=%2Fmi-verlo"')
+ expect(page).toContain('fragment.get("access_token")')
+ expect(page).toContain('search.get("token_hash")')
+ expect(page).toContain('if (type === "recovery") return false')
+})
