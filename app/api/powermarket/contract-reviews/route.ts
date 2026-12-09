@@ -49,12 +49,12 @@ export async function GET(req: NextRequest) {
     const currentHashes = new Map((currentContracts || []).map(contract =>
       [contract.id, typeof contract.content === "string"
         ? createHash("sha256").update(contract.content, "utf8").digest("hex") : null]))
-    const eventKeys = (data || []).map(row => "powermarket:operation_approved:" + row.id)
+    const eventKeys = (data || []).flatMap(row => ["powermarket:operation_approved:" + row.id, "powermarket:contract_viewed:" + row.id + ":" + ctx.userId])
     const { data: approvedEvents, error: approvalsError } = eventKeys.length
       ? await ctx.db.from("caucion_events")
           .select("event_key,actor_user_id,event_type,payload")
           .eq("application_id", applicationId)
-          .eq("event_type", "operation_approved")
+          .in("event_type", ["operation_approved", "contract_viewed"])
           .in("event_key", eventKeys)
       : { data: [], error: null }
     if (approvalsError) throw approvalsError
@@ -63,6 +63,11 @@ export async function GET(req: NextRequest) {
       ...review,
       current: review.status !== "superseded" &&
         currentHashes.get(review.lead_contract_id) === contract_content_sha256,
+      viewed_by_operator: Boolean(
+        approvals.get("powermarket:contract_viewed:" + review.id + ":" + ctx.userId)?.actor_user_id === ctx.userId &&
+        approvals.get("powermarket:contract_viewed:" + review.id + ":" + ctx.userId)?.payload?.review_id === review.id &&
+        approvals.get("powermarket:contract_viewed:" + review.id + ":" + ctx.userId)?.payload?.contract_sha256 === contract_content_sha256
+      ),
       operation_approved: Boolean(
         review.status !== "superseded" &&
         currentHashes.get(review.lead_contract_id) === contract_content_sha256 &&
