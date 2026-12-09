@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server"
 import { createHash } from "node:crypto"
+import { getPowerMarketOperationApproval } from "@/lib/powermarket/operation-approval"
 import { createClient } from "@supabase/supabase-js"
 import {
   economicTermsComplete, ownerLegalTermsComplete, tenantLegalTermsComplete,
@@ -61,6 +62,19 @@ async function context(token: string) {
        Date.parse(activeCaucion.decision_expires_at) <= Date.now()
        ? "expired" : activeCaucion.status)
     : null
+  // Verify authorization against this exact contract version, never the
+  // chronology or the application status alone.
+  const caucionApproval = activeCaucion && generated && contract.content
+    ? await getPowerMarketOperationApproval(db, {
+        applicationId: activeCaucion.id,
+        contractId: contract.id,
+        contractContent: contract.content,
+      })
+    : null
+  if (caucionApproval?.reason === "operation_approval_lookup_failed" ||
+      caucionApproval?.reason === "operation_review_lookup_failed")
+    throw new Error("PowerMarket approval verification unavailable")
+
   // Multiple competing guarantors must not be interpreted as an approved guarantee.
   const guarantor = (guarantors || []).length === 1 ? guarantors![0] : null
   const generated = Boolean(contract.content) &&
@@ -78,7 +92,7 @@ async function context(token: string) {
     // finalize action can move responsibility to the guarantor or tenant.
     ownerEconomicComplete:Boolean(terms.owner_economic_finalized_at) &&
       economicTermsComplete(terms.owner_economic_draft),
-    caucion:caucionStatus ? {status:caucionStatus} : null,
+    caucion:caucionStatus ? {status:caucionStatus,operationApproved:caucionApproval?.allowed === true} : null,
     guarantor:guarantor ? {
       status:guarantor.status,
       review_status:guarantor.review_status,
