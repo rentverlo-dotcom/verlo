@@ -33,6 +33,19 @@ export async function POST(req:NextRequest){
   if(be||!b||b.public)return NextResponse.json({error:"Almacenamiento privado no disponible"},{status:503})
   const {data:s,error:se}=await db.storage.from("tenant-documents").createSignedUrl(r.private_pdf_key,60)
   if(se||!s?.signedUrl)return NextResponse.json({error:"No se pudo abrir el contrato"},{status:500})
+  // Persist the operator's actual document-view action. This is NOT an
+  // approval of contractual clauses; it only unlocks the operational button.
+  const {error:viewError}=await db.from("caucion_events").insert({
+    application_id:r.application_id,
+    event_key:"powermarket:contract_viewed:"+r.id+":"+user.user.id,
+    event_type:"contract_viewed",
+    actor_user_id:user.user.id,
+    payload:{review_id:r.id,contract_id:r.lead_contract_id,contract_sha256:r.contract_content_sha256},
+  })
+  if(viewError&&viewError.code!=="23505"){
+    console.error("PowerMarket contract view receipt failed",{code:viewError.code})
+    return NextResponse.json({error:"No pudimos registrar la visualización del contrato"},{status:503})
+  }
   return NextResponse.json({ok:true,url:s.signedUrl,expires_seconds:60},{headers:{"Cache-Control":"no-store"}})
  }catch(e){console.error("PowerMarket contract PDF failed",e);return NextResponse.json({error:"No se pudo consultar el contrato"},{status:500})}
 }
