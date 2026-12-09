@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse, after } from "next/server"
 import { createHash } from "node:crypto"
 import { createCaucionContractPdf } from "@/lib/powermarket/contract-pdf"
+import { checkPowerMarketSigningApproval } from "@/lib/powermarket/signing-approval"
 import {loadApprovedAnnexes,annexManifest,manifestMatches,type Annex} from "@/lib/contracts/guarantor-annexes"
 import { createSignaturaDocument, getSignaturaDocument, getSignaturaSigningUrl } from "@/lib/signatura/client"
 import { checkTraditionalSigningReadiness } from "@/lib/identik/traditional-signing-preflight"
@@ -166,12 +167,48 @@ export async function POST(req:NextRequest) {
       contract.terms_json?.guarantor_annex_revision!==rev)
       return reply({ok:false,error:"Los anexos no coinciden con la versión del contrato aceptada. Regenerá el contrato."},409)
   }
+  // If PowerMarket has already attached its certificate, bind the verified
+  // original PDF to the SAME signing document as a contractual annex.
+  // No extra signer, consent, supplier charge, or clause change.
+  let caucionCertificate:{filename:string;mimeType:"application/pdf";content:Buffer;sha256:string}|null=null
+  const partner=await checkPowerMarketSigningApproval(actor.db,{
+    contractId:id,tenantLeadId:contract.tenant_lead_id,contractContent:contract.content
+  })
+  if(partner.allowed && partner.reason==="operation_approved" && "reviewId" in partner && partner.reviewId){
+    const {data:certificateEvent,error:certificateError}=await actor.db.from("caucion_events")
+      .select("event_key,actor_user_id,payload")
+      .eq("event_key","powermarket:certificate:"+partner.reviewId)
+      .eq("event_type","certificate_uploaded").maybeSingle()
+    if(certificateError)return reply({ok:false,error:"No se pudo verificar el certificado de caución."},503)
+    if(certificateEvent){
+      const event=certificateEvent
+      const prefix=`powermarket/certificates/${partner.applicationId}/${id}/${partner.reviewId}/`
+      const key=event.payload?.private_pdf_key
+      if(!event.actor_user_id||event.payload?.contract_id!==id||
+        event.payload?.review_id!==partner.reviewId||typeof key!=="string"||
+        !key.startsWith(prefix)||!key.endsWith(".pdf"))
+        return reply({ok:false,error:"El certificado de caución no coincide con este contrato."},409)
+      const {data:file,error:downloadError}=await actor.db.storage.from("tenant-documents").download(key)
+      if(downloadError||!file)return reply({ok:false,error:"Certificado de caución no disponible."},503)
+      const original=Buffer.from(await file.arrayBuffer())
+      const signature=createHash("sha256").update(original).digest("hex")
+      if(original.length<100||original.length>12*1024*1024||
+         original.subarray(0,5).toString("ascii")!=="%PDF-"||
+         signature!==event.payload?.sha256)
+        return reply({ok:false,error:"El certificado de caución fue modificado o está dañado."},409)
+      caucionCertificate={filename:"ANEXO_99.pdf",mimeType:"application/pdf",
+        content:original,sha256:signature}
+    }
+  }
   let preparedPdf:Buffer
   try {
     preparedPdf=createCaucionContractPdf({
       documentText:contract.content,version:1,sha256:hash,contractId:id,
-      attachments:attachments.map(item=>({filename:item.filename,mimeType:item.mimeType,
-        content:item.content,sha256:item.sha256})),
+      attachments:[
+        ...attachments.map(item=>({filename:item.filename,mimeType:item.mimeType,
+          content:item.content,sha256:item.sha256})),
+        ...(caucionCertificate?[caucionCertificate]:[]),
+      ],
     })
     if(preparedPdf.length>45*1024*1024)
       return reply({ok:false,error:"El PDF con anexos supera 45 MB. Reducí su tamaño."},409)
