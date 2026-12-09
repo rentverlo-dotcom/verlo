@@ -83,7 +83,7 @@ type ClosingData = {
       string
   }
 
-  caucion?: {status:string} | null
+  caucion?: {status:string;operation_approved:boolean} | null
 
   contract_pricing: {
     amount: number
@@ -2598,7 +2598,11 @@ export default function ClosingPage() {
     }
   }
 
+  const partnerWaiting = Boolean(data?.caucion && !data.caucion.operation_approved)
+  const partnerWaitingCopy = "La operación de caución todavía está pendiente de aprobación por PowerMarket. VERLO te avisará por email y notificaciones cuando puedas continuar. No pagues ni aceptes el contrato todavía."
+
   async function startPayment() {
+    if (partnerWaiting) { setError(partnerWaitingCopy); return }
     if (
       !data ||
       isOwner ||
@@ -2761,6 +2765,7 @@ export default function ClosingPage() {
   }
 
   async function agreeContract() {
+    if (partnerWaiting) { setError(partnerWaitingCopy); return }
     if (!data) {
       return
     }
@@ -5312,7 +5317,9 @@ if (json.both_agreed) {
                               ? "Tu pago ya está acreditado. Podés avanzar con la aceptación del contrato."
                               : data.contract_pricing?.discount_percent === 50
                                  ? "Tenés 50% de bonificación por tu caución confirmada en VERLO: el contrato cuesta $59.500 en lugar de $119.000."
-                                 : "Con un único pago de $119.000 accedés a todo lo que necesitás para cerrar y gestionar tu alquiler con Verlo."}
+                                 : partnerWaiting
+                                   ? "PowerMarket está gestionando tu caución. No tenés que pagar todavía. Cuando se apruebe, VERLO habilitará el pago con 50 % de bonificación ($59.500)."
+                                   : "Con un único pago de $119.000 accedés a todo lo que necesitás para cerrar y gestionar tu alquiler con Verlo."}
                           </p>
 
                           {!data
@@ -5376,11 +5383,12 @@ if (json.both_agreed) {
                           .match
                           .tenant_paid_at && (
                           <>
+                            {partnerWaiting && <p role="status" style={{background:"#f2ebec",padding:"14px 16px",borderRadius:14,lineHeight:1.6,marginBottom:14}}>{partnerWaitingCopy} Cuando PowerMarket apruebe, tendrás un 50 % de bonificación: pagarás $59.500 en lugar de $119.000.</p>}
                             <button
                               type="button"
                               className="agree-button"
                               disabled={
-                                paying
+                                paying || partnerWaiting
                               }
                               onClick={
                                 startPayment
@@ -5388,7 +5396,7 @@ if (json.both_agreed) {
                             >
                               {paying
                                 ? "ABRIENDO EL PAGO..."
-                                : "PAGAR CON TODOS LOS MEDIOS DE PAGO"}
+                                : partnerWaiting ? "ESPERANDO APROBACIÓN DE CAUCIÓN" : "PAGAR CON TODOS LOS MEDIOS DE PAGO"}
                             </button>
 
                             <p
@@ -5474,6 +5482,7 @@ if (json.both_agreed) {
                             disabled={
                               accepting ||
                               viewerAgreed ||
+                              partnerWaiting ||
                               !secondDoubleOk ||
                               !data
                                 .review_assets
@@ -5499,7 +5508,7 @@ if (json.both_agreed) {
                                       .review_assets
                                       .ready
                                     ? "FALTA REVISAR INFORMACIÓN"
-                                    : "ESTOY DE ACUERDO CON ESTE CONTRATO"}
+                                    : partnerWaiting ? "ESPERANDO APROBACIÓN DE CAUCIÓN" : "ESTOY DE ACUERDO CON ESTE CONTRATO"}
                           </button>
                         </>
                       )}
