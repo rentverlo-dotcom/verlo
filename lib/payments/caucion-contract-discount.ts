@@ -1,3 +1,4 @@
+import { checkPowerMarketSigningApproval } from "@/lib/powermarket/signing-approval"
 import type { SupabaseClient } from "@supabase/supabase-js"
 
 /**
@@ -29,6 +30,25 @@ export async function getVerloContractPricing(
     caucion_policy_id: null,
   }
 
+  // New partner flow: authenticated operational approval is issued only after
+  // PowerMarket's off-platform commercial decision. Do not wait for a local
+  // caucion_policies row that this flow never writes.
+  const partner = await checkPowerMarketSigningApproval(db, {
+    contractId, tenantLeadId,
+    contractContent: await (async () => {
+      const {data,error}=await db.from("lead_contracts")
+        .select("content").eq("id",contractId).single()
+      if(error)throw error
+      return String(data?.content||"")
+    })(),
+  })
+  if(partner.allowed && partner.reason === "operation_approved") return {
+    amount: CAUCION_BONIFIED_FEE_ARS,
+    original_amount: CONTRACT_FEE_ARS,
+    discount_ars: CONTRACT_FEE_ARS-CAUCION_BONIFIED_FEE_ARS,
+    discount_percent: 50,
+    caucion_policy_id: null,
+  }
   const { data: policies, error: policyError } = await db
     .from("caucion_policies")
     .select("id,application_id")
