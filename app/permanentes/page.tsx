@@ -26,7 +26,7 @@ function routeMagicLinkToMiVerlo() {
   if (type === "recovery") return false
   if (!hasAuthTokens && !hasOtpCode) return false
   const next = "/login?next=%2Fmi-verlo"
-  window.location.replace(next + (hasAuthTokens ? window.location.hash : ("&"+window.location.search.replace(/^\\?/, ""))))
+  window.location.replace(next + (hasAuthTokens ? window.location.hash : ("&"+window.location.search.slice(1))))
   return true
 }
 
