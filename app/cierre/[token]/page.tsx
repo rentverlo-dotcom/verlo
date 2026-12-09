@@ -3332,9 +3332,9 @@ if (json.both_agreed) {
                 Verlo sigue acompañándote después del match.
               </p>
             </div>
-          </section>
+          </section>}
 
-          {data.contract.content && (
+          {!data.signing_completed && data.contract.content && (
             <section className="final-contract-section">
               <div className="final-contract-heading no-print">
                 <div>
