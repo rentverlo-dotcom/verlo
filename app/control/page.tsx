@@ -1,8 +1,10 @@
 import { createClient } from "@supabase/supabase-js"
+import { reportWindow } from "@/lib/admin/commercial-funnel"
+import { getCommercialData } from "@/lib/admin/commercial-control"
 
 export const dynamic = "force-dynamic"
 
-type SearchParams = Promise<{ token?: string }>
+type SearchParams = Promise<{ token?: string; days?: string }>
 
 type LeadSummary = {
   total_leads: number
@@ -83,77 +85,38 @@ async function getSupabaseData() {
   }
 }
 
-async function getMetaData() {
-  const adAccountId = process.env.META_AD_ACCOUNT_ID
-  const token = process.env.META_MARKETING_ACCESS_TOKEN
+async function getMetaData(window: ReturnType<typeof reportWindow>) {
+  const adAccountId = process.env.META_AD_ACCOUNT_ID?.trim()
+  const token = process.env.META_MARKETING_ACCESS_TOKEN?.trim()
   const graphVersion = process.env.META_GRAPH_VERSION || "v21.0"
-
-  if (!adAccountId || !token) {
-    return {
-      ok: false,
-      spend: 0,
-      impressions: 0,
-      clicks: 0,
-      rows: [] as any[],
-    }
-  }
-
-  const fields = [
-    "campaign_name",
-    "spend",
-    "impressions",
-    "clicks",
-    "ctr",
-    "cpc",
-    "cpm",
-    "actions",
-    "cost_per_action_type",
-  ].join(",")
-
-  const url =
-    `https://graph.facebook.com/${graphVersion}/${adAccountId}/insights` +
-    `?level=campaign` +
-    `&date_preset=last_30d` +
-    `&fields=${encodeURIComponent(fields)}` +
-    `&access_token=${encodeURIComponent(token)}`
-
+  const unavailable={ok:false,spend:0,impressions:0,clicks:0,metaLeads:0,rows:[] as any[]}
+  if (!adAccountId || !token || !/^(act_)?[0-9]+$/.test(adAccountId) || !/^v[0-9]+\.[0-9]+$/.test(graphVersion)) return unavailable
+  const account=adAccountId.startsWith("act_")?adAccountId:"act_"+adAccountId
+  const params=new URLSearchParams({
+    level:"campaign",time_range:JSON.stringify({since:window.since,until:window.until}),
+    fields:"campaign_id,campaign_name,spend,impressions,clicks,ctr,cpc,cpm,actions,cost_per_action_type",
+    limit:"100"
+  })
+  const rows:any[]=[]
   try {
-    const res = await fetch(url, { cache: "no-store" })
-    const json = await res.json()
-
-    const rows = Array.isArray(json.data) ? json.data : []
-
-    const spend = rows.reduce(
-      (sum: number, row: any) => sum + Number(row.spend || 0),
-      0
-    )
-
-    const impressions = rows.reduce(
-      (sum: number, row: any) => sum + Number(row.impressions || 0),
-      0
-    )
-
-    const clicks = rows.reduce(
-      (sum: number, row: any) => sum + Number(row.clicks || 0),
-      0
-    )
-
-    return {
-      ok: true,
-      spend,
-      impressions,
-      clicks,
-      rows,
+    for(let page=0;page<10;page++){
+      const res=await fetch("https://graph.facebook.com/"+graphVersion+"/"+account+"/insights?"+params,{
+        headers:{Authorization:"Bearer "+token},cache:"no-store",signal:AbortSignal.timeout(8500),redirect:"error"
+      })
+      const json=await res.json()
+      if(!res.ok||json.error||!Array.isArray(json.data))return unavailable
+      rows.push(...json.data)
+      if(!json.paging?.next) {
+        const sum=(field:string)=>rows.reduce((n,r)=>n+Number(r[field]||0),0)
+        const metaLeads=rows.reduce((n,r)=>n+Number(r.actions?.find((a:any)=>a.action_type==="lead")?.value||0),0)
+        return {ok:true,spend:sum("spend"),impressions:sum("impressions"),clicks:sum("clicks"),metaLeads,rows}
+      }
+      const after=json.paging?.cursors?.after
+      if(typeof after!=="string"||!after)return unavailable
+      params.set("after",after)
     }
-  } catch {
-    return {
-      ok: false,
-      spend: 0,
-      impressions: 0,
-      clicks: 0,
-      rows: [] as any[],
-    }
-  }
+    return unavailable
+  }catch{return unavailable}
 }
 
 function money(value: number) {
@@ -192,10 +155,14 @@ export default async function ControlPage({
     )
   }
 
+  const requestedDays=Number(params.days)
+  const days=[7,30,90].includes(requestedDays)?requestedDays:30
+  const window=reportWindow(days)
   const [supabaseData, metaData] = await Promise.all([
     getSupabaseData(),
-    getMetaData(),
+    getMetaData(window),
   ])
+  const commercial=await getCommercialData(window,metaData.rows,metaData.ok)
 
   const summary = supabaseData.summary
 
@@ -204,9 +171,9 @@ export default async function ControlPage({
   const tenants = summary?.tenants || 0
 
   const cpl =
-    totalLeads > 0 && metaData.ok
-      ? metaData.spend / totalLeads
-      : 0
+    metaData.metaLeads > 0 && metaData.ok
+      ? metaData.spend / metaData.metaLeads
+      : null
 
   const demandSupplyRatio =
     owners > 0
@@ -309,7 +276,7 @@ export default async function ControlPage({
 
           <section style={grid4}>
             <Metric
-              label="Gasto Meta · 30 días"
+              label={`Gasto Meta · ${days} días`}
               value={
                 metaData.ok
                   ? money(metaData.spend)
@@ -318,26 +285,26 @@ export default async function ControlPage({
             />
 
             <Metric
-              label="CPL estimado"
+              label="CPL Meta atribuido"
               value={
-                metaData.ok
+                metaData.ok && cpl !== null
                   ? money(cpl)
-                  : "Sin conectar"
+                  : "—"
               }
             />
 
             <Metric
-              label="Clicks · 30 días"
+              label={`Clicks · ${days} días`}
               value={metaData.clicks}
             />
 
             <Metric
-              label="Impresiones · 30 días"
+              label={`Impresiones · ${days} días`}
               value={metaData.impressions}
             />
           </section>
 
-          <Panel title="Campañas Meta · últimos 30 días">
+          <Panel title={`Campañas Meta · últimos ${days} días`}>
             <Table
               rows={metaData.rows}
               columns={[
@@ -351,6 +318,67 @@ export default async function ControlPage({
               ]}
             />
           </Panel>
+        </section>
+
+        <section style={sectionBlock}>
+          <SectionHeader kicker="PAID MEDIA" title="Embudo comercial y rentabilidad" />
+          <p style={subtitle}>Período cerrado: {window.since} al {window.until} · hora Argentina. Los hitos de contratos y pagos corresponden al flujo tradicional; los leads y el gasto Meta son generales.</p>
+          <form method="get" style={{display:"flex",gap:12,alignItems:"center",flexWrap:"wrap",marginBottom:16}}>
+            <input type="hidden" name="token" value={params.token} />
+            <label htmlFor="control-days">Período</label>
+            <select id="control-days" name="days" defaultValue={days}>
+              <option value="7">7 días</option><option value="30">30 días</option><option value="90">90 días</option>
+            </select>
+            <button type="submit">Consultar</button>
+          </form>
+          {!commercial ? <p>Datos comerciales no disponibles. No se muestran ceros ni estimaciones falsas.</p> : <>
+            <section style={grid4}>
+              <Metric label="Inquilinos registrados" value={commercial.tenantLeads} />
+              <Metric label="Propietarios registrados" value={commercial.ownerLeads} />
+              <Metric label="Leads vinculados a campaña Meta" value={metaData.ok?commercial.paidLeads:"—"} />
+              <Metric label="Identidades verificadas" value={commercial.verifiedIdentities} />
+            </section>
+            <Panel title="Embudo por hitos registrados">
+              <Table rows={[
+                {step:"Inquilinos",total:commercial.tenantLeads,attributed:commercial.tenantCostCount,cost:commercial.cplTenant},
+                {step:"Propietarios captados",total:commercial.ownerLeads,attributed:commercial.ownerCostCount,cost:commercial.cplOwner},
+                {step:"Propietarios con ficha completada",total:commercial.allOwnerCompletions,attributed:commercial.ownerCompletionCostCount,cost:commercial.costOwnerCompletion},
+                {step:"Matches generados",total:commercial.allMatches,attributed:commercial.matches,cost:commercial.costMatch},
+                {step:"Matches listos para conexión",total:commercial.allAccepted,attributed:commercial.accepted,cost:commercial.costAccepted},
+                {step:"Visitas con decisión posterior registrada",total:commercial.allVisits,attributed:commercial.visits,cost:commercial.costVisit},
+                {step:"Contratos con pago aprobado",total:commercial.allPaidContracts,attributed:commercial.paidContracts,cost:commercial.costContract},
+                {step:"Contratos firmados (Signatura)",total:commercial.signedContracts,attributed:null,cost:null},
+                {step:"Póliza con pago confirmado por PM",total:commercial.confirmedPolicies,attributed:commercial.attributedPolicies,cost:commercial.costPolicy},
+              ].map(r=>({hito:r.step,total:r.total,atribuidos:metaData.ok?(r.attributed??"—"):"—",costo:r.cost===null?"—":money(r.cost)}))}
+              columns={[["hito","Hito"],["total","Total registrado"],["atribuidos","Base del costo"],["costo","Costo publicitario atribuible (estimado)"]]} />
+              <p style={subtitle}>Los costos son indicadores de período, no CAC de cohorte madura. Se vinculan por ID de campaña Meta y lead; los costos por rol solo incluyen campañas con un rol observado. Una ficha completada no equivale a una publicación pública y una decisión posvisita no acredita asistencia física. La base del costo solo incluye leads captados en el período; los totales de hitos pueden incluir leads anteriores. La cobertura incompleta puede elevar el costo estimado.</p>
+            </Panel>
+            <section style={grid4}>
+              <Metric label="Solicitudes de caución" value={commercial.applications} />
+              <Metric label="Cotizaciones creadas" value={commercial.quotes} />
+              <Metric label="Pagos de póliza confirmados por PM" value={commercial.confirmedPolicies} />
+              <Metric label="Pólizas emitidas" value={commercial.issuedPolicies} />
+            </section>
+            <section style={grid4}>
+              <Metric label="Cobros aprobados VERLO (ARS)" value={money(commercial.contractRevenue)} />
+              <Metric label="Créditos Signatura mínimos estimados" value={commercial.minCredits} />
+              <Metric label="Costo Signatura mínimo estimado" value={money(commercial.estimatedMinSignatureCost)} />
+              <Metric label="Comisión PM devengada" value="Sin prima neta registrada" />
+            </section>
+            <section style={grid4}>
+              <Metric label="Contratos pagados vinculados a PM confirmado" value={commercial.paidWithPolicy} />
+              <Metric label="Cobros contratos vinculados a PM" value={money(commercial.linkedPolicyRevenue)} />
+              <Metric label="Otros cobros de contratos" value={money(commercial.otherContractRevenue)} />
+              <Metric label="Cobertura atribución exacta Meta" value={metaData.ok&&commercial.attributionCoverage!==null?(commercial.attributionCoverage*100).toFixed(1)+"%":"—"} />
+            </section>
+            <p style={subtitle}>Signatura: $460.000 / 300 créditos. No incluye intentos fallidos ni firmas pendientes eventualmente cobradas. Comisión PowerMarket: 50% de la prima neta, no del importe de cotización. Las comisiones efectivamente liquidadas y los costos de Mercado Pago no se infieren; el ROI real queda sin dato hasta contar con dichos registros. Los cobros incluyen registros de producción, incluidas pruebas que no estén identificadas como tales.</p>
+            <section style={grid4}>
+              <Metric label="Prima neta promedio" value="Sin dato" />
+              <Metric label="Comisión PM cobrada" value="Sin liquidación registrada" />
+              <Metric label="Comisiones Mercado Pago" value="Sin dato" />
+              <Metric label="ROI real" value="Pendiente de costos e ingresos completos" />
+            </section>
+          </>}
         </section>
 
         <section style={sectionBlock}>
