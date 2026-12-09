@@ -107,7 +107,14 @@ async function context(token: string) {
       .digest("hex").slice(0,16)
     guidance.key = guidance.key + ":" + version
   }
-  return {db,access,contract,guidance}
+  return {
+    db, access, contract, guidance,
+    progress: activeCaucion ? {
+      tenantAccepted: Boolean(contract.tenant_agreed_at),
+      ownerAccepted: Boolean(contract.owner_agreed_at),
+      partnerApproved: caucionApproval?.allowed === true,
+    } : null,
+  }
 }
 
 export async function GET(request: NextRequest) {
@@ -122,7 +129,7 @@ export async function GET(request: NextRequest) {
       .eq("event_key",ctx.guidance.key)
       .maybeSingle()
     if(error)throw new Error("Guidance receipt read failed")
-    return reply({ok:true,guidance:ctx.guidance,acknowledged:Boolean(receipt)})
+    return reply({ok:true,guidance:ctx.guidance,progress:ctx.progress,acknowledged:Boolean(receipt)})
   } catch(error) {
     console.error("closing-guidance GET",error)
     return reply({ok:false,error:"No pudimos cargar el siguiente paso"},503)
