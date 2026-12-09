@@ -12,6 +12,17 @@ export async function POST(req:NextRequest){
   const rent=Number(body?.rent), expenses=Number(body?.expenses),income=Number(body?.income),months=Number(body?.months),coIncome=body?.coIncome==null||body?.coIncome===""?null:Number(body.coIncome)
   const employment=String(body?.employment||"")
   const hasCo=body?.hasCo===true
+  const cuitCuil=String(body?.cuitCuil||"").replace(/[^0-9]/g,"")
+  const validateCuitCuil=(digits:string)=>{
+    if(!/^[0-9]{11}$/.test(digits))return false
+    const weights=[5,4,3,2,7,6,5,4,3,2]
+    const sum=weights.reduce((total,weight,index)=>total+Number(digits[index])*weight,0)
+    const mod=11-(sum%11)
+    const check=mod===11?0:mod===10?9:mod
+    return Number(digits[10])===check
+  }
+  if(!validateCuitCuil(cuitCuil))
+    return NextResponse.json({error:"Ingresá un CUIT/CUIL válido de 11 dígitos"},{status:400})
   if(![rent,expenses,income,months].every(Number.isFinite)||rent<=0||expenses<0||income<0||!Number.isInteger(months)||months<1||months>120||!["salary_receipt","monotributo","self_employed","other_formal","none"].includes(employment)||hasCo&&(!Number.isFinite(coIncome)||coIncome<0)||coIncome!==null&&(!Number.isFinite(coIncome)||coIncome<0)||body?.consent!==true)
    return NextResponse.json({error:"Completá todos los datos y autorizá el tratamiento de la solicitud"},{status:400})
   const url=process.env.NEXT_PUBLIC_SUPABASE_URL,key=process.env.SUPABASE_SERVICE_ROLE_KEY
@@ -19,11 +30,30 @@ export async function POST(req:NextRequest){
   const db=createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false}})
   const {data:lead,error:leadError}=await db.from("lead_intake").select("id,role,intent").eq("id",leadId).single()
   if(leadError||lead?.role!=="tenant"||lead?.intent!=="tenant_search")return NextResponse.json({error:"Solicitud no autorizada"},{status:403})
-  const {data:existing,error:lookupError}=await db.from("caucion_applications").select("id").eq("tenant_lead_id",leadId).limit(1)
+  const {data:existing,error:lookupError}=await db.from("caucion_applications").select("id,applicant_cuit_cuil").eq("tenant_lead_id",leadId).limit(1)
   if(lookupError)throw lookupError
-  if(existing?.length)return NextResponse.json({ok:true,already_submitted:true,application_id:existing[0].id})
+  if(existing?.length){
+    const current=String(existing[0].applicant_cuit_cuil||"").replace(/[^0-9]/g,"")
+    if(current && current!==cuitCuil)
+      return NextResponse.json({error:"La solicitud ya tiene otro CUIT/CUIL registrado. Contactá a VERLO para corregirlo."},{status:409})
+    if(!current){
+      const {data:updated,error:updateError}=await db.from("caucion_applications")
+        .update({applicant_cuit_cuil:cuitCuil})
+        .eq("id",existing[0].id).is("applicant_cuit_cuil",null)
+        .select("id").maybeSingle()
+      if(updateError)throw updateError
+      if(!updated){
+        const {data:rechecked,error:checkError}=await db.from("caucion_applications")
+          .select("applicant_cuit_cuil").eq("id",existing[0].id).single()
+        if(checkError)throw checkError
+        if(String(rechecked?.applicant_cuit_cuil||"").replace(/[^0-9]/g,"")!==cuitCuil)
+          return NextResponse.json({error:"El CUIT/CUIL fue actualizado desde otra sesión. Contactá a VERLO."},{status:409})
+      }
+    }
+    return NextResponse.json({ok:true,already_submitted:true,application_id:existing[0].id})
+  }
   const {data,error}=await db.from("caucion_applications").insert({
-   tenant_lead_id:leadId,requested_rent_ars:rent,estimated_expenses_ars:expenses,duration_months:months,monthly_income_ars:income,
+   tenant_lead_id:leadId,applicant_cuit_cuil:cuitCuil,requested_rent_ars:rent,estimated_expenses_ars:expenses,duration_months:months,monthly_income_ars:income,
    employment_type:employment,has_co_tenant:hasCo,co_tenant_income_ars:hasCo?coIncome:null,
    status:"submitted",submitted_at:new Date().toISOString(),consent_at:new Date().toISOString(),consent_version:"powermarket-v1"
   }).select("id").single()
