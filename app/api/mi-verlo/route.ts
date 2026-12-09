@@ -1737,38 +1737,23 @@ export async function GET(
               ? Number((leads.find(l=>l.id===match.owner_lead_id) || counterpartMap.get(match.owner_lead_id))?.approx_price_number || 0) || null
               : null,
 
-            caucion_prequalification: role === "owner" && ["prequalified","alternative_offered"].includes(caucionByTenant.get(match.tenant_lead_id) || "")
-              ? caucionByTenant.get(match.tenant_lead_id) : null,
+            // Prequalification was a *pre-contract* status. Never display
+            // it as the final outcome of a signed/active rental.
+            caucion_prequalification: role === "owner" && !rental &&
+              !["agreed","signed"].includes(contract?.status||"") &&
+              ["prequalified","alternative_offered"].includes(caucionByTenant.get(match.tenant_lead_id)||"")
+                ? caucionByTenant.get(match.tenant_lead_id) : null,
 
-            media:
-              role ===
-                "tenant"
-                ? (
-                    mediaByOwnerId.get(
-                      match.owner_lead_id
-                    ) || []
-                  ).map(
-                    (item) => ({
-                      id:
-                        item.id,
-
-                      type:
-                        item.media_type,
-
-                      url:
-                        item.public_url,
-
-                      key:
-                        item.r2_key,
-
-                      content_type:
-                        item.content_type,
-
-                      filename:
-                        item.original_filename,
-                    })
-                  )
-                : [],
+            // Property media belongs to the owner lead, not the viewer's
+            // role in a specific match. One account may be owner in Ushuaia
+            // and tenant in Esquel; both must display their own real photos.
+            media: (
+              mediaByOwnerId.get(match.owner_lead_id) || []
+            ).map(item=>({
+              id:item.id,type:item.media_type,url:item.public_url,
+              key:item.r2_key,content_type:item.content_type,
+              filename:item.original_filename,
+            })),
 
             interest: {
               tenant:
