@@ -1708,10 +1708,27 @@ const reviewAssetsReady =
       ? await getVerloContractPricing(supabase, contract.id, contract.tenant_lead_id, partnerGate?.reason === "operation_approved")
       : null
 
+    // The immutable Signatura archive and an activated rental are the final
+    // authority; lead_contracts.status may remain "agreed" historically.
+    const { data: signing, error: signingError } = await supabase
+      .from("signatura_contract_signings")
+      .select("status,archived_pdf_key")
+      .eq("lead_contract_id",contract.id).maybeSingle()
+    if(signingError)throw signingError
+    const { data: rental, error: rentalError } = await supabase
+      .from("rentals").select("status,activated_at")
+      .eq("lead_contract_id",contract.id).maybeSingle()
+    if(rentalError)throw rentalError
+    const signingCompleted = signing?.status === "completed" &&
+      Boolean(signing.archived_pdf_key) && rental?.status === "active" &&
+      Boolean(rental.activated_at)
+
     return NextResponse.json({
       ok: true,
 
       contract_pricing: contractPricing,
+      signing_completed: signingCompleted,
+      rental_active: signingCompleted,
       caucion: caucionStatus ? {status:caucionStatus,operation_approved:partnerGate?.allowed === true} : null,
 
       viewer: {

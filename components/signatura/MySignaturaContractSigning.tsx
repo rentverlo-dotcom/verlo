@@ -38,11 +38,11 @@ export default function MySignaturaContractSigning({contracts,canPrepare=true,va
   // current via authenticated, read-only webhook status polling. No second
   // document is created and completed signers never need to sign again.
   useEffect(()=>{
-    if(!items.some(item=>item.status==="pending"))return
+    if(!items.some(item=>["ready","pending","blocked"].includes(item.status)))return
     let cancelled=false
     const timer=window.setInterval(()=>{
       // Poll even if Signatura occupies another tab: complete and close it.
-      const pending=items.filter(item=>item.status==="pending")
+      const pending=items.filter(item=>["ready","pending","blocked"].includes(item.status))
       void Promise.all(pending.map(async item=>{
         try{return {id:item.id,...await requestContract(item.id)} as Status}
         catch{return null}
@@ -171,7 +171,7 @@ export default function MySignaturaContractSigning({contracts,canPrepare=true,va
       <p style={{margin:"8px 0"}}>Una firma tiene que demostrar que esa persona aceptó este contrato y no otro. El dibujo de una firma es una imagen que puede copiarse y pegarse en otro documento. Además, no registra la presión ni el trazo como una firma manuscrita en papel.</p>
       <p style={{margin:0}}>Por eso, en Signatura cada firmante valida su identidad y confirma su consentimiento sobre el documento exacto. El proceso genera evidencias técnicas y un certificado de firma electrónica para verificar la operación, sin necesitar una imagen de la firma.</p>
     </div>
-    <p>La validación y firma se realizan en una pestaña segura. Al finalizar, Signatura vuelve a Mi VERLO y esta página comprueba automáticamente tu firma. Si el navegador impide la redirección, Mi VERLO permanece abierto y recupera el estado de tu firma sin pedirte que firmes de nuevo.</p>
+    <p>La validación y firma se realizan en una pestaña segura. VERLO actualiza el estado automáticamente. Si Signatura muestra su pantalla de finalización sin regresar, cerrá esa pestaña y volvé a Mi VERLO: tu firma ya registrada se conserva y no debés repetirla.</p>
     {items.map(item=><div key={item.id} style={{margin:"12px 0",padding:"12px 0",borderTop:"1px solid #eee"}}>
       <p>Tu contrato: {item.status==="completed"?"firmado":item.status==="ready"?"listo para preparar":item.status==="pending"?"verificando el cierre de firmas":item.status==="blocked"?"pendiente de requisitos":"requiere revisión"}</p>
       {item.status==="blocked"&&<p role="status">{blockedReasons[item.reason||""]||"Estamos verificando los requisitos de tu contrato antes de habilitar la firma."}</p>}

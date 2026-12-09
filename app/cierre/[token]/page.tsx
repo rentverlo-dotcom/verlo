@@ -73,6 +73,8 @@ type ReviewTenantDocument = {
 
 type ClosingData = {
   ok: boolean
+  signing_completed?: boolean
+  rental_active?: boolean
 
   viewer: {
     role:
@@ -1828,6 +1830,34 @@ export default function ClosingPage() {
       token,
     ]
   )
+  // Refresh only the final-state snapshot while the page is open.
+  // No new contract, payment or signing session: GET is read-only.
+  useEffect(() => {
+    if (!token || !data?.contract.id || data.signing_completed) return
+    const check = async () => {
+      if (document.visibilityState !== "visible") return
+      try {
+        const response = await fetch("/api/closing-view?token="+encodeURIComponent(token),{cache:"no-store"})
+        if (!response.ok) return
+        const latest:ClosingData = await response.json()
+        if (!latest.ok || latest.contract.id !== data.contract.id) return
+        if (latest.signing_completed || latest.contract.status !== data.contract.status ||
+            latest.contract.tenant_agreed !== data.contract.tenant_agreed ||
+            latest.contract.owner_agreed !== data.contract.owner_agreed ||
+            latest.caucion?.operation_approved !== data.caucion?.operation_approved ||
+            latest.match.tenant_paid_at !== data.match.tenant_paid_at) {
+          setData(latest)
+        }
+      } catch { /* Keep last known state and try again when visible. */ }
+    }
+    const timer=window.setInterval(()=>{void check()},10000)
+    const onVisible=()=>{void check()}
+    document.addEventListener("visibilitychange",onVisible)
+    window.addEventListener("focus",onVisible)
+    return()=>{window.clearInterval(timer);document.removeEventListener("visibilitychange",onVisible);window.removeEventListener("focus",onVisible)}
+  },[token,data?.contract.id,data?.contract.status,data?.contract.tenant_agreed,data?.contract.owner_agreed,
+    data?.caucion?.operation_approved,data?.match.tenant_paid_at,data?.signing_completed])
+
 
   useEffect(
     () => {
@@ -3200,7 +3230,16 @@ if (json.both_agreed) {
             <span />
           </div>
 
-          <section className="final-celebration no-print">
+          {data.signing_completed ? <section className="final-celebration no-print" aria-label="Alquiler firmado y activo">
+            <div className="final-celebration-card">
+              <div className="final-celebration-icon">✓</div>
+              <span className="final-eyebrow">FIRMAS VERIFICADAS POR VERLO</span>
+              <h1>¡Contrato firmado!<br/><em>Alquiler activo.</em></h1>
+              <p className="final-lead">Las firmas electrónicas están completas, el contrato firmado está archivado y tu alquiler ya está activo. Podés descargar el contrato y las evidencias desde Mi VERLO.</p>
+              <div className="final-actions"><button type="button" className="final-primary-button"
+                onClick={()=>router.push("/mi-verlo")}>VER CONTRATO FIRMADO EN MI VERLO</button></div>
+            </div>
+          </section> :           <section className="final-celebration no-print">
             <div className="final-celebration-card">
               <div className="final-celebration-icon">
                 ✓
@@ -3293,9 +3332,9 @@ if (json.both_agreed) {
                 Verlo sigue acompañándote después del match.
               </p>
             </div>
-          </section>
+          </section>}
 
-          {data.contract.content && (
+          {!data.signing_completed && data.contract.content && (
             <section className="final-contract-section">
               <div className="final-contract-heading no-print">
                 <div>
@@ -7460,8 +7499,8 @@ function Styles() {
         padding: 0 28px;
         border: 0;
         border-radius: 16px;
-        background: #050002;
-        color: white;
+        background: #f2a8a9;
+        color: #050002;
         cursor: pointer;
         font-size: 12px;
         font-weight: 900;
