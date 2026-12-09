@@ -1,0 +1,32 @@
+import { expect, test } from "@playwright/test"
+import { readFileSync } from "node:fs"
+const source=(path:string)=>readFileSync(path,"utf8")
+test("PowerMarket receives verified identity and exact contract DNI for legacy applications",()=>{
+ const api=source("app/api/powermarket/applications/route.ts")
+ expect(api).toContain('from("verlo_verified_identities")')
+ expect(api).toContain('contract.terms_json?.tenant_dni')
+ expect(api).toContain('tenant_lead_id')
+ expect(api).toContain('contractDniByLead.get(application.tenant_lead_id)')
+ expect(api).toContain("duplicate.add(email)")
+ expect(api).not.toContain("generateCuil")
+})
+test("PowerMarket never fabricates a CUIT/CUIL or exposes private photos",()=>{
+ const api=source("app/api/powermarket/applications/route.ts")
+ const ui=source("app/powermarket/page.tsx")
+ expect(api).toContain('"applicant_cuit_cuil"')
+ expect(api).toContain('"cuit_cuil"')
+ expect(api).toContain("application.applicant_cuit_cuil || application.cuit_cuil || null")
+ expect(ui).toContain("CUIT/CUIL:")
+ expect(ui).toContain('"No registrado"')
+ expect(api).not.toContain("dni_front_path")
+ expect(api).not.toContain("dni_back_path")
+})
+test("opening the private PDF immediately enables operation approval with no refresh",()=>{
+ const ui=source("app/powermarket/page.tsx")
+ const view=source("app/api/powermarket/contract-reviews/pdf/route.ts")
+ expect(view).toContain('"contract_viewed"')
+ expect(ui).toContain("setReviews(previous=>previous?.map(row=>row.id===review.id?{...row,viewed_by_operator:true}:row)??previous)")
+ expect(ui).toContain("void loadReviews().catch(")
+ expect(ui).toContain("r.viewed_by_operator")
+ expect(ui).toContain('label="APROBAR OPERACIÓN"')
+})
