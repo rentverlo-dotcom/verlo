@@ -39,6 +39,6 @@ test("approval dispatches bilateral VERLO notifications, never accepts contract 
  expect(approve).toContain('"tenant", tenantId')
  expect(approve).toContain('"owner", ownerId')
  expect(approve).toContain('url: "/mi-verlo"')
- expect(approve).not.toContain(".update({status:"agreed"")
+ expect(approve).not.toContain('status:"agreed"')
  expect(approve).not.toContain("createSignaturaDocument")
 })
