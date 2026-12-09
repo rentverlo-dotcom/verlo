@@ -523,11 +523,46 @@ export async function POST(
       if (existing) {
         // Never reuse an old full-price preference after a newly granted discount.
         const oldAmount = Number(existing.raw_payload?.items?.[0]?.unit_price ?? 0)
-        if (oldAmount !== pricing.amount) return NextResponse.json({
-          ok:false,
-          error:"Existe un intento anterior con otro importe. No lo pagues. VERLO debe verificarlo antes de crear el cobro bonificado.",
-          reason:"stale_payment_preference",
-        },{status:409})
+        if (oldAmount !== pricing.amount) {
+          // The old checkout was created before PowerMarket's approval.
+          // Change that SAME preference to the authorized discounted amount;
+          // never create a second preference/payment attempt.
+          const changed = await fetch(
+            "https://api.mercadopago.com/checkout/preferences/" +
+              encodeURIComponent(existing.provider_preference_id), {
+              method:"PUT",
+              headers:{Authorization:`Bearer ${accessToken}`,"Content-Type":"application/json"},
+              body:JSON.stringify({
+                items:[{
+                  id:"verlo-contract-fee",
+                  title:"Verlo · Gestión de contrato",
+                  quantity:1,currency_id:"ARS",unit_price:pricing.amount,
+                }],
+              }),
+              cache:"no-store",
+            },
+          )
+          const newPreference=await changed.json().catch(()=>null)
+          if(!changed.ok || newPreference?.id !== existing.provider_preference_id ||
+             Number(newPreference?.items?.[0]?.unit_price) !== pricing.amount)
+            return NextResponse.json({
+              ok:false,
+              error:"No pudimos actualizar de forma segura el importe de Mercado Pago. No vuelvas a pagar desde el enlace anterior.",
+              reason:"stale_payment_preference",
+            },{status:409})
+          const {data:priceUpdated,error:updateError}=await supabaseAdmin
+            .from("lead_payments")
+            .update({amount:pricing.amount,raw_payload:newPreference,
+              updated_at:new Date().toISOString()})
+            .eq("id",existing.id).eq("status","pending")
+            .eq("lead_contract_id",contract.id)
+            .select("id").maybeSingle()
+          if(updateError||!priceUpdated)
+            return NextResponse.json({
+              ok:false,error:"El nuevo importe de la operación necesita una verificación. No repitas el pago.",
+            },{status:409})
+          existing.raw_payload=newPreference
+        }
         const sandbox = accessToken.startsWith("TEST-")
         const initPoint = sandbox
           ? (existing.raw_payload.sandbox_init_point || existing.raw_payload.init_point)
