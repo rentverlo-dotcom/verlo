@@ -58,6 +58,15 @@ export default function ClosingNextStep({
   }, [token])
 
   useEffect(() => { void refresh() }, [refresh, refreshKey])
+  // Keep the three independent milestones current while the user is waiting.
+  // No reload and no mutation: the server always authorizes each read.
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === "visible") void refresh()
+    }, 15000)
+    return () => window.clearInterval(timer)
+  }, [refresh])
+
   useEffect(() => {
     const update = () => { if (document.visibilityState === "visible") void refresh() }
     document.addEventListener("visibilitychange", update)
