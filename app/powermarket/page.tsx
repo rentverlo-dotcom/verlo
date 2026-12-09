@@ -15,7 +15,7 @@ type Application = {
 type PolicyRow={id:string;status:string;quote_id:string;lead_contract_id:string;insurer_name:string|null;policy_number:string|null;issued_at:string|null}
 type QuoteRow={id:string;status:string;premium_ars:number|null;coverage_total_ars:number|null;valid_until:string|null}
 type DocumentRow={id:string;kind:string;original_filename:string|null}
-type ContractReview={id:string;lead_contract_id:string;version:number;status:string;pdf_sha256:string;partner_note:string|null;reviewed_at:string|null;current:boolean;operation_approved?:boolean;viewed_by_operator?:boolean}
+type ContractReview={id:string;lead_contract_id:string;version:number;status:string;pdf_sha256:string;partner_note:string|null;reviewed_at:string|null;current:boolean;operation_approved?:boolean;certificate_available?:boolean;viewed_by_operator?:boolean}
 
 const supabase=createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!,process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!)
 const money=(n:number|null|undefined)=>n==null?"—":new Intl.NumberFormat("es-AR",{style:"currency",currency:"ARS",maximumFractionDigits:0}).format(n)
@@ -47,6 +47,7 @@ export default function PowerMarketDashboard(){
  const [reviews,setReviews]=useState<ContractReview[]|null>(null)
  const [quotes,setQuotes]=useState<QuoteRow[]|null>(null)
  const [policies,setPolicies]=useState<PolicyRow[]|null>(null)
+ const [certificateFiles,setCertificateFiles]=useState<Record<string,File|null>>({})
  const current=items.find(item=>item.id===selected)||null
  const visible=useMemo(()=>items.filter(item=>(filter==="all"||item.status===filter)&&(!search||[item.tenant?.full_name,item.tenant?.email,item.tenant?.phone,item.id].some(v=>String(v||"").toLowerCase().includes(search.toLowerCase())))),[items,filter,search])
  const counts={new:items.filter(i=>i.status==="submitted").length,review:items.filter(i=>["under_review","more_info_required"].includes(i.status)).length,approved:items.filter(i=>["prequalified","alternative_offered"].includes(i.status)).length}
@@ -93,7 +94,7 @@ export default function PowerMarketDashboard(){
     await refresh()
   })()
  },[])
- function select(item:Application){if(uiBusy)return;trackPostHog("powermarket_application_opened",{area:"powermarket",role:"partner",status:item.status});setSelected(item.id);setActionFeedback(null);setDocs(null);setReviews(null);setQuotes(null);setPolicies(null);setNote("");setAmount(String(item.approved_max_total_ars??""));void runUiAction("reviews",async()=>{const total=await loadReviews(item.id);return total?total+" contrato(s) disponible(s).":"Todavía no hay un contrato generado para esta solicitud."})}
+ function select(item:Application){if(uiBusy)return;trackPostHog("powermarket_application_opened",{area:"powermarket",role:"partner",status:item.status});setSelected(item.id);setActionFeedback(null);setDocs(null);setReviews(null);setQuotes(null);setPolicies(null);setCertificateFiles({});setNote("");setAmount(String(item.approved_max_total_ars??""));void runUiAction("reviews",async()=>{const total=await loadReviews(item.id);return total?total+" contrato(s) disponible(s).":"Todavía no hay un contrato generado para esta solicitud."})}
  async function requestVerloAccess(){
   setError("");setNotice("")
   const address=email.trim().toLowerCase()
@@ -330,6 +331,30 @@ export default function PowerMarketDashboard(){
    return "Póliza emitida registrada. Certificado vinculado al contrato."
   })
  }
+ async function submitCertificate(review:ContractReview){
+  if(uiBusy||!review.current||!review.operation_approved||review.certificate_available)return
+  const file=certificateFiles[review.id]
+  if(!file||file.type!=="application/pdf"||file.size<100||file.size>12*1024*1024) {
+    setError("Seleccioná un archivo PDF válido de hasta 12 MB.")
+    return
+  }
+  await runUiAction("certificate:"+review.id,async()=>{
+    const access=await token()
+    if(!access)throw Error("Tu sesión venció. Volvé a ingresar.")
+    const form=new FormData()
+    form.set("review_id",review.id)
+    form.set("certificate",file)
+    const response=await fetch("/api/powermarket/policy-certificate",{
+      method:"POST",headers:{Authorization:"Bearer "+access},body:form,
+    })
+    const data=await response.json().catch(()=>({}))
+    if(!response.ok||!data.ok)throw Error(data.error||"No se pudo adjuntar el certificado.")
+    trackPostHog("powermarket_certificate_registered",{area:"powermarket",role:"partner"})
+    setCertificateFiles(old=>({...old,[review.id]:null}))
+    await loadReviews()
+    return "Certificado adjuntado al contrato. Disponible para inquilino y propietario."
+  })
+ }
  async function documents():Promise<number>{
   if(!current)throw Error("Elegí una solicitud.")
   const access=await token()
@@ -422,7 +447,22 @@ export default function PowerMarketDashboard(){
          <p style={{fontSize:12,color:"#66565b"}}>Versión disponible para consulta</p>
          {r.partner_note&&<p>Observación: {r.partner_note}</p>}
          <PowerMarketButton label="Abrir PDF privado" icon="file" compact style={{marginBottom:10}} loading={pendingAction==="pdf:"+r.id} busyLabel="Abriendo..." disabled={uiBusy} onClick={()=>void runUiAction("pdf:"+r.id,()=>openReviewPdf(r))}/>
-         {r.operation_approved?<p style={{fontWeight:750,color:"#226344"}}>Operación aprobada. Las partes pueden retomar su contrato desde Mi VERLO.</p>
+         {r.operation_approved?<div style={{display:"grid",gap:12,margin:"12px 0",padding:"14px",background:"#f5faf6",border:"1px solid #cae2d2",borderRadius:14}}>
+           <p style={{fontWeight:750,color:"#226344",margin:0}}>✓ Operación aprobada. Las partes pueden retomar su contrato desde Mi VERLO.</p>
+           {r.certificate_available
+             ? <p role="status" style={{margin:0,color:"#226344",fontWeight:700}}>✓ Certificado de caución adjuntado al contrato.</p>
+             : <div style={{display:"grid",gap:10}}>
+                 <strong>Certificado de caución</strong>
+                 <input aria-label="Adjuntar certificado PDF" type="file" accept="application/pdf,.pdf" disabled={uiBusy}
+                   onChange={e=>setCertificateFiles(old=>({...old,[r.id]:e.target.files?.[0]||null}))}
+                   style={{maxWidth:"100%"}}/>
+                 <PowerMarketButton label="ADJUNTAR CERTIFICADO" icon="file" compact
+                   disabled={uiBusy||!certificateFiles[r.id]}
+                   loading={pendingAction==="certificate:"+r.id} busyLabel="Adjuntando..."
+                   onClick={()=>void submitCertificate(r)}/>
+                 <small style={{color:"#66565b"}}>Únicamente PDF · hasta 12 MB. No se solicitan otros datos.</small>
+               </div>}
+         </div>
           :r.current&&r.viewed_by_operator&&["prequalified","alternative_offered"].includes(current.status)&&
           <PowerMarketButton label="APROBAR OPERACIÓN" icon="shield" compact style={{marginBottom:10}}
             loading={pendingAction==="approve:"+r.id} busyLabel="Aprobando operación..." disabled={uiBusy}
@@ -435,7 +475,8 @@ export default function PowerMarketDashboard(){
      </div>
      <div style={{borderTop:"1px solid #eee6e8",paddingTop:18,marginTop:18}}>
       <h3 style={{fontSize:17,margin:"0 0 10px"}}>Decisión de PowerMarket</h3>
-      <p className={actionStyles.currentStatus} role="status">Estado actual: <strong>{labels[current.status]||current.status}</strong> <span aria-hidden="true">✓</span></p>
+      <p className={actionStyles.currentStatus} role="status">Estado de solicitud: <strong>{labels[current.status]||current.status}</strong></p>
+      {reviews?.some(r=>r.current&&r.operation_approved) && <p role="status" style={{fontWeight:800,color:"#226344",margin:"8px 0"}}>✓ Estado contractual: OPERACIÓN APROBADA</p>}
       <p style={{fontSize:13,color:"#66565b",margin:"4px 0 15px"}}>La decisión seleccionada queda marcada. Una nueva decisión se registra en VERLO y actualiza Mi VERLO del inquilino.</p>
       <label style={{display:"block",maxWidth:380}}>Límite precalificado, alquiler + expensas (ARS)<input type="number" min="0" style={{...control,display:"block",marginTop:7}} value={amount} onChange={e=>setAmount(e.target.value)}/></label>
       <label style={{display:"block",marginTop:12}}>Observaciones<textarea value={note} onChange={e=>setNote(e.target.value)} style={{...control,display:"block",marginTop:7,minHeight:75}}/></label>
