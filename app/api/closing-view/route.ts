@@ -1705,7 +1705,7 @@ const reviewAssetsReady =
 
     // Only the validated tenant sees contract pricing; owners never pay the fee.
     const contractPricing = accessToken.role === "tenant"
-      ? await getVerloContractPricing(supabase, contract.id, contract.tenant_lead_id)
+      ? await getVerloContractPricing(supabase, contract.id, contract.tenant_lead_id, partnerGate?.reason === "operation_approved")
       : null
 
     return NextResponse.json({
