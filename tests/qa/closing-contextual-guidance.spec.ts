@@ -215,3 +215,51 @@ test("notification and invitation endpoints use real insurance selection", () =>
   expect(page).toContain("!data.caucion")
   expect(invite).toContain("if(record.hasCaucion)")
 })
+
+test("caucion contract acceptance and partner approval are independent in every order", () => {
+  for (const role of ["tenant","owner"] as const) {
+    for (const viewerAgreed of [false,true]) {
+      for (const otherAgreed of [false,true]) {
+        for (const approvedByPartner of [false,true]) {
+          const state=resolveClosingGuidance({...base, role, generated:true,
+            contractStatus:viewerAgreed&&otherAgreed?"agreed":"generated",
+            viewerAgreed,otherAgreed,
+            caucion:{status:"prequalified",operationApproved:approvedByPartner}})
+          expect(state.showPopup).toBe(false)
+          if(viewerAgreed&&otherAgreed){
+            expect(state.key).toBe(approvedByPartner
+              ?"closing:caucion:accepted_partner_approved"
+              :"closing:caucion:accepted_waiting_partner")
+            expect(state.action).toBeNull()
+          } else if(viewerAgreed){
+            expect(state.title).toContain("aceptación")
+            expect(state.message).toContain("otra parte")
+          } else {
+            expect(state.action).toBe("Revisar contrato")
+            expect(state.message).toContain(approvedByPartner?"aprobada":"paralelo")
+          }
+        }
+      }
+    }
+  }
+})
+test("caucion progress and notifications honor actual state and do not claim premature signature",()=>{
+ const page=readFileSync("app/cierre/[token]/page.tsx","utf8")
+ const guidance=readFileSync("app/api/closing-guidance/route.ts","utf8")
+ const client=readFileSync("components/closing/ClosingNextStep.tsx","utf8")
+ const acceptance=readFileSync("app/api/closing-agree/route.ts","utf8")
+ const approval=readFileSync("app/api/powermarket/approve-operation/route.ts","utf8")
+ const emails=readFileSync("lib/notifications/verlo-email-templates.ts","utf8")
+ expect(guidance).toContain("getPowerMarketOperationApproval")
+ expect(guidance).toContain("partnerApproved: caucionApproval?.allowed === true")
+ expect(client).toContain("progress.tenantAccepted")
+ expect(client).toContain("progress.ownerAccepted")
+ expect(client).toContain("progress.partnerApproved")
+ expect(client).toContain("setInterval")
+ expect(page).toContain("CONSULTAR ESTADO EN MI VERLO")
+ expect(acceptance).toContain("contract_accepted_waiting_caucion")
+ expect(acceptance).toContain("caucionWaiting")
+ expect(approval).toContain("tenantAgreed && ownerAgreed")
+ expect(approval).toContain('url: "/mi-verlo"')
+ expect(emails).toContain("contract_accepted_waiting_caucion")
+})
