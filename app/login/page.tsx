@@ -648,9 +648,7 @@ export default function LoginPage() {
       )
 
       const redirectTo =
-        `${window.location.origin}/login?next=${encodeURIComponent(
-          next
-        )}`
+        `${window.location.origin}/auth/callback`
 
       const {
         error:
