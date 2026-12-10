@@ -20,7 +20,7 @@ export async function POST(request: NextRequest) {
   if (!lead) return NextResponse.json({ ok: true });
   const { error } = await admin.auth.signInWithOtp({
     email,
-    options: { shouldCreateUser: true, emailRedirectTo: "https://verlo.lat/login?next=%2Fmi-verlo" },
+    options: { shouldCreateUser: true, emailRedirectTo: "https://verlo.lat/auth/callback" },
   });
   if (error) return NextResponse.json({ ok: false }, { status: 500 });
   return NextResponse.json({ ok: true });
