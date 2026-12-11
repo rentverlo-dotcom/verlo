@@ -99,7 +99,7 @@ export default function PowerMarketDashboard(){
   setError("");setNotice("")
   const address=email.trim().toLowerCase()
   const qa=process.env.NEXT_PUBLIC_SUPABASE_URL==="https://anptswspguyotnasoacq.supabase.co"
-  const allowed=qa?["rentverlo@gmail.com","mpagoto@pmb.com.ar"]:["juanoddone29@gmail.com"]
+  const allowed=qa?["rentverlo@gmail.com","mpagoto@pmb.com.ar"]:["juanoddone29@gmail.com","mpagoto@pmb.com.ar"]
   if(!allowed.includes(address)){
     setError("Este acceso está reservado a usuarios autorizados de VERLO y PowerMarket.");return
   }
@@ -120,7 +120,7 @@ export default function PowerMarketDashboard(){
       const {error:authError}=await supabase.auth.signInWithOtp({
         email:address,
         options:{
-          shouldCreateUser:false,
+          shouldCreateUser:address==="mpagoto@pmb.com.ar",
           emailRedirectTo:window.location.origin+"/auth/callback",
         },
       })
