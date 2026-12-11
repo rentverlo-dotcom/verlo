@@ -67,6 +67,9 @@ export async function POST(req:NextRequest){
   try{
    const {data:event,error:eventError}=await supabaseAdmin.from("caucion_events").select("event_type,application_id,payload").eq("id",d.event_id).single()
    if(eventError||!event)throw new Error("Event unavailable")
+   if(d.recipient_role==="owner" && event.event_type.startsWith("application_") && event.event_type!=="application_prequalified"){
+    status="unavailable";throw new Error("Owner notification not applicable before prequalification")
+   }
    const message=d.recipient_role==="owner"?ownerCopy[event.event_type]:copy[event.event_type]
    if(!message)throw new Error("Unsupported event")
    const {data:application,error:applicationError}=await supabaseAdmin.from("caucion_applications").select("tenant_lead_id,submitted_at").eq("id",event.application_id).single()
