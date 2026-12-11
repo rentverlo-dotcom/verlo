@@ -224,6 +224,7 @@ type DashboardData = {
 
       availability:
         string | null
+      media: MatchMedia[]
     } | null
   }
 
@@ -1026,6 +1027,30 @@ const styles = `
         2,
         0.06
       );
+  }
+
+  .mv-owner-gallery {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+    gap: 12px;
+    margin-top: 24px;
+  }
+
+  .mv-owner-gallery-item {
+    margin: 0;
+    min-width: 0;
+    aspect-ratio: 16 / 9;
+    overflow: hidden;
+    border-radius: 20px;
+    background: rgba(5, 0, 2, 0.06);
+  }
+
+  .mv-owner-gallery-item img,
+  .mv-owner-gallery-item video {
+    width: 100%;
+    height: 100%;
+    display: block;
+    object-fit: cover;
   }
 
   .mv-intake-top {
@@ -2984,6 +3009,20 @@ export default function MiVerloPage() {
                         )}
                       </strong>
                     </div>
+                  </div>
+                )}
+
+                {owner && owner.media?.some((item) => item.url) && (
+                  <div className="mv-owner-gallery" aria-label="Fotos y videos de tu propiedad">
+                    {owner.media.filter((item) => item.url).map((item) => (
+                      <figure className="mv-owner-gallery-item" key={item.id}>
+                        {item.type === "video" ? (
+                          <video src={encodeURI(item.url!)} controls preload="metadata" />
+                        ) : (
+                          <img src={encodeURI(item.url!)} alt="Foto de tu propiedad" loading="lazy" />
+                        )}
+                      </figure>
+                    ))}
                   </div>
                 )}
 
