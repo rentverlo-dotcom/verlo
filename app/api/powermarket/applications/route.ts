@@ -46,7 +46,8 @@ async function authorize(request: NextRequest) {
     authorization.slice(7).trim()
   )
 
-  if (error || !data.user) return null
+  if (error || !data.user || data.user.is_anonymous ||
+      !data.user.email_confirmed_at) return null
 
   const db = admin()
 
@@ -55,10 +56,29 @@ async function authorize(request: NextRequest) {
       .from("caucion_partner_users")
       .select("user_id,active,partner")
       .eq("user_id", data.user.id)
-      .eq("partner", "powermarket")
       .maybeSingle()
 
-  if (partnerError || !partner?.active) {
+  if (partnerError) return null
+
+  if (!partner) {
+    // Provision only the specifically approved partner AFTER Supabase verifies
+    // ownership of the email. Never grant partner access from a form payload.
+    // An existing disabled role is never reactivated automatically.
+    if (data.user.email?.trim().toLowerCase() !== "mpagoto@pmb.com.ar")
+      return null
+    const { error: enrollmentError } = await db
+      .from("caucion_partner_users")
+      .insert({ user_id: data.user.id, partner: "powermarket", active: true })
+    if (enrollmentError) {
+      const { data: concurrent } = await db
+        .from("caucion_partner_users")
+        .select("active,partner")
+        .eq("user_id", data.user.id)
+        .maybeSingle()
+      if (!concurrent?.active || concurrent.partner !== "powermarket")
+        return null
+    }
+  } else if (!partner.active || partner.partner !== "powermarket") {
     return null
   }
 
