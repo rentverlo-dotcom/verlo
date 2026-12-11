@@ -70,7 +70,7 @@ export async function dispatchPowerMarketNotifications(input: DispatchInput): Pr
     // Global fan-out: every matched owner, even before accepting the tenant.
     // Owner IDs are derived server-side from authorized matching records.
     // Each (event, owner) is uniquely stored and is safe to replay.
-    if (input.table === "caucion_applications") {
+    if (input.table === "caucion_applications" && event.event_type === "application_prequalified") {
       const { data: matchedOwners, error: ownersError } = await supabaseAdmin
         .from("lead_matches")
         .select("owner_lead_id")
@@ -100,7 +100,8 @@ export async function dispatchPowerMarketNotifications(input: DispatchInput): Pr
     // Trust only the trigger-created recipients, which already checks the
     // application and tenant/owner contractual relationship.
     const deliveries = (rows as Delivery[]).filter(row =>
-      row.recipient_role === "tenant" || row.recipient_role === "owner"
+      row.recipient_role === "tenant" || (row.recipient_role === "owner" &&
+        (!event.event_type.startsWith("application_") || event.event_type === "application_prequalified"))
     )
     const ids = [...new Set(deliveries.map(d => d.recipient_lead_id))]
     const { data: leads, error: leadsError } = await supabaseAdmin
