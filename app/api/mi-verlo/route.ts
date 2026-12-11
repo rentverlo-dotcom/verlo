@@ -1023,16 +1023,15 @@ export async function GET(
     // 8. MULTIMEDIA DE LAS PROPIEDADES MATCH
     // =========================================================
 
+    // Include the authenticated owner's listings even before any match exists.
     const ownerLeadIds =
       Array.from(
-        new Set(
-          matches
-            .map(
-              (match) =>
-                match.owner_lead_id
-            )
-            .filter(Boolean)
-        )
+        new Set([
+          ...matches.map((match) => match.owner_lead_id),
+          ...leads
+            .filter((item) => item.role === 'owner' || item.intent === 'owner_new_listing')
+            .map((item) => item.id),
+        ].filter(Boolean))
       )
 
     const mediaByOwnerId =
@@ -1944,6 +1943,14 @@ export async function GET(
                 availability:
                   lead
                     .availability_status,
+                media: (mediaByOwnerId.get(lead.id) || []).map((item) => ({
+                  id: item.id,
+                  type: item.media_type,
+                  url: item.public_url,
+                  key: item.r2_key,
+                  content_type: item.content_type,
+                  filename: item.original_filename,
+                })),
               }
             : null,
       },
