@@ -112,9 +112,9 @@ async function getOwnerDestination(
     return `/propiedad/${propertyToken.token}`
   }
 
-  return `/success?role=owner&lead=${encodeURIComponent(
-    leadId
-  )}`
+  // Un registro nuevo no tiene sesión: nunca enlazar la notificación
+  // a /success como si fuera un Magic Link de autenticación.
+  return '/login?next=%2Fmi-verlo'
 }
 
 async function getTenantDestination(
@@ -164,9 +164,8 @@ async function getTenantDestination(
     return `/matches/${matchesToken.token}`
   }
 
-  return `/success?role=tenant&lead=${encodeURIComponent(
-    leadId
-  )}`
+  // El correo de registro es informativo, no un Magic Link.
+  return '/login?next=%2Fmi-verlo'
 }
 
 export async function POST(
@@ -318,8 +317,8 @@ export async function POST(
         body:
           role ===
           'owner'
-            ? 'Guardamos los datos de tu propiedad correctamente.'
-            : 'Guardamos tu búsqueda correctamente.',
+            ? 'Guardamos tu propiedad. Para entrar a Mi VERLO, solicitá un enlace seguro desde la pantalla de ingreso.'
+            : 'Guardamos tu búsqueda. Para entrar a Mi VERLO, solicitá un enlace seguro desde la pantalla de ingreso.',
 
         url,
       })
