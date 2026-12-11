@@ -98,23 +98,41 @@ export default function PowerMarketDashboard(){
  async function requestVerloAccess(){
   setError("");setNotice("")
   const address=email.trim().toLowerCase()
-  if(!["rentverlo@gmail.com","mpagoto@pmb.com.ar"].includes(address)){
+  const qa=process.env.NEXT_PUBLIC_SUPABASE_URL==="https://anptswspguyotnasoacq.supabase.co"
+  const allowed=qa?["rentverlo@gmail.com","mpagoto@pmb.com.ar"]:["juanoddone29@gmail.com"]
+  if(!allowed.includes(address)){
     setError("Este acceso está reservado a usuarios autorizados de VERLO y PowerMarket.");return
   }
   setBusy(true)
   try{
-    const response=await fetch("/api/qa/powermarket/invite",{
-      method:"POST",headers:{"Content-Type":"application/json"},
-      body:JSON.stringify({email:address}),
-    })
-    const body=await response.json().catch(()=>({}))
-    if(!response.ok){setError(body.error||"No pudimos enviar el acceso");return}
-    setNotice("Te enviamos un enlace de acceso desde VERLO. Abrí ese correo para entrar al panel.")
-    setActionFeedback({kind:"success",message:"Enlace de acceso enviado. Revisá tu email."})
-  }catch{setError("No pudimos comunicarnos con VERLO")}
-  finally{setBusy(false)}
+    if(qa){
+      const response=await fetch("/api/qa/powermarket/invite",{
+        method:"POST",headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({email:address}),
+      })
+      const body=await response.json().catch(()=>({}))
+      if(!response.ok){setError(body.error||"No pudimos enviar el acceso");return}
+    }else{
+      // Never reuse a regular VERLO user's session for partner access.
+      const {error:logoutError}=await supabase.auth.signOut()
+      if(logoutError)throw logoutError
+      window.localStorage.setItem("verlo_post_login_next","/powermarket")
+      const {error:authError}=await supabase.auth.signInWithOtp({
+        email:address,
+        options:{
+          shouldCreateUser:false,
+          emailRedirectTo:window.location.origin+"/auth/callback",
+        },
+      })
+      if(authError)throw authError
+    }
+    setNotice("Te enviamos un enlace de acceso. Abrí el correo para entrar al panel.")
+    setActionFeedback({kind:"success",message:"Enlace de acceso solicitado. Revisá tu email."})
+  }catch(error){
+    console.error("PowerMarket access request failed",error)
+    setError("No pudimos enviar el acceso. Volvé a intentarlo.")
+  }finally{setBusy(false)}
  }
-
 
  async function runUiAction(key:string,task:()=>Promise<string>){
   if(actionLock.current||busy)return
