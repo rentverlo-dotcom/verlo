@@ -151,6 +151,14 @@ async function wait(
   )
 }
 
+// Only permit returning to the existing authorized partner panel.
+function verifiedLoginDestination() {
+  const key = "verlo_post_login_next"
+  const stored = window.localStorage.getItem(key)
+  window.localStorage.removeItem(key)
+  return stored === "/powermarket" ? "/powermarket" : "/mi-verlo"
+}
+
 export default function AuthCallbackPage() {
   const router =
     useRouter()
@@ -330,7 +338,7 @@ export default function AuthCallbackPage() {
             }
 
             router.replace(
-              "/mi-verlo"
+              verifiedLoginDestination()
             )
 
             return
@@ -449,7 +457,7 @@ export default function AuthCallbackPage() {
           }
 
           router.replace(
-            "/mi-verlo"
+            verifiedLoginDestination()
           )
         } catch (
           error
