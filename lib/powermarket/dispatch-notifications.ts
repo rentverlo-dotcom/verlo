@@ -1,3 +1,4 @@
+import { scheduleWhatsApp } from "@/lib/notifications/whatsapp-dispatch"
 import { after } from "next/server"
 import { supabaseAdmin } from "@/lib/supabase/admin"
 import { sendPushToLead } from "@/lib/push"
@@ -49,7 +50,7 @@ export async function dispatchPowerMarketNotifications(input: DispatchInput): Pr
     const key = "push:" + input.table + ":" + input.id + ":" + type + ":" + input.status
     const { data: event, error: eventError } = await supabaseAdmin
       .from("caucion_events")
-      .select("id,event_key,event_type,application_id")
+      .select("id,event_key,event_type,application_id,created_at")
       .eq("event_key", key)
       .maybeSingle()
     if (eventError || !event) {
@@ -125,6 +126,8 @@ export async function dispatchPowerMarketNotifications(input: DispatchInput): Pr
         : event.event_type === "policy_payment_confirmed"
           ? "powermarket:policy_payment_confirmed:" + input.id + ":tenant"
           : "powermarket:" + event.event_key + ":tenant"
+      await scheduleWhatsApp({ area: "powermarket", eventType: event.event_type,
+        eventKey: uniqueMailKey, recipientEmail: email, recipientRole: d.recipient_role, occurredAt: event.created_at })
       await enqueueVerloEmailSafely({
         area: "powermarket",
         eventType: event.event_type,

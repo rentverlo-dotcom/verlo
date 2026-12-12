@@ -19,6 +19,7 @@ import VisitMomentSavings from "@/components/VisitMomentSavings"
 import { trackPostHog } from "@/lib/posthog-client"
 
 import PushSubscribeButton from "@/components/PushSubscribeButton"
+import WhatsAppNotifications from "@/components/WhatsAppNotifications"
 import MyCaucionStatus from "@/components/powermarket/MyCaucionStatus"
 import MySignaturaContractSigning from "@/components/signatura/MySignaturaContractSigning"
 import MySignaturaIdentityStatus from "@/components/signatura/MySignaturaIdentityStatus"
@@ -2758,6 +2759,8 @@ export default function MiVerloPage() {
 
         <main className="mv-main">
           <div className="mv-container">
+
+            <WhatsAppNotifications leadId={data.user.lead_id} />
 
             <section className="mv-hero">
               <div className="mv-hero-copy">

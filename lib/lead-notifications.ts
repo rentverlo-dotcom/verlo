@@ -1,3 +1,4 @@
+import { scheduleWhatsApp } from "@/lib/notifications/whatsapp-dispatch"
 import {
   supabaseAdmin,
 } from "@/lib/supabase/admin"
@@ -581,6 +582,12 @@ export async function notifyLeadOnce(
               LeadRole
           )
         : undefined
+
+    // New business events only; historical campaigns and legacy replays stay out.
+    if (leadRole && !eventKey.startsWith("historic:") && !eventKey.startsWith("qa_")) {
+      await scheduleWhatsApp({ area: "tradicionales", eventType, eventKey,
+        recipientEmail: lead?.email, recipientRole: leadRole })
+    }
 
     // Single native VERLO email outbox, isolated from Push.
     // ZeptoMail delivery stays gated until sender verification and cutover.
