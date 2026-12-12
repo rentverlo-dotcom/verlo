@@ -146,11 +146,12 @@ export default function RootLayout({
           </>
         ) : null}
 
-        {!QA_BRANCH ? (<Script
+        {process.env.VERCEL_ENV === 'production' ? (<Script
           id="meta-pixel"
           strategy="afterInteractive"
           dangerouslySetInnerHTML={{
             __html: `
+              if (['verlo.lat','www.verlo.lat'].includes(window.location.hostname)) {
               !function(f,b,e,v,n,t,s)
               {if(f.fbq)return;n=f.fbq=function(){n.callMethod?
               n.callMethod.apply(n,arguments):n.queue.push(arguments)};
@@ -161,19 +162,12 @@ export default function RootLayout({
               'https://connect.facebook.net/en_US/fbevents.js');
               fbq('init', '${META_PIXEL_ID}');
               fbq('track', 'PageView');
+              }
             `,
           }}
         />) : null}
 
-        {!QA_BRANCH ? (<noscript>
-          <img
-            height="1"
-            width="1"
-            style={{ display: 'none' }}
-            src={`https://www.facebook.com/tr?id=${META_PIXEL_ID}&ev=PageView&noscript=1`}
-            alt=""
-          />
-        </noscript>) : null}
+        
 
         {children}
         {!QA_BRANCH ? <VerloAnalyticsObserver /> : null}
