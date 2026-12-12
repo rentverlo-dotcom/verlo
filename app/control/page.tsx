@@ -1,10 +1,11 @@
 import { createClient } from "@supabase/supabase-js"
 import { reportWindow } from "@/lib/admin/commercial-funnel"
 import { getCommercialData } from "@/lib/admin/commercial-control"
+import { getLaunchData, launchWindow, type LaunchPeriod } from "@/lib/admin/launch-control"
 
 export const dynamic = "force-dynamic"
 
-type SearchParams = Promise<{ token?: string; days?: string }>
+type SearchParams = Promise<{ token?: string; days?: string; tab?: string; period?: string }>
 
 type LeadSummary = {
   total_leads: number
@@ -155,6 +156,8 @@ export default async function ControlPage({
     )
   }
 
+  if (params.tab === "mvp") return <LaunchPanel params={params}/>
+
   const requestedDays=Number(params.days)
   const days=[7,30,90].includes(requestedDays)?requestedDays:30
   const window=reportWindow(days)
@@ -211,6 +214,10 @@ export default async function ControlPage({
           </div>
         </header>
 
+        <nav aria-label="Paneles de control" style={{display:"flex",gap:10,flexWrap:"wrap",marginBottom:24}}>
+          <span style={{...homeLink,background:"#050002"}}>General</span>
+          <a style={{...homeLink,background:"#f2a8a9",color:"#050002"}} href={"/control?"+new URLSearchParams({token:params.token||"",tab:"mvp",period:"all",...(params.days?{days:params.days}:{})})}>MVP · Lanzamiento</a>
+        </nav>
         <section style={sectionBlock}>
           <SectionHeader
             kicker="NEGOCIO"
@@ -485,6 +492,64 @@ export default async function ControlPage({
       </section>
     </main>
   )
+}
+
+async function LaunchPanel({params}:{params:{token?:string; period?:string; days?:string}}) {
+  const selected: LaunchPeriod = params.period==="yesterday"||params.period==="today"?params.period:"all"
+  const window=launchWindow(selected)
+  const href=(period?:LaunchPeriod)=>"/control?"+new URLSearchParams({token:params.token||"",...(params.days?{days:params.days}:{}),...(period?{tab:"mvp",period}:{})})
+  const url=process.env.NEXT_PUBLIC_SUPABASE_URL
+  const key=process.env.SUPABASE_SERVICE_ROLE_KEY
+  const [report,meta]=await Promise.all([
+    url&&key?getLaunchData(createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false}}),window).catch((error:unknown)=>{console.error("MVP control:",error instanceof Error?error.message:"error");return null}):Promise.resolve(null),
+    getMetaData(window)
+  ])
+  const metrics=(items:[string,string|number][])=> <section style={grid4}>{items.map(([label,value])=><Metric key={label} label={label} value={value}/>)}</section>
+  const funnel=(items:[string,string|number][])=> <Table rows={items.map(([hito,total])=>({hito,total}))} columns={[["hito","Hito"],["total","Total"]]}/>
+  return <main style={page}><section style={shell}>
+    <header style={{...header,flexWrap:"wrap"}}>
+      <div><p style={eyebrow}>VERLO CONTROL · MVP</p><h1 style={title}>Lanzamiento</h1><p style={subtitle}>Desde el 09/12/2026 · Argentina · datos en vivo</p></div>
+      <a style={homeLink} href={href()}>Volver a control general</a>
+    </header>
+    <nav aria-label="Período MVP" style={{display:"flex",flexWrap:"wrap",gap:10,marginBottom:24}}>
+      {([["yesterday","Ayer"],["today","Hoy"],["all","Desde el lanzamiento"]] as [LaunchPeriod,string][]).map(([p,label])=><a key={p} href={href(p)} aria-current={selected===p?"page":undefined} style={{...homeLink,background:selected===p?"#f2a8a9":"#fffaf8",color:"#050002",border:"1px solid rgba(5,0,2,.12)"}}>{label}</a>)}
+    </nav>
+    <p style={{...subtitle,marginBottom:24}}>Corte: {window.since} al {window.until} · {selected==="yesterday"?"día cerrado":"hasta ahora"}.</p>
+    {!report ? <Panel title="Datos del MVP no disponibles"><p>No se pudo consultar una fuente de Supabase. No se muestran ceros ficticios. Reintentá actualizando la página.</p></Panel> : <>
+      <section style={sectionBlock}><SectionHeader kicker="ADQUISICIÓN REAL" title="Personas y formularios · tradicionales"/>
+        {metrics([["Personas nuevas (primer registro)",report.newPeople],["Nuevos inquilinos",report.newTenants],["Nuevos propietarios",report.newOwners],["Personas con formularios en el período",report.people],["Formularios recibidos",report.forms],["Formularios de inquilinos",report.tenantForms],["Fichas nuevas de propiedad",report.ownerForms],["Fichas con multimedia R2 registrada",report.propertiesWithMedia]])}
+        <p style={subtitle}>Personas únicas por email normalizado (sin email, por ID de registro). Se consulta el historial solo para detectar altas repetidas; no se suma al MVP. El primer rol registrado clasifica las altas. Las fichas de propiedad no equivalen a propiedades verificadas ni a personas únicas.</p>
+        <Panel title="Altas por día"><Table rows={report.daily} columns={[["date","Fecha"],["newPeople","Nuevos"],["people","Personas"],["forms","Formularios"],["tenant","Forms inquilinos"],["owner","Forms propietarios"]]}/></Panel>
+      </section>
+      <section style={sectionBlock}><SectionHeader kicker="META ADS · SOLO LECTURA" title="Adquisición y atribución"/>
+        {metrics([["Inversión cuenta Meta",meta.ok?money(meta.spend):"Sin dato"],["Leads atribuidos por Meta",meta.ok?meta.metaLeads:"Sin dato"],["CPL Meta",meta.ok&&meta.metaLeads>0?money(meta.spend/meta.metaLeads):"—"],["Gasto / persona nueva (no CAC)",meta.ok&&report.newPeople>0?money(meta.spend/report.newPeople):"—"],["Personas con señal publicitaria",report.paidPeople],["Formularios con señal publicitaria",report.paidForms],["Formularios sin señal publicitaria",report.unknownForms],["Clicks Meta",meta.ok?meta.clicks:"Sin dato"]])}
+        <Panel title="Campañas · registros reales de VERLO"><Table rows={report.campaigns.map(r=>({...r,nombre:meta.rows.find(m=>String(m.campaign_id)===r.id)?.campaign_name||r.id}))} columns={[["nombre","Campaña"],["id","ID/UTM"],["people","Personas"],["forms","Formularios"],["tenant","Inquilinos (forms)"],["owner","Propietarios (forms)"]]}/></Panel>
+        <Panel title="Reporte de Meta · todas las campañas de la cuenta">{meta.ok?<Table rows={meta.rows.map(r=>({...r,leads:r.actions?.find((a:any)=>a.action_type==="lead")?.value??0}))} columns={[["campaign_name","Campaña"],["spend","Gasto ARS"],["leads","Leads Meta"],["clicks","Clicks"],["impressions","Impresiones"]]}/>:<p>Meta no disponible. Los datos de Supabase siguen siendo reales.</p>}</Panel>
+        <p style={subtitle}>Sin señal publicitaria no significa orgánico. Meta informa sus conversiones atribuidas, no personas únicas en Supabase. El gasto es de cuenta y puede incluir otras campañas del período; no se modifica ninguna.</p>
+      </section>
+      <section style={sectionBlock}><SectionHeader kicker="COHORTE MVP · TRADICIONALES" title="Embudo comercial"/>
+        <p style={subtitle}>Avances ocurridos en el corte para registros ingresados desde el 9/12 (incluye contrapartes históricas reales). No son tasas de una cohorte del día ni se suman como personas: los hitos de un mismo match pueden repetirse en distintos días.</p>
+        {metrics([["Personas de la cohorte al corte",report.cohortPeople],["Perfiles vinculados creados",report.linkedProfiles],["Identidades verificadas",report.verified],["Personas con nuevo match",report.peopleWithMatches],["Personas que abrieron su enlace de coincidencias por primera vez",report.linksOpened]])}
+        <Panel title="Avances registrados">{funnel([["Matches generados",report.matches],["Interés inquilino (matches)",report.tenantInterest],["Interés propietario (matches)",report.ownerInterest],["Doble OK / listos para conectar",report.doubleOk],["Decisión posvisita positiva de ambos",report.visits],["Contratos creados",report.contracts],["Contratos con pago aprobado",report.paidContracts],["Contratos firmados",report.signed]])}<p style={subtitle}>Ingreso a Mi VERLO: sin registro de sesiones fiable en esta fuente. Perfil vinculado o enlace abierto no acredita inicio de sesión. Decisión posvisita no acredita asistencia física.</p></Panel>
+      </section>
+      <section style={sectionBlock}><SectionHeader kicker="TEMPORARIOS · SEPARADO" title="Actividad de temporarios"/>
+        {metrics([["Personas con formularios temporarios",report.tempPeople],["Búsquedas nuevas",report.tempDemands],["Propiedades nuevas",report.tempProperties],["Matches generados",report.tempMatches],["Reservas creadas",report.tempReservations],["Reservas confirmadas",report.tempConfirmed],["Contratos creados",report.tempContracts],["Contratos firmados",report.tempSigned]])}
+        <p style={subtitle}>Personas por email dentro de temporarios; no se suman a las de tradicionales por posible superposición. Avances vinculados a búsquedas o propiedades captadas desde el lanzamiento. Cobros temporarios: sin fecha de aprobación fiable en el registro consultado.</p>
+      </section>
+      <section style={sectionBlock}><SectionHeader kicker="POWER MARKET" title="Caución VERLO"/>
+        {metrics([["Solicitudes ingresadas",report.applications],["Precalificaciones registradas",report.prequalified],["Cotizaciones",report.quotes],["Operaciones aprobadas",report.operationApproved],["Pólizas con pago confirmado",report.policiesPaid],["Pólizas emitidas",report.policiesIssued]])}
+      </section>
+      <section style={sectionBlock}><SectionHeader kicker="FACTURACIÓN" title="Cobros y rentabilidad"/>
+        {metrics([["Cobros aprobados · contratos tradicionales",money(report.revenue)],["Comisión caución liquidada","Sin dato"],["Costos reales Mercado Pago y Signatura","Sin dato"],["ROI real","Sin dato"]])}
+        <p style={subtitle}>Cobros brutos en ARS, deduplicados por ID de pago del proveedor. No equivale a facturación fiscal ni ganancia. No se infiere comisión de caución ni rentabilidad. Temporarios no están incluidos en este embudo ni en los cobros tradicionales.</p>
+      </section>
+      <section style={sectionBlock}><SectionHeader kicker="REACTIVACIÓN" title="Notificaciones"/>
+        {metrics([["Emails aceptados por proveedor",report.emailAccepted],["Emails registrados fallidos",report.emailFailed],["Push registrados enviados",report.pushSent],["Push registrados fallidos",report.pushFailed],["Leads con nueva suscripción push",report.subscribed]])}
+        <p style={subtitle}>Registros de ZeptoMail/outbox y eventos push; aceptación no acredita lectura ni recepción. Fallidos según estado actual de eventos creados en el corte.</p>
+      </section>
+      <footer style={footer}>VERLO CONTROL · MVP · Excluye emails de pruebas conocidos y dominios example.com / example.invalid. No identifica pruebas con otros correos.</footer>
+    </>}
+  </section></main>
 }
 
 function SectionHeader({
