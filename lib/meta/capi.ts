@@ -58,6 +58,15 @@ export async function sendMetaCapiLead(input: MetaCapiLeadInput) {
     return { ok: true, skipped: true, reason: 'qa_external_delivery_blocked' }
   }
 
+  let productionSource = false
+  try {
+    const url = new URL(input.eventSourceUrl || "")
+    productionSource = url.protocol === "https:" && ["verlo.lat", "www.verlo.lat"].includes(url.hostname)
+  } catch {}
+  if (process.env.VERCEL_ENV !== "production" || !productionSource) {
+    return { ok: true, skipped: true, reason: "non_production_meta_source" }
+  }
+
   const pixelId = process.env.META_PIXEL_ID
   const accessToken = process.env.META_CAPI_ACCESS_TOKEN
   const testEventCode = process.env.META_CAPI_TEST_EVENT_CODE
