@@ -4229,6 +4229,21 @@ const isolatedQaIntake =
   (process.env.VERCEL_GIT_COMMIT_REF === 'qa/verlo-e2e' && process.env.NEXT_PUBLIC_SUPABASE_URL === 'https://anptswspguyotnasoacq.supabase.co' && isAutomatedTestEmail(email)) ||
   (process.env.VERCEL_ENV === 'preview' && process.env.ATOMIC_LEAD_INTAKE_ENABLED === 'true' && isAutomatedTestEmail(email))
 
+// Attribution is supplemental: never fail a successful intake for tracking.
+const attributionKeys = ["utm_source","utm_medium","utm_campaign","utm_content","utm_term","fbclid","meta_campaign_id","meta_adset_id","meta_ad_id"] as const
+const attribution: Record<string,string> = {}
+try {
+  const url = new URL(String(body.event_source_url || ""))
+  for (const key of attributionKeys) {
+    const value = String(body[key] || url.searchParams.get(key) || "").trim().slice(0,500)
+    if (value) attribution[key] = value
+  }
+} catch {}
+if (Object.keys(attribution).length && leadRecord?.id) {
+  const {error: attributionError} = await supabaseAdmin.from("lead_intake").update(attribution).eq("id",leadRecord.id)
+  if (attributionError) console.error("lead attribution persistence failed", attributionError.code)
+}
+
 const pushEvents = {
   intake:
     null as unknown,
