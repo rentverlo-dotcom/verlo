@@ -74,6 +74,26 @@ export default function RootLayout({
     <html lang="es">
       <body>
         <PwaRegister />
+        <Script id="verlo-attribution" strategy="beforeInteractive" dangerouslySetInnerHTML={{__html: `
+          (function(){
+            try {
+              if (!['verlo.lat','www.verlo.lat'].includes(location.hostname)) return;
+              var keys = ['utm_source','utm_medium','utm_campaign','utm_content','utm_term','fbclid','meta_campaign_id','meta_adset_id','meta_ad_id'];
+              function capture(){
+                var params = new URLSearchParams(location.search), data = {};
+                keys.forEach(function(key){var value=params.get(key);if(value)data[key]=value.slice(0,500);});
+                if(Object.keys(data).length) sessionStorage.setItem('verlo_lead_attribution',JSON.stringify(data));
+              }
+              capture();
+              window.addEventListener('popstate',capture);
+              ['pushState','replaceState'].forEach(function(method){
+                var original=history[method];
+                history[method]=function(){var result=original.apply(this,arguments);try{capture();}catch(_){}return result;};
+              });
+            } catch (_) {}
+          })();
+        `}} />
+
 
         {POSTHOG_ENABLED ? (
           <>
