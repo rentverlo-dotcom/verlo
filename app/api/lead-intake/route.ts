@@ -4640,7 +4640,10 @@ if (!isolatedQaIntake) {
       ) ||
       "https://verlo.lat"
 
-    const meta = isolatedQaIntake
+    // Suppress commercial conversions for known internal test accounts only.
+    const suppressMetaLead = isolatedQaIntake || isAutomatedTestEmail(email) ||
+      ["juanoddone29@gmail.com","juancho12oddone@gmail.com"].includes(String(email || "").trim().toLowerCase())
+    const meta = suppressMetaLead
       ? { ok: true, skipped: true, reason: "isolated_preview_qa", error: undefined as string | undefined }
       : await sendMetaCapiLead({
         eventId,
@@ -4687,6 +4690,7 @@ return NextResponse.json({
   ...(isolatedQaIntake ? { qa_persisted_georef: qaGeoResult?.data || [] } : {}),
 
   meta,
+  meta_lead_suppressed: suppressMetaLead,
 
   tags,
 
