@@ -1804,7 +1804,7 @@ function trackMetaLead(
       "track",
       "Lead",
       {
-        value: 500,
+        value: 1,
         currency: "ARS",
         ...(params || {}),
       },
@@ -2958,11 +2958,9 @@ export default function PageDePrueba() {
         {
           path,
 
-          role:
-            payload.role,
-
-          intent:
-            payload.intent,
+          content_name: "verlo_home_lead",
+          content_category: payload.role,
+          lead_type: payload.intent,
         }
       )
 
