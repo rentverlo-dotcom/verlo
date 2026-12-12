@@ -546,6 +546,29 @@ function OwnerMediaPreview({
   )
 }
 
+function getOwnerAttribution(): Record<string, string> {
+  const keys = ["utm_source","utm_medium","utm_campaign","utm_content","utm_term","fbclid","meta_campaign_id","meta_adset_id","meta_ad_id"]
+  const result: Record<string, string> = {}
+  const params = new URLSearchParams(window.location.search)
+  for (const key of keys) {
+    const value = params.get(key)
+    if (value) result[key] = value.slice(0, 500)
+  }
+  if (!Object.keys(result).length) {
+    try {
+      const saved = JSON.parse(sessionStorage.getItem("verlo_lead_attribution") || "{}")
+      for (const key of keys) if (typeof saved[key] === "string") result[key] = saved[key].slice(0, 500)
+    } catch {}
+  }
+  const cookie = (name: string) => document.cookie.split(";").map(part => part.trim()).find(part => part.startsWith(name + "="))?.slice(name.length + 1) || ""
+  return {
+    ...result,
+    event_source_url: window.location.href,
+    fbp: cookie("_fbp"),
+    fbc: cookie("_fbc") || (result.fbclid ? `fb.1.${Date.now()}.${result.fbclid}` : ""),
+  }
+}
+
 export default function PropietariosPage() {
   const [seoZone, setSeoZone] = useState("")
   useEffect(() => {
@@ -834,6 +857,7 @@ export default function PropietariosPage() {
       ).trim()
 
     const payload = {
+      ...getOwnerAttribution(),
       full_name:
         fullName,
 
