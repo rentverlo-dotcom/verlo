@@ -1773,6 +1773,27 @@ function getMetaFbc() {
   return `fb.1.${Date.now()}.${fbclid}`
 }
 
+function getLeadAttribution(): Record<string,string> {
+  const keys = ["utm_source","utm_medium","utm_campaign","utm_content","utm_term","fbclid","meta_campaign_id","meta_adset_id","meta_ad_id"]
+  const result: Record<string,string> = {}
+  try {
+    const params = new URLSearchParams(window.location.search)
+    const current: Record<string,string> = {}
+    for (const key of keys) {
+      const value = params.get(key)
+      if (value) current[key] = value.slice(0,500)
+    }
+    if (Object.keys(current).length) {
+      Object.assign(result,current)
+      sessionStorage.setItem("verlo_lead_attribution",JSON.stringify(current))
+    } else {
+      const saved = JSON.parse(sessionStorage.getItem("verlo_lead_attribution") || "{}")
+      for (const key of keys) if (typeof saved[key] === "string") result[key] = saved[key].slice(0,500)
+    }
+  } catch {}
+  return result
+}
+
 function trackMetaLead(
   eventId: string,
   params?: Record<
@@ -2691,6 +2712,7 @@ export default function PageDePrueba() {
           ) || ""
         ).trim(),
 
+      ...getLeadAttribution(),
       event_id:
         eventId,
 
@@ -2953,7 +2975,7 @@ export default function PageDePrueba() {
         }
       }
 
-      trackMetaLead(
+      if (!data.meta_lead_suppressed) trackMetaLead(
         eventId,
         {
           path,
