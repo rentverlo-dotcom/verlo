@@ -56,3 +56,18 @@ test('contact controls do not expose obsolete Zoho links or a blank composer',()
  assert.match(source,/Copiar email/)
  assert.match(source,/https:\/\/wa\.me\//)
 })
+
+import {parseCommercialMail,escapeMailPattern} from '../lib/admin/commercial-mail.ts'
+test('manual contact mail rejects header injection, multiple recipients and empty messages',()=>{
+ assert.deepEqual(parseCommercialMail({to:' User+verlo@example.com ',subject:' Hola ',body:' Mensaje\nreal '}),{to:'user+verlo@example.com',subject:'Hola',body:'Mensaje\nreal'})
+ for(const to of ['a@example.com,b@example.com','a@example.com\r\nBcc: b@example.com','a@example.com>','a@example.com?bcc=b@example.com'])assert.equal(parseCommercialMail({to,subject:'Hola',body:'Mensaje'}),null)
+ assert.equal(parseCommercialMail({to:'a@example.com',subject:'Hola\r\nBcc: b@example.com',body:'Mensaje'}),null)
+ assert.equal(parseCommercialMail({to:'a@example.com',subject:'Hola',body:' '}),null)
+ assert.equal(escapeMailPattern('a_b%c@example.com'),'a\\_b\\%c@example.com')
+})
+test('manual compose posts only on an explicit submit and never navigates to Zoho',()=>{
+ const source=readFileSync(new URL('../app/control/seguimiento/page.tsx',import.meta.url),'utf8')
+ assert.match(source,/onSubmit=\{e=>\{e.preventDefault\(\);void send\(\)\}\}/)
+ assert.match(source,/fetch\('\/api\/control\/commercial\/mail'/)
+ assert.doesNotMatch(source,/mail\.zoho\.com|Abrir redacción/)
+})

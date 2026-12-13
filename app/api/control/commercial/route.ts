@@ -18,6 +18,6 @@ export async function GET(req:NextRequest){
   try{
     const scope=req.nextUrl.searchParams.get('scope')==='all'?'all':'launch'
     const report=await loadFollowup(createClient(url,key,options),scope)
-    return json({ok:true,asOf:new Date().toISOString(),...report})
+    return json({ok:true,asOf:new Date().toISOString(),...report,commercialSender:process.env.ZOHO_SMTP_PASS?process.env.ZOHO_SMTP_USER?.trim()||null:null})
   }catch(e){console.error('Control comercial:',e instanceof Error?e.message:'error');return json({error:'No se pudo consultar una fuente. No se muestran datos incompletos.'},503)}
 }

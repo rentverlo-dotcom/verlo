@@ -131,7 +131,8 @@ export async function sendZohoEmail(
   subject: string,
   body: string,
   url: string,
-  eventKey: string
+  eventKey: string,
+  options?: { commercialPlainText: true }
 ) {
   // Narrow QA exception: VERLO-authored one-time access email to two approved
   // PowerMarket operators. Never unblock general QA notification dispatch.
@@ -169,7 +170,7 @@ export async function sendZohoEmail(
         .ZOHO_SMTP_PASS
     )
 
-  const from =
+  const from = options?.commercialPlainText ? `Verlo <${user}>` :
     clean(
       process.env
         .EMAIL_FROM
@@ -232,7 +233,19 @@ export async function sendZohoEmail(
   const textBody =
     `${body}\n\nAbrir Verlo: ${targetUrl}`
 
-  const message =
+  const message = options?.commercialPlainText ? [
+      `From: ${from}`,
+      `To: ${to}`,
+      `Subject: =?UTF-8?B?${encodedSubject}?=`,
+      `Date: ${new Date().toUTCString()}`,
+      `Message-ID: <${eventKey.replace(/[^a-zA-Z0-9._-]/g, "-")}@verlo.lat>`,
+      "MIME-Version: 1.0",
+      'Content-Type: text/plain; charset="UTF-8"',
+      "Content-Transfer-Encoding: base64",
+      "",
+      Buffer.from(body, "utf8").toString("base64").match(/.{1,76}/g)?.join("\r\n") || "",
+      "",
+    ].join("\r\n") :
     [
       `From: ${from}`,
       `To: ${to}`,

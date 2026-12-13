@@ -3,6 +3,7 @@ const knownTests = new Set(['juanoddone29@gmail.com','juancho12oddone@gmail.com'
 export const norm = (v: unknown) => String(v ?? '').trim().toLowerCase()
 export const isTest = (v: unknown) => knownTests.has(norm(v)) || /@example\.(com|invalid)$/.test(norm(v))
 const testLeadIds = new Set(['f19efcd0-3f34-4a29-b24f-00c2534eb365','438fca2c-742f-4844-abcb-6f8d55459b9f'])
+export const isCommercialLead = (lead: {email?:unknown;id?:string}) => !isTest(lead.email) && !testLeadIds.has(lead.id??'')
 export function canAccessCommercial(user: {email?:string|null;email_confirmed_at?:string|null}|null|undefined, configured='') {
   const allowed=new Set(['juanoddone29@gmail.com','juanmanueloddone74@gmail.com',...configured.split(',').map(norm).filter(Boolean)])
   return Boolean(user?.email_confirmed_at && allowed.has(norm(user.email)))
@@ -17,7 +18,7 @@ export function stageForMatch(m:R, cs:R[], ps:R[], ss:R[]) {
   return {step,stage:m.status==='discarded'?'Descartado':rank[step]}
 }
 export function buildFollowup(d:Record<string,R[]>, scope:'launch'|'all') {
-  const leads=d.leads.filter(l=>!isTest(l.email)&&!testLeadIds.has(l.id))
+  const leads=d.leads.filter(isCommercialLead)
   const byId=new Map(leads.map(l=>[l.id,l]))
   const byRolePerson = new Map<string,R[]>()
   const keyFor = (l:R)=>`${l.role}:${norm(l.email)||l.id}`
