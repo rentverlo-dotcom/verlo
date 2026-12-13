@@ -24,3 +24,11 @@ test('Alejandro real lead survives while two historical test records do not',()=
  const r=buildFollowup({...empty,leads:[a,{...a,id:'f19efcd0-3f34-4a29-b24f-00c2534eb365'},{...a,id:'438fca2c-742f-4844-abcb-6f8d55459b9f'}],matches:[],outbox:[{recipient_email:a.email,status:'accepted',accepted_at:'2026-12-08'}]},'all')
  assert.equal(r.totalPeople,1);assert.equal(r.people[0].forms,1);assert.equal(r.people[0].emailAcceptedAt,null)
 })
+
+test('prequalified amount and decision remain visible even when the match has no interest',()=>{
+ const r=buildFollowup({...empty,leads,matches:[match],apps:[{tenant_lead_id:'t1',status:'prequalified',submitted_at:'2026-12-11',decided_at:'2026-12-12',approved_max_total_ars:'1000000.00'}]},'launch')
+ assert.equal(r.people[0].applicationStatus,'prequalified')
+ assert.equal(r.people[0].applicationApprovedTotal,'1000000.00')
+ assert.equal(r.people[0].matchCount,1)
+ assert.equal(r.matches[0].stage,'Con match')
+})
