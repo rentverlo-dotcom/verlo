@@ -150,6 +150,7 @@ export default async function ControlPage({
             <p style={{ color: "rgba(5,0,2,.58)" }}>
               Falta el token de acceso.
             </p>
+            <a style={homeLink} href="/control/seguimiento">Ingresar al seguimiento comercial</a>
           </div>
         </section>
       </main>
@@ -217,6 +218,7 @@ export default async function ControlPage({
         <nav aria-label="Paneles de control" style={{display:"flex",gap:10,flexWrap:"wrap",marginBottom:24}}>
           <span style={{...homeLink,background:"#050002"}}>General</span>
           <a style={{...homeLink,background:"#f2a8a9",color:"#050002"}} href={"/control?"+new URLSearchParams({token:params.token||"",tab:"mvp",period:"all",...(params.days?{days:params.days}:{})})}>MVP · Lanzamiento</a>
+          <a style={{...homeLink,background:"#fffaf8",color:"#050002",border:"1px solid rgba(5,0,2,.12)"}} href="/control/seguimiento">Seguimiento comercial</a>
         </nav>
         <section style={sectionBlock}>
           <SectionHeader
@@ -509,7 +511,7 @@ async function LaunchPanel({params}:{params:{token?:string; period?:string; days
   return <main style={page}><section style={shell}>
     <header style={{...header,flexWrap:"wrap"}}>
       <div><p style={eyebrow}>VERLO CONTROL · MVP</p><h1 style={title}>Lanzamiento</h1><p style={subtitle}>Desde el 09/12/2026 · Argentina · datos en vivo</p></div>
-      <a style={homeLink} href={href()}>Volver a control general</a>
+      <div style={{display:"flex",flexWrap:"wrap",gap:10}}><a style={homeLink} href="/control/seguimiento">Seguimiento comercial</a><a style={homeLink} href={href()}>Volver a control general</a></div>
     </header>
     <nav aria-label="Período MVP" style={{display:"flex",flexWrap:"wrap",gap:10,marginBottom:24}}>
       {([["yesterday","Ayer"],["today","Hoy"],["all","Desde el lanzamiento"]] as [LaunchPeriod,string][]).map(([p,label])=><a key={p} href={href(p)} aria-current={selected===p?"page":undefined} style={{...homeLink,background:selected===p?"#f2a8a9":"#fffaf8",color:"#050002",border:"1px solid rgba(5,0,2,.12)"}}>{label}</a>)}
@@ -940,3 +942,4 @@ const locked: React.CSSProperties = {
   placeItems: "center",
   textAlign: "center",
 }
+

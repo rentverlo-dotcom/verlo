@@ -1,0 +1,13 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {buildFollowup,stageForMatch} from '../lib/admin/commercial-followup.ts'
+const empty={contracts:[],payments:[],signings:[],apps:[],policies:[],email:[],outbox:[],push:[],receipts:[],tenantLinks:[],ownerLinks:[],media:[]}
+const leads=[{id:'t1',role:'tenant',email:' TEST@REAL.TEST ',created_at:'2026-12-10T00:00:00Z'},{id:'t2',role:'tenant',email:'test@real.test',created_at:'2026-12-11T00:00:00Z'},{id:'o',role:'owner',email:'owner@real.test',created_at:'2026-09-01T00:00:00Z'},{id:'fake',role:'owner',email:'x@example.com',created_at:'2026-12-10T00:00:00Z'}]
+const match={id:'m',tenant_lead_id:'t1',owner_lead_id:'o',created_at:'2026-12-11T00:00:00Z',status:'new'}
+test('same person across forms, historical counterpart, and real milestone rather than status',()=>{
+ const report=buildFollowup({...empty,leads,matches:[{...match,tenant_interest_at:'2026-12-12T00:00:00Z'},{...match,id:'bad',owner_lead_id:'fake'}],apps:[{id:'a',tenant_lead_id:'t2',submitted_at:'2026-12-11T00:00:00Z',status:'submitted'}]},'launch')
+ assert.equal(report.totalPeople,1);assert.equal(report.people[0].forms,2);assert.equal(report.people[0].stage,'Interés de una parte');assert.equal(report.matches.length,1);assert.equal(report.matches[0].hasApplication,true);assert.equal(report.matches[0].application,'Solicitud en otro formulario')
+})
+test('signed is a completed operation even if match status remained new',()=>{assert.equal(stageForMatch(match,[{id:'c'}],[{status:'approved',approved_at:'2026-12-12'}],[{status:'completed',completed_at:'2026-12-13'}]).stage,'Firma completada')})
+test('no data is not fabricated, revoked push is not active, no mail read inferred',()=>{const r=buildFollowup({...empty,leads,matches:[],push:[{lead_id:'t1',revoked_at:'2026-12-12'}],outbox:[{recipient_email:'test@real.test',recipient_role:'tenant',status:'accepted',accepted_at:'2026-12-12'}]},'launch');assert.equal(r.people[0].pushActive,0);assert.equal(r.people[0].opened,null);assert.equal(r.people[0].emailAcceptedAt,'2026-12-12')})
+test('discarded match is not active',()=>{const r=buildFollowup({...empty,leads,matches:[{...match,status:'discarded'}]},'launch');assert.equal(r.people[0].matchCount,0);assert.equal(r.matches[0].stage,'Descartado')})
