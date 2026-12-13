@@ -17,14 +17,3 @@ export function mailtoLink(value:unknown):string|null {
   const email=String(value??'').trim()
   return /^[^\s@?&#<>:]+@[^\s@?&#<>:]+\.[^\s@?&#<>:]+$/.test(email)?'mailto:'+encodeURIComponent(email).replace('%40','@'):null
 }
-
-// Direct HTTPS link bypasses the browser's mailto protocol handler.
-export function zohoComposeLink(value:unknown):string|null {
-  const mail=mailtoLink(value)
-  if(!mail)return null
-  const url=new URL('https://mail.zoho.com/mail/compose.do')
-  url.searchParams.set('extsrc','mailto')
-  url.searchParams.set('mode','compose')
-  url.searchParams.set('ct','mailto:'+String(value).trim())
-  return url.toString()
-}

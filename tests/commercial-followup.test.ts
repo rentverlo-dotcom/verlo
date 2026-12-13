@@ -1,6 +1,7 @@
 import {test} from 'node:test'
+import {readFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
-import {whatsappNumber,mailtoLink,zohoComposeLink} from '../lib/admin/commercial-contacts.ts'
+import {whatsappNumber,mailtoLink} from '../lib/admin/commercial-contacts.ts'
 import {buildFollowup,stageForMatch,canAccessCommercial} from '../lib/admin/commercial-followup.ts'
 const empty={contracts:[],payments:[],signings:[],apps:[],policies:[],email:[],outbox:[],push:[],receipts:[],tenantLinks:[],ownerLinks:[],media:[]}
 const leads=[{id:'t1',role:'tenant',email:' TEST@REAL.TEST ',created_at:'2026-12-10T00:00:00Z'},{id:'t2',role:'tenant',email:'test@real.test',created_at:'2026-12-11T00:00:00Z'},{id:'o',role:'owner',email:'owner@real.test',created_at:'2026-09-01T00:00:00Z'},{id:'fake',role:'owner',email:'x@example.com',created_at:'2026-12-10T00:00:00Z'}]
@@ -49,11 +50,9 @@ test('matches expose contact fields from both source forms for the authorized pa
  assert.equal(r.matches[0].ownerPhone,'1112345678')
 })
 
-test('direct Zoho composer uses HTTPS and safely encodes the recipient',()=>{
- const url=new URL(zohoComposeLink('usuario+verlo@example.com')!)
- assert.equal(url.origin,'https://mail.zoho.com')
- assert.equal(url.pathname,'/mail/compose.do')
- assert.equal(url.searchParams.get('ct'),'mailto:usuario+verlo@example.com')
- assert.equal(url.searchParams.get('mode'),'compose')
- assert.equal(zohoComposeLink('a@example.com?bcc=x@example.com'),null)
+test('contact controls do not expose obsolete Zoho links or a blank composer',()=>{
+ const source=readFileSync(new URL('../app/control/seguimiento/page.tsx',import.meta.url),'utf8')
+ assert.doesNotMatch(source,/mail\.zoho\.com|Abrir redacción|zohoComposeLink/)
+ assert.match(source,/Copiar email/)
+ assert.match(source,/https:\/\/wa\.me\//)
 })
