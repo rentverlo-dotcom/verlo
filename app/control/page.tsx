@@ -1,3 +1,4 @@
+import { redirect } from 'next/navigation'
 import { createClient } from "@supabase/supabase-js"
 import { reportWindow } from "@/lib/admin/commercial-funnel"
 import { getCommercialData } from "@/lib/admin/commercial-control"
@@ -134,6 +135,7 @@ export default async function ControlPage({
   searchParams: SearchParams
 }) {
   const params = await searchParams
+  if (!params.token) redirect('/control/seguimiento')
 
   // Mantenemos compatibilidad con el token actual para no tocar Vercel ahora.
   const requiredToken =

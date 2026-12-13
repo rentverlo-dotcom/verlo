@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
-import { loadFollowup, norm } from '@/lib/admin/commercial-followup'
+import { loadFollowup, canAccessCommercial } from '@/lib/admin/commercial-followup'
 export const runtime='nodejs'
 export const dynamic='force-dynamic'
 const headers={'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'}
@@ -14,8 +14,7 @@ export async function GET(req:NextRequest){
   const {data,error}=await createClient(url,anon,options).auth.getUser(authorization.slice(7).trim())
   if(error||!data.user)return json({error:'Sesión inválida'},401)
   // Dedicated commercial permission. No grant to other admin APIs or project access.
-  const allowed=new Set(['juanoddone29@gmail.com','juanmanueloddone74@gmail.com',...(process.env.VERLO_COMMERCIAL_EMAILS||'').split(',').map(norm).filter(Boolean)])
-  if(!data.user.email_confirmed_at||!allowed.has(norm(data.user.email)))return json({error:'No tenés acceso comercial'},403)
+  if(!canAccessCommercial(data.user,process.env.VERLO_COMMERCIAL_EMAILS))return json({error:'No tenés acceso comercial'},403)
   try{
     const scope=req.nextUrl.searchParams.get('scope')==='all'?'all':'launch'
     const report=await loadFollowup(createClient(url,key,options),scope)

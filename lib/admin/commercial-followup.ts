@@ -1,7 +1,12 @@
 export const START = '2026-12-09T03:00:00.000Z'
-const knownTests = new Set(['juanoddone29@gmail.com','juancho12oddone@gmail.com','juanmanueloddone74@gmail.com','lalito030217@gmail.com','aedevincenzi@gmail.com','licpuentegarat@gmail.com','memo.oddone@gmail.com','hugo_gaston@hotmail.com','walter@wnavarrete.com','johi.pirrello@gmail.com'])
+const knownTests = new Set(['juanoddone29@gmail.com','juancho12oddone@gmail.com','juanmanueloddone74@gmail.com','lalito030217@gmail.com','licpuentegarat@gmail.com','memo.oddone@gmail.com','hugo_gaston@hotmail.com','walter@wnavarrete.com','johi.pirrello@gmail.com'])
 export const norm = (v: unknown) => String(v ?? '').trim().toLowerCase()
 export const isTest = (v: unknown) => knownTests.has(norm(v)) || /@example\.(com|invalid)$/.test(norm(v))
+const testLeadIds = new Set(['f19efcd0-3f34-4a29-b24f-00c2534eb365','438fca2c-742f-4844-abcb-6f8d55459b9f'])
+export function canAccessCommercial(user: {email?:string|null;email_confirmed_at?:string|null}|null|undefined, configured='') {
+  const allowed=new Set(['juanoddone29@gmail.com','juanmanueloddone74@gmail.com',...configured.split(',').map(norm).filter(Boolean)])
+  return Boolean(user?.email_confirmed_at && allowed.has(norm(user.email)))
+}
 type R = Record<string, any>
 const latest = (values: unknown[]) => values.filter((v): v is string => typeof v === 'string' && Number.isFinite(Date.parse(v))).sort().at(-1) ?? null
 const earliest = (values: unknown[]) => values.filter((v): v is string => typeof v === 'string' && Number.isFinite(Date.parse(v))).sort()[0] ?? null
@@ -12,7 +17,7 @@ export function stageForMatch(m:R, cs:R[], ps:R[], ss:R[]) {
   return {step,stage:m.status==='discarded'?'Descartado':rank[step]}
 }
 export function buildFollowup(d:Record<string,R[]>, scope:'launch'|'all') {
-  const leads=d.leads.filter(l=>!isTest(l.email))
+  const leads=d.leads.filter(l=>!isTest(l.email)&&!testLeadIds.has(l.id))
   const byId=new Map(leads.map(l=>[l.id,l]))
   const byRolePerson = new Map<string,R[]>()
   const keyFor = (l:R)=>`${l.role}:${norm(l.email)||l.id}`
@@ -39,7 +44,7 @@ export function buildFollowup(d:Record<string,R[]>, scope:'launch'|'all') {
     const sorted=[...ls].sort((a,b)=>String(a.created_at).localeCompare(String(b.created_at))), l=sorted[sorted.length-1]
     const ownMatches=(matchesByKey.get(key)??[]), activeMatches=ownMatches.filter(m=>!m.discarded), best=[...activeMatches].sort((a,b)=>b.step-a.step)[0]
     const first=earliest(ls.map(l=>l.created_at)), recentFirst=earliest(ls.filter(l=>Date.parse(l.created_at)>=Date.parse(START)).map(l=>l.created_at))
-    const a=ls.flatMap(l=>appByLead.get(l.id)??[]).filter(a=>a.submitted_at), emailRows=ls.flatMap(l=>oldEmail.get(l.id)??[]), out=(outbox.get(norm(l.email))??[]).filter(r=>!r.recipient_role||r.recipient_role===l.role)
+    const a=ls.flatMap(l=>appByLead.get(l.id)??[]).filter(a=>a.submitted_at), emailRows=ls.flatMap(l=>oldEmail.get(l.id)??[]), out=(outbox.get(norm(l.email))??[]).filter(r=>(!r.recipient_role||r.recipient_role===l.role)&&(!first||Date.parse(r.created_at??r.accepted_at??r.updated_at)>=Date.parse(first)))
     const acceptedAt=latest(out.filter(r=>r.status==='accepted').map(r=>r.accepted_at)), sentAt=latest(emailRows.filter(r=>r.status==='sent').map(r=>r.sent_at)), failed=latest([...out,...emailRows].filter(r=>r.status==='failed').map(r=>r.updated_at??r.created_at))
     const subs=ls.flatMap(l=>push.get(l.id)??[]), active=subs.filter(s=>!s.revoked_at), rc=ls.flatMap(l=>receipts.get(l.id)??[])
     const links=ls.flatMap(l=>l.role==='tenant'?tenantLinks.get(l.id)??[]:ownerLinks.get(l.id)??[])
