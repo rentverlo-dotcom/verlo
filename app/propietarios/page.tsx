@@ -7,6 +7,7 @@ import {
   useState,
 } from "react"
 import VerloBrand from "@/components/VerloBrand"
+import { trackPostHog } from "@/lib/posthog-client"
 import ArgentinaLocationSelector from "@/components/ArgentinaLocationSelector"
 
 type UploadedOwnerMedia = {
@@ -625,6 +626,8 @@ export default function PropietariosPage() {
           )
       )
 
+    if (selectedFiles.length) trackPostHog("owner_media_selected", { role: "owner", count: selectedFiles.length })
+
     setOwnerFiles(
       (
         currentFiles
@@ -716,6 +719,7 @@ export default function PropietariosPage() {
     event: FormEvent<HTMLFormElement>
   ) {
     event.preventDefault()
+    trackPostHog("owner_form_submit_attempted", { role: "owner", media_count: ownerFiles.length })
 
     setStatus(
       "loading"
@@ -768,6 +772,7 @@ export default function PropietariosPage() {
       ownerFiles.length ===
       0
     ) {
+      trackPostHog("owner_form_validation_failed", { role: "owner", reason: "missing_media" })
       setStatus(
         "error"
       )
@@ -837,6 +842,7 @@ export default function PropietariosPage() {
 
     const ownerPriceOption = PRICE_OPTIONS.find((item) => item.value === approxPrice)
     if (!ownerPriceOption) {
+      trackPostHog("owner_form_validation_failed", { role: "owner", reason: "invalid_price" })
       setStatus("error")
       setMessage("Seleccioná un rango de alquiler válido")
       return
@@ -989,6 +995,7 @@ export default function PropietariosPage() {
         `Optimizando y subiendo 0 de ${ownerFiles.length}...`
       )
 
+      trackPostHog("owner_media_upload_started", { role: "owner", media_count: ownerFiles.length })
       const uploadedMedia =
         await uploadOwnerFilesFast(
           ownerFiles,
@@ -1003,6 +1010,7 @@ export default function PropietariosPage() {
           }
         )
 
+      trackPostHog("owner_media_upload_completed", { role: "owner", media_count: uploadedMedia.length })
       setUploadProgress(
         "Guardando publicación..."
       )
@@ -1052,6 +1060,7 @@ export default function PropietariosPage() {
       }
 
 
+      trackPostHog("owner_form_completed", { role: "owner", media_count: uploadedMedia.length })
       window.location.href =
         `/success?role=owner&lead=${encodeURIComponent(
           ownerLeadId
@@ -1059,6 +1068,7 @@ export default function PropietariosPage() {
     } catch (
       error
     ) {
+      trackPostHog("owner_form_failed", { role: "owner", stage: uploadProgress ? "media_or_publish" : "lead_creation" })
       setUploadProgress(
         ""
       )
