@@ -2,6 +2,7 @@ import { signCaucionLead } from "@/lib/powermarket/lead-token"
 import { NextRequest, NextResponse } from "next/server"
 import { createClient } from "@supabase/supabase-js"
 import { sendMetaCapiLead } from "@/lib/meta/capi"
+import { resolveLeadAttribution, deferOwnerLead, isInternalMetaLead } from "@/lib/meta/lead-attribution"
 import { takeLeadIntakeRateSlot } from "@/lib/security/lead-intake-rate-limit"
 
 export const runtime = "nodejs"
@@ -4230,15 +4231,7 @@ const isolatedQaIntake =
   (process.env.VERCEL_ENV === 'preview' && process.env.ATOMIC_LEAD_INTAKE_ENABLED === 'true' && isAutomatedTestEmail(email))
 
 // Attribution is supplemental: never fail a successful intake for tracking.
-const attributionKeys = ["utm_source","utm_medium","utm_campaign","utm_content","utm_term","fbclid","meta_campaign_id","meta_adset_id","meta_ad_id"] as const
-const attribution: Record<string,string> = {}
-try {
-  const url = new URL(String(body.event_source_url || ""))
-  for (const key of attributionKeys) {
-    const value = String(body[key] || url.searchParams.get(key) || "").trim().slice(0,500)
-    if (value) attribution[key] = value
-  }
-} catch {}
+const attribution = resolveLeadAttribution(body)
 if (Object.keys(attribution).length && leadRecord?.id) {
   const {error: attributionError} = await supabaseAdmin.from("lead_intake").update(attribution).eq("id",leadRecord.id)
   if (attributionError) console.error("lead attribution persistence failed", attributionError.code)
@@ -4640,11 +4633,14 @@ if (!isolatedQaIntake) {
       ) ||
       "https://verlo.lat"
 
-    // Suppress commercial conversions for known internal test accounts only.
-    const suppressMetaLead = isolatedQaIntake || isAutomatedTestEmail(email) ||
-      ["juanoddone29@gmail.com","juancho12oddone@gmail.com"].includes(String(email || "").trim().toLowerCase())
-    const meta = suppressMetaLead
-      ? { ok: true, skipped: true, reason: "isolated_preview_qa", error: undefined as string | undefined }
+    // New owner forms count only after the existing media confirmation endpoint.
+    // The opt-in keeps already-open/older browser forms backward compatible.
+    const suppressMetaLead = isolatedQaIntake || isInternalMetaLead(email)
+    const ownerMetaDeferred = !suppressMetaLead && deferOwnerLead({
+      requested: body.defer_owner_meta_lead, role, intent, source,
+    })
+    const meta = suppressMetaLead || ownerMetaDeferred
+      ? { ok: true, skipped: true, reason: ownerMetaDeferred ? "awaiting_owner_media" : "isolated_preview_qa", error: undefined as string | undefined }
       : await sendMetaCapiLead({
         eventId,
 
@@ -4690,7 +4686,8 @@ return NextResponse.json({
   ...(isolatedQaIntake ? { qa_persisted_georef: qaGeoResult?.data || [] } : {}),
 
   meta,
-  meta_lead_suppressed: suppressMetaLead,
+  meta_lead_suppressed: suppressMetaLead || ownerMetaDeferred,
+  meta_owner_lead_deferred: ownerMetaDeferred,
 
   tags,
 

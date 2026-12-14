@@ -2713,6 +2713,7 @@ export default function PageDePrueba() {
         ).trim(),
 
       ...getLeadAttribution(),
+      defer_owner_meta_lead: path === "owner",
       event_id:
         eventId,
 
@@ -2898,6 +2899,10 @@ export default function PageDePrueba() {
 
                   dispatch_matches:
                     false,
+                  meta_owner_lead_deferred: data.meta_owner_lead_deferred === true,
+                  event_source_url: payload.event_source_url,
+                  fbp: payload.fbp,
+                  fbc: payload.fbc,
                 }),
             }
           )

@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server"
 import { createClient } from "@supabase/supabase-js"
+import { sendMetaCapiLead } from "@/lib/meta/capi"
+import { deferOwnerLead, isInternalMetaLead, ownerListingMetaEventId } from "@/lib/meta/lead-attribution"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -201,7 +203,12 @@ export async function POST(
         .select(`
           id,
           role,
-          intent
+          intent,
+          source,
+          email,
+          phone,
+          full_name,
+          zone
         `)
         .eq(
           "id",
@@ -508,6 +515,38 @@ export async function POST(
           "video"
       ).length
 
+    // A completed listing, not an attempted form. Keep the current
+    // Lead event and owner/owner_new_listing parameters for Meta's rule.
+    // Repeat media submissions do not create a new conversion.
+    let meta: Awaited<ReturnType<typeof sendMetaCapiLead>> | undefined
+    if (!isInternalMetaLead(owner.email) && existingKeys.size === 0 && rows.length > 0 &&
+      totalMedia.length > 0 && deferOwnerLead({
+        requested: body.meta_owner_lead_deferred, role: owner.role,
+        intent: owner.intent, source: owner.source,
+      })) {
+      const eventId = ownerListingMetaEventId(ownerLeadId)
+      try {
+        meta = await sendMetaCapiLead({
+          eventId,
+          eventSourceUrl: clean(body.event_source_url) || request.headers.get("referer") ||
+            (owner.source === "verlo_propietarios" ? "https://verlo.lat/propietarios" : "https://verlo.lat/permanentes"),
+          email: owner.email,
+          phone: owner.phone,
+          fullName: owner.full_name,
+          role: owner.role,
+          intent: owner.intent,
+          zone: owner.zone,
+          clientUserAgent: request.headers.get("user-agent"),
+          clientIpAddress: request.headers.get("x-forwarded-for")?.split(",")[0]?.trim(),
+          fbp: clean(body.fbp),
+          fbc: clean(body.fbc),
+        })
+        console.info("owner listing meta delivery", { lead_id: ownerLeadId, event_id: eventId, ok: meta.ok, skipped: meta.skipped })
+      } catch {
+        console.error("owner listing meta delivery failed", { lead_id: ownerLeadId, event_id: eventId })
+      }
+    }
+
     // =========================================================
     // 9. RESPONSE
     // =========================================================
@@ -518,6 +557,8 @@ export async function POST(
 
       owner_lead_id:
         ownerLeadId,
+
+      ...(meta ? { meta: { ok: meta.ok, skipped: meta.skipped } } : {}),
 
       received:
         validMedia.length,

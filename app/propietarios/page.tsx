@@ -856,8 +856,10 @@ export default function PropietariosPage() {
         ) || ""
       ).trim()
 
+    const ownerAttribution = getOwnerAttribution()
     const payload = {
-      ...getOwnerAttribution(),
+      ...ownerAttribution,
+      defer_owner_meta_lead: true,
       full_name:
         fullName,
 
@@ -1029,6 +1031,10 @@ export default function PropietariosPage() {
 
                 dispatch_matches:
                   false,
+                meta_owner_lead_deferred: data.meta_owner_lead_deferred === true,
+                event_source_url: ownerAttribution.event_source_url,
+                fbp: ownerAttribution.fbp,
+                fbc: ownerAttribution.fbc,
               }),
           }
         )
