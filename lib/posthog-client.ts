@@ -151,8 +151,8 @@ function withPostHogReady(
     }
   }
 
-  if (attempt < 40) {
-    window.setTimeout(() => withPostHogReady(action, attempt + 1), 250)
+  if (attempt < 120) {
+    window.setTimeout(() => withPostHogReady(action, attempt + 1), 500)
   }
 }
 
