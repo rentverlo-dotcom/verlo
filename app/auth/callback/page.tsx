@@ -184,40 +184,51 @@ export default function AuthCallbackPage() {
       let cancelled =
         false
 
+      // A Supabase magic link can return an implicit token pair in the
+      // fragment or a PKCE code in the query. Safari and in-app browsers can
+      // finish the server-side /verify redirect before auth-js has persisted
+      // the session. Recover the returned session explicitly and verify it.
       async function getSessionWithRetry() {
-        for (
-          let attempt = 0;
-          attempt < 6;
-          attempt += 1
-        ) {
-          const {
-            data,
-            error,
-          } =
-            await supabase
-              .auth
-              .getSession()
+        const search = new URLSearchParams(window.location.search)
+        const fragment = new URLSearchParams(window.location.hash.replace(/^#/, ""))
 
-          if (
-            error
-          ) {
-            console.error(
-              "auth callback getSession error:",
-              error
-            )
+        const accessToken = fragment.get("access_token")
+        const refreshToken = fragment.get("refresh_token")
+        const code = search.get("code")
+
+        if (accessToken && refreshToken) {
+          const { error } = await supabase.auth.setSession({
+            access_token: accessToken,
+            refresh_token: refreshToken,
+          })
+          if (error) console.error("auth callback session recovery:", error.message)
+        } else if (code) {
+          // When the auth client has already exchanged the code, getSession
+          // below will return the session; avoid exchanging twice.
+          const existing = await supabase.auth.getSession()
+          if (!existing.data.session) {
+            const { error } = await supabase.auth.exchangeCodeForSession(code)
+            if (error) console.error("auth callback code exchange:", error.message)
           }
-
-          if (
-            data.session
-          ) {
-            return data.session
-          }
-
-          await wait(
-            350
-          )
         }
 
+        for (let attempt = 0; attempt < 25; attempt += 1) {
+          if (cancelled) return null
+
+          const { data, error } = await supabase.auth.getSession()
+          if (data.session) {
+            // Confirm that the token belongs to a real, active Auth user.
+            const verified = await supabase.auth.getUser()
+            if (!verified.error && verified.data.user?.id === data.session.user.id) {
+              if (window.location.hash || window.location.search) {
+                window.history.replaceState(null, "", "/auth/callback")
+              }
+              return data.session
+            }
+          }
+          if (error) console.error("auth callback getSession error:", error.message)
+          await wait(400)
+        }
         return null
       }
 
@@ -240,7 +251,7 @@ export default function AuthCallbackPage() {
             )
 
             setMessage(
-              "No pudimos confirmar tu acceso. Probá abrir nuevamente el enlace que recibiste por email."
+              "El enlace fue abierto, pero no pudimos conservar tu sesión en este navegador. Usá el botón de reingreso o contactá a soporte."
             )
 
             return
@@ -478,7 +489,7 @@ export default function AuthCallbackPage() {
           )
 
           setMessage(
-            "No pudimos completar tu acceso. Probá nuevamente desde el enlace del email."
+            "Hubo un problema al completar el acceso. Probá reingresar desde el mismo navegador o contactá a soporte."
           )
         }
       }
