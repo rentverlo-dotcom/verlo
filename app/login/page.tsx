@@ -647,56 +647,22 @@ export default function LoginPage() {
         next
       )
 
-      const redirectTo =
-        `${window.location.origin}/auth/callback`
+      const response = await fetch("/api/auth/request-registered-access", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({email: email.trim().toLowerCase()}),
+      })
 
-      const {
-        error:
-          authError,
-      } =
-        await supabase
-          .auth
-          .signInWithOtp({
-            email:
-              email
-                .trim()
-                .toLowerCase(),
+      const payload = await response.json().catch(() => ({}))
 
-            options: {
-              /*
-               * Login normal:
-               * NO creamos usuarios nuevos acá.
-               *
-               * El alta real ocurre desde el
-               * formulario + /success.
-               */
-              // Only the pre-registered Signatura E2E tester may
-              // complete first-time Supabase Auth signup in isolated QA.
-              // Production and all other addresses keep signup disabled.
-              shouldCreateUser:
-                window.location.hostname ===
-                  "verlopunto0-git-feature-signatu-009bb9-verlos-projects-b9e9c595.vercel.app" &&
-                email.trim().toLowerCase() ===
-                  "juanmanueloddone74@gmail.com",
-
-              emailRedirectTo:
-                redirectTo,
-            },
-          })
-
-      if (
-        authError
-      ) {
-        console.error(
-          "login magic link error:",
-          authError
-        )
-
-        throw authError
+      if (!response.ok) {
+        const failure = new Error(payload.error || "No pudimos enviar el acceso") as Error & {status?: number}
+        failure.status = response.status
+        throw failure
       }
 
       setInfo(
-        "Te enviamos un enlace seguro por email. Abrilo para entrar a Mi Verlo. Si no lo ves, revisá Spam o Correo no deseado."
+        "Si tu email está registrado en VERLO, recibirás un enlace seguro. Revisá también Spam o Correo no deseado."
       )
     } catch (
       error
@@ -712,7 +678,7 @@ export default function LoginPage() {
         authError?.code === "over_request_rate_limit"
       setError(
         limited
-          ? "Supabase alcanzó el límite de correos de prueba. No es un problema con tu cuenta. Evitá pedir más enlaces hasta que se restablezca el cupo."
+          ? "Alcanzamos el límite temporal de correos. No solicites más enlaces por ahora."
           : "No pudimos enviar el acceso. Revisá tu email o intentá nuevamente más tarde."
       )
     } finally {
