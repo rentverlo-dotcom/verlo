@@ -153,48 +153,13 @@ export async function POST(
     // 2. LEER IDENTIDAD DEL MAGIC LINK
     // =========================================================
 
-    const metadata =
-      user.user_metadata ||
-      {}
-
-    const leadId =
-      clean(
-        metadata.lead_id
-      )
-
-    const source =
-      clean(
-        metadata.source
-      )
-
-    if (
-      source !==
-      "lead_activation"
-    ) {
-      return NextResponse.json(
-        {
-          ok: false,
-          error:
-            "Invalid activation source",
-        },
-        {
-          status: 403,
-        }
-      )
+    // The verified Auth email, not mutable or outdated activation metadata,
+    // determines which registered leads this person can link.
+    const authEmail = clean(user.email).toLowerCase()
+    if (!authEmail || !user.email_confirmed_at) {
+      return NextResponse.json({ ok: false, error: "Email not verified" }, { status: 403 })
     }
-
-    if (!leadId) {
-      return NextResponse.json(
-        {
-          ok: false,
-          error:
-            "Missing lead identity",
-        },
-        {
-          status: 409,
-        }
-      )
-    }
+    const preferredLeadId = clean(user.user_metadata?.lead_id)
 
     // =========================================================
     // 3. CLIENTE ADMIN
@@ -219,81 +184,20 @@ export async function POST(
     // 4. BUSCAR LEAD ORIGINAL
     // =========================================================
 
-    const {
-      data:
-        lead,
+    const { data: leadRows, error: leadError } = await supabaseAdmin
+      .from("lead_intake")
+      .select("id,full_name,email,phone,phone_normalized,role,intent")
+      .ilike("email", authEmail.replace(/[\\%_]/g, ch => `\\${ch}`))
+      .order("created_at", { ascending: false })
 
-      error:
-        leadError,
-    } =
-      await supabaseAdmin
-        .from(
-          "lead_intake"
-        )
-        .select(`
-          id,
-          full_name,
-          email,
-          phone,
-          phone_normalized,
-          role,
-          intent
-        `)
-        .eq(
-          "id",
-          leadId
-        )
-        .single()
-
-    if (
-      leadError ||
-      !lead
-    ) {
-      return NextResponse.json(
-        {
-          ok: false,
-          error:
-            "Lead not found",
-        },
-        {
-          status: 404,
-        }
-      )
+    if (leadError) throw new Error(leadError.message)
+    const leads = (leadRows || []).filter(item => clean(item.email).toLowerCase() === authEmail)
+    const lead = leads.find(item => item.id === preferredLeadId) || leads[0]
+    if (!lead) {
+      return NextResponse.json({ ok: false, error: "Lead not found" }, { status: 404 })
     }
-
-    // =========================================================
-    // 5. VERIFICAR QUE EL EMAIL AUTENTICADO SEA EL DEL LEAD
-    // =========================================================
-
-    const authEmail =
-      clean(
-        user.email
-      )
-        .toLowerCase()
-
-    const leadEmail =
-      clean(
-        lead.email
-      )
-        .toLowerCase()
-
-    if (
-      !authEmail ||
-      !leadEmail ||
-      authEmail !==
-        leadEmail
-    ) {
-      return NextResponse.json(
-        {
-          ok: false,
-          error:
-            "Authenticated email does not match lead email",
-        },
-        {
-          status: 403,
-        }
-      )
-    }
+    const leadId = lead.id
+    const leadEmail = authEmail
 
     // =========================================================
     // 6. EVITAR QUE OTRO AUTH USER TOME ESTE LEAD
