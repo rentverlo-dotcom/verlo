@@ -7,6 +7,8 @@ import {
   useState,
 } from "react"
 import VerloBrand from "@/components/VerloBrand"
+import IntakePushActions from "@/components/IntakePushActions"
+import { beginIntakePushPermission, finishIntakePushActivation } from "@/lib/push-intake-client"
 import ArgentinaLocationSelector from "@/components/ArgentinaLocationSelector"
 
 type UploadedOwnerMedia = {
@@ -933,6 +935,8 @@ export default function PropietariosPage() {
       },
     }
 
+    const pushPermission = beginIntakePushPermission((event.nativeEvent as SubmitEvent).submitter)
+
     try {
       const res =
         await fetch(
@@ -1052,10 +1056,12 @@ export default function PropietariosPage() {
       }
 
 
+      await finishIntakePushActivation(pushPermission, ownerLeadId, "owner")
+
       window.location.href =
         `/success?role=owner&lead=${encodeURIComponent(
           ownerLeadId
-        )}&intent=owner_new_listing`
+        )}&intent=owner_new_listing&push=form`
     } catch (
       error
     ) {
@@ -1732,19 +1738,11 @@ export default function PropietariosPage() {
               ) : null}
             </div>
 
-            <button
-              type="submit"
-              disabled={
-                status ===
-                "loading"
-              }
-            >
-              {status ===
-              "loading"
-                ? uploadProgress ||
-                  "Guardando..."
-                : "Ver si mi propiedad matchea"}
-            </button>
+            <IntakePushActions
+              action="Ver si mi propiedad matchea"
+              loading={status === "loading"}
+              loadingLabel={uploadProgress || "Guardando..."}
+            />
 
             {message ? (
               <p

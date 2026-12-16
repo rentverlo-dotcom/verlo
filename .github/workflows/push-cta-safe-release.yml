@@ -3,7 +3,14 @@ on:
   push:
     branches:
       - fix/verlobrand-push-cta-20261130
+      - fix/intake-push-optin-20261216
     paths:
+      - 'lib/push-intake-client.ts'
+      - 'components/IntakePushActions.tsx'
+      - 'app/permanentes/page.tsx'
+      - 'app/propietarios/page.tsx'
+      - 'app/success/page.tsx'
+      - 'tests/intake-push-optin.spec.ts'
       - 'components/PushNotificationCTA.tsx'
       - 'components/PushNotificationCTA.module.css'
       - 'components/PushSubscribeButton.tsx'
@@ -33,4 +40,4 @@ jobs:
           cache: npm
       - run: npm ci
       - name: Local-only CTA regression
-        run: npx playwright test tests/push-cta-release.spec.ts --reporter=line
+        run: npx playwright test tests/push-cta-release.spec.ts tests/intake-push-optin.spec.ts tests/qa/push-welcome-and-owner-nextstep.spec.ts --reporter=line
