@@ -154,9 +154,15 @@ async function wait(
 // Only permit returning to the existing authorized partner panel.
 function verifiedLoginDestination() {
   const key = "verlo_post_login_next"
-  const stored = window.localStorage.getItem(key)
-  window.localStorage.removeItem(key)
-  return stored === "/powermarket" ? "/powermarket" : "/mi-verlo"
+  try {
+    const stored = window.localStorage.getItem(key)
+    window.localStorage.removeItem(key)
+    return stored === "/powermarket" ? "/powermarket" : "/mi-verlo"
+  } catch {
+    // Private/in-app browsers may disable storage. The default destination
+    // must never depend on writing or reading a client-side preference.
+    return "/mi-verlo"
+  }
 }
 
 export default function AuthCallbackPage() {
@@ -196,19 +202,19 @@ export default function AuthCallbackPage() {
         const refreshToken = fragment.get("refresh_token")
         const code = search.get("code")
 
-        if (accessToken && refreshToken) {
-          const { error } = await supabase.auth.setSession({
-            access_token: accessToken,
-            refresh_token: refreshToken,
-          })
-          if (error) console.error("auth callback session recovery:", error.message)
-        } else if (code) {
-          // When the auth client has already exchanged the code, getSession
-          // below will return the session; avoid exchanging twice.
-          const existing = await supabase.auth.getSession()
-          if (!existing.data.session) {
+        // getSession waits for the SDK's initialization. Reuse a session
+        // it already recovered instead of replaying a one-time refresh token.
+        const existing = await supabase.auth.getSession()
+        if (!existing.data.session) {
+          if (accessToken && refreshToken) {
+            const { error } = await supabase.auth.setSession({
+              access_token: accessToken,
+              refresh_token: refreshToken,
+            })
+            if (error) console.error("auth callback session recovery:", error.code || error.message)
+          } else if (code) {
             const { error } = await supabase.auth.exchangeCodeForSession(code)
-            if (error) console.error("auth callback code exchange:", error.message)
+            if (error) console.error("auth callback code exchange:", error.code || error.message)
           }
         }
 
@@ -251,7 +257,7 @@ export default function AuthCallbackPage() {
             )
 
             setMessage(
-              "El enlace fue abierto, pero no pudimos conservar tu sesión en este navegador. Usá el botón de reingreso o contactá a soporte."
+              "No pudimos conservar tu sesión o el enlace ya no es válido. Pedí un enlace nuevo y abrí únicamente el último correo recibido."
             )
 
             return
@@ -302,6 +308,13 @@ export default function AuthCallbackPage() {
                 .catch(
                   () => ({})
                 )
+
+            // A historical metadata source can remain on an account that
+            // no longer has a lead; let Mi VERLO resolve guarantor access.
+            if (response.status === 404) {
+              if (!cancelled) router.replace(verifiedLoginDestination())
+              return
+            }
 
             if (
               !response.ok ||
@@ -548,9 +561,9 @@ export default function AuthCallbackPage() {
           "error" && (
           <a
             className="auth-button"
-            href="/"
+            href="/login?next=%2Fmi-verlo"
           >
-            Volver a Verlo
+            Solicitar un nuevo enlace
           </a>
         )}
       </section>

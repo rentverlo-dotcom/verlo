@@ -2468,7 +2468,7 @@ export default function MiVerloPage() {
               .auth
               .getSession()
 
-          const session =
+          let session =
             sessionData.session
 
           if (!session) {
@@ -2479,7 +2479,7 @@ export default function MiVerloPage() {
             return
           }
 
-          const response =
+          let response =
             await fetch(
               "/api/mi-verlo",
               {
@@ -2496,15 +2496,23 @@ export default function MiVerloPage() {
               }
             )
 
-          if (
-            response.status ===
-            401
-          ) {
-            router.replace(
-              "/login?next=%2Fmi-verlo"
-            )
-
-            return
+          if (response.status === 401) {
+            // A stale session must not bounce forever between Login and
+            // Mi VERLO. Try a refresh once, then clear only this browser.
+            const refreshed = await supabase.auth.refreshSession()
+            if (refreshed.data.session && !refreshed.error) {
+              session = refreshed.data.session
+              response = await fetch("/api/mi-verlo", {
+                method: "GET",
+                headers: { Authorization: `Bearer ${session.access_token}` },
+                cache: "no-store",
+              })
+            }
+            if (response.status === 401) {
+              await supabase.auth.signOut({ scope: "local" })
+              router.replace("/login?next=%2Fmi-verlo")
+              return
+            }
           }
 
           const result =

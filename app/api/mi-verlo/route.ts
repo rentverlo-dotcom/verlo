@@ -609,7 +609,7 @@ export async function GET(
     // The authenticated, verified email is the identity for traditional leads.
     // Legacy users may have auth.users but no user_profiles record.
     const identityEmail = clean(user.email).toLowerCase()
-    if (!identityEmail) {
+    if (!identityEmail || !user.email_confirmed_at) {
       return NextResponse.json(
         { ok: false, error: "La cuenta no tiene un email verificado." },
         { status: 403 }
@@ -661,7 +661,7 @@ export async function GET(
         `)
         .ilike(
           "email",
-          identityEmail
+          identityEmail.replace(/[\\%_]/g, ch => `\\${ch}`)
         )
         .order(
           "created_at",
@@ -679,8 +679,10 @@ export async function GET(
       )
     }
 
-    const leads =
-      leadRows || []
+    // ILIKE is a pattern search; never authorize wildcard matches.
+    const leads = (leadRows || []).filter(
+      item => clean(item.email).toLowerCase() === identityEmail
+    )
 
     const lead =
       leads.find(

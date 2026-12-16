@@ -18,6 +18,16 @@ import VerloBrand from "@/components/VerloBrand"
 const POST_LOGIN_NEXT_KEY =
   "verlo_post_login_next"
 
+function storedLoginNext() {
+  try { return window.localStorage.getItem(POST_LOGIN_NEXT_KEY) } catch { return null }
+}
+function clearLoginNext() {
+  try { window.localStorage.removeItem(POST_LOGIN_NEXT_KEY) } catch { /* optional browser storage */ }
+}
+function saveLoginNext(next: string) {
+  try { window.localStorage.setItem(POST_LOGIN_NEXT_KEY, next) } catch { /* optional browser storage */ }
+}
+
 function safeNext(
   value: string | null
 ) {
@@ -537,72 +547,41 @@ export default function LoginPage() {
           params.get(
             "next"
           ) ||
-            window.localStorage.getItem(
-              POST_LOGIN_NEXT_KEY
-            )
+            storedLoginNext()
         )
       }
 
+      let cancelled = false
+      let checking = false
       async function redirectIfLoggedIn() {
-        const {
-          data,
-        } =
-          await supabase
-            .auth
-            .getSession()
-
-        if (
-          !data.session
-        ) {
-          return
+        if (cancelled || checking) return
+        checking = true
+        try {
+          const { data } = await supabase.auth.getSession()
+          if (!data.session || cancelled) return
+          const verified = await supabase.auth.getUser()
+          if (cancelled || verified.error || !verified.data.user) return
+          const next = getNext()
+          clearLoginNext()
+          router.replace(next)
+        } catch {
+          // A cached session is not proof of a valid login. Keep the form usable.
+        } finally {
+          checking = false
         }
-
-        const next =
-          getNext()
-
-        window.localStorage.removeItem(
-          POST_LOGIN_NEXT_KEY
-        )
-
-        router.replace(
-          next
-        )
       }
 
-      redirectIfLoggedIn()
+      void redirectIfLoggedIn()
 
-      const {
-        data: {
-          subscription,
-        },
-      } =
-        supabase
-          .auth
-          .onAuthStateChange(
-            (
-              _event,
-              session
-            ) => {
-              if (
-                !session
-              ) {
-                return
-              }
-
-              const next =
-                getNext()
-
-              window.localStorage.removeItem(
-                POST_LOGIN_NEXT_KEY
-              )
-
-              router.replace(
-                next
-              )
-            }
-          )
+      const { data: { subscription } } = supabase.auth.onAuthStateChange(
+        (_event, session) => {
+          // Defer auth calls outside the SDK's auth-state callback lock.
+          if (session) window.setTimeout(() => { void redirectIfLoggedIn() }, 0)
+        }
+      )
 
       return () => {
+        cancelled = true
         subscription.unsubscribe()
       }
     },
@@ -642,10 +621,7 @@ export default function LoginPage() {
           )
         )
 
-      window.localStorage.setItem(
-        POST_LOGIN_NEXT_KEY,
-        next
-      )
+      saveLoginNext(next)
 
       const response = await fetch("/api/auth/request-registered-access", {
         method: "POST",
