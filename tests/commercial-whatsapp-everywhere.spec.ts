@@ -1,7 +1,9 @@
 import {test,expect} from '@playwright/test'
 
+test.use({serviceWorkers:'block'})
+
 test('commercial WhatsApp records from all tabs, shares one ledger, never sends on opening',async({page,baseURL})=>{
-  if(!baseURL||!/^http:\/\/127\.0\.0\.1:3017$/.test(baseURL))throw new Error('This test runs only on the isolated local server')
+  test.skip(baseURL!=='http://127.0.0.1:3017','Only run on isolated local server')
   const matchId='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
   const now='2026-12-17T14:00:00Z'
   const common={zone:'Olivos',first:now,recentFirst:now,forms:1,stage:'Con match',matchCount:1,application:'Sin solicitud registrada',hasApplication:false,applicationStatus:null,applicationApprovedTotal:null,applicationDecidedAt:null,photos:0,emailAcceptedAt:null,legacySentAt:null,emailFailedAt:null,pushActive:0,pushAccepted:null,delivered:null,displayed:null,clicked:null,opened:null,last:now,next:'Revisar coincidencia',matchIds:[matchId]}
