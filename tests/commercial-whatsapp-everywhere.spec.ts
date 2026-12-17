@@ -64,7 +64,7 @@ test('commercial WhatsApp records from all tabs, shares one ledger, never sends 
   }
   await page.getByRole('button',{name:'WhatsApp manual',exact:true}).click()
   await page.getByRole('button',{name:'Todos',exact:true}).click()
-  await expect(page.getByRole('row').filter({hasText:'QA Tenant'}).getByText('WhatsApp enviado',{exact:true})).toBeVisible()
-  await expect(page.getByRole('row').filter({hasText:'QA Owner'}).getByText('Seguimiento pendiente',{exact:true})).toBeVisible()
+  await expect(page.getByRole('row').filter({hasText:'QA Tenant'}).getByRole('cell').nth(2)).toContainText('WhatsApp enviado')
+  await expect(page.getByRole('row').filter({hasText:'QA Owner'}).getByRole('cell').nth(2)).toContainText('Seguimiento pendiente')
   expect(posts).toHaveLength(2)
 })
