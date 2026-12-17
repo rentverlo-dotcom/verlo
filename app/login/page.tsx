@@ -14,6 +14,7 @@ import {
 } from "@/lib/supabase/client"
 
 import VerloBrand from "@/components/VerloBrand"
+import { isPowerMarketPartnerEmail, isPowerMarketPartnerIdentity } from "@/lib/powermarket/login-destination"
 
 const POST_LOGIN_NEXT_KEY =
   "verlo_post_login_next"
@@ -561,7 +562,7 @@ export default function LoginPage() {
           if (!data.session || cancelled) return
           const verified = await supabase.auth.getUser()
           if (cancelled || verified.error || !verified.data.user) return
-          const next = getNext()
+          const next = isPowerMarketPartnerIdentity(verified.data.user) ? "/powermarket" : getNext()
           clearLoginNext()
           router.replace(next)
         } catch {
@@ -623,7 +624,8 @@ export default function LoginPage() {
 
       saveLoginNext(next)
 
-      const response = await fetch("/api/auth/request-registered-access", {
+      const partnerAccess = isPowerMarketPartnerEmail(email)
+      const response = await fetch(partnerAccess ? "/api/powermarket/access" : "/api/auth/request-registered-access", {
         method: "POST",
         headers: {"Content-Type": "application/json"},
         body: JSON.stringify({email: email.trim().toLowerCase()}),
@@ -631,14 +633,16 @@ export default function LoginPage() {
 
       const payload = await response.json().catch(() => ({}))
 
-      if (!response.ok) {
+      if (!response.ok || (partnerAccess && payload.sent !== true)) {
         const failure = new Error(payload.error || "No pudimos enviar el acceso") as Error & {status?: number}
         failure.status = response.status
         throw failure
       }
 
       setInfo(
-        "Si tu email está registrado en VERLO, recibirás un enlace seguro. Revisá también Spam o Correo no deseado."
+        partnerAccess
+          ? "Enviamos un acceso nuevo al panel PowerMarket. Abrí únicamente el último correo recibido."
+          : "Si tu email está registrado en VERLO, recibirás un enlace seguro. Revisá también Spam o Correo no deseado."
       )
     } catch (
       error

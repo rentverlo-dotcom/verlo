@@ -92,10 +92,14 @@ export default function PowerMarketDashboard(){
       setNotice("Tu correo fue verificado. Accediendo al panel...")
     }
     await refresh()
-  })()
+  })().catch(() => {
+    setError("No pudimos comprobar tu sesión. Solicitá un acceso nuevo.")
+    setItems([]);setLogged(false);setLoading(false)
+  })
  },[])
  function select(item:Application){if(uiBusy)return;trackPostHog("powermarket_application_opened",{area:"powermarket",role:"partner",status:item.status});setSelected(item.id);setActionFeedback(null);setDocs(null);setReviews(null);setQuotes(null);setPolicies(null);setCertificateFiles({});setNote("");setAmount(String(item.approved_max_total_ars??""));void runUiAction("reviews",async()=>{const total=await loadReviews(item.id);return total?total+" contrato(s) disponible(s).":"Todavía no hay un contrato generado para esta solicitud."})}
  async function requestVerloAccess(){
+  if(busy)return
   setError("");setNotice("")
   const address=email.trim().toLowerCase()
   const qa=process.env.NEXT_PUBLIC_SUPABASE_URL==="https://anptswspguyotnasoacq.supabase.co"
@@ -113,20 +117,17 @@ export default function PowerMarketDashboard(){
       const body=await response.json().catch(()=>({}))
       if(!response.ok){setError(body.error||"No pudimos enviar el acceso");return}
     }else{
-      // Never reuse a regular VERLO user's session for partner access.
-      const {error:logoutError}=await supabase.auth.signOut()
-      if(logoutError)throw logoutError
-      window.localStorage.setItem("verlo_post_login_next","/powermarket")
-      const {error:authError}=await supabase.auth.signInWithOtp({
-        email:address,
-        options:{
-          shouldCreateUser:address==="mpagoto@pmb.com.ar",
-          emailRedirectTo:window.location.origin+"/auth/callback",
-        },
+      // A stale/missing session must never block requesting a fresh link.
+      // Storage is only a convenience for VERLO's dual-role operator.
+      try { window.localStorage.setItem("verlo_post_login_next","/powermarket") } catch {}
+      const response=await fetch("/api/powermarket/access",{
+        method:"POST",headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({email:address}),cache:"no-store",
       })
-      if(authError)throw authError
+      const body=await response.json().catch(()=>({}))
+      if(!response.ok || body.sent!==true){setError(body.error||"No pudimos enviar el acceso");return}
     }
-    setNotice("Te enviamos un enlace de acceso. Abrí el correo para entrar al panel.")
+    setNotice("Te enviamos un enlace nuevo. Abrí únicamente el último correo recibido para entrar al panel. Revisá también Spam.")
     setActionFeedback({kind:"success",message:"Enlace de acceso solicitado. Revisá tu email."})
   }catch(error){
     console.error("PowerMarket access request failed",error)
