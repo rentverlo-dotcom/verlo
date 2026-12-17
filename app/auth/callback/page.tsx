@@ -14,6 +14,7 @@ import {
 } from "@/lib/supabase/client"
 
 import VerloBrand from "@/components/VerloBrand"
+import { isPowerMarketPartnerIdentity } from "@/lib/powermarket/login-destination"
 
 const styles = `
   .auth-root {
@@ -225,11 +226,11 @@ export default function AuthCallbackPage() {
           if (data.session) {
             // Confirm that the token belongs to a real, active Auth user.
             const verified = await supabase.auth.getUser()
-            if (!verified.error && verified.data.user?.id === data.session.user.id) {
+            if (!verified.error && verified.data.user && verified.data.user.id === data.session.user.id) {
               if (window.location.hash || window.location.search) {
                 window.history.replaceState(null, "", "/auth/callback")
               }
-              return data.session
+              return { ...data.session, user: verified.data.user }
             }
           }
           if (error) console.error("auth callback getSession error:", error.message)
@@ -260,6 +261,15 @@ export default function AuthCallbackPage() {
               "No pudimos conservar tu sesión o el enlace ya no es válido. Pedí un enlace nuevo y abrí únicamente el último correo recibido."
             )
 
+            return
+          }
+
+          // Maxi is a dedicated, verified PowerMarket operator. A magic link
+          // opened in another browser must never send him to Mi VERLO.
+          // Authorization is still enforced by the PowerMarket APIs.
+          if (isPowerMarketPartnerIdentity(session.user)) {
+            try { window.localStorage.removeItem("verlo_post_login_next") } catch {}
+            router.replace("/powermarket")
             return
           }
 
