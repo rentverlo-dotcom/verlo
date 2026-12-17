@@ -1,0 +1,39 @@
+name: Commercial WhatsApp regression
+on:
+  push:
+    branches: [fix/commercial-whatsapp-everywhere-20261217]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  commercial:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      NEXT_PUBLIC_SUPABASE_URL: https://mock.supabase.co
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: mock-key
+      PLAYWRIGHT_BASE_URL: http://127.0.0.1:3017
+      VERLO_EMAIL_DISPATCH_ENABLED: "false"
+      VERLO_ZEPTO_EMAIL_LIVE: "false"
+      POWERMARKET_PUSH_LIVE_ENABLED: "false"
+      TEMPORARY_NOTIFICATION_DELIVERY_ENABLED: "false"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+      - run: npm ci
+      - run: npx tsc --noEmit
+      - run: node --test tests/commercial-followup.test.ts
+      - run: npx playwright install --with-deps chromium
+      - name: Exercise actual dashboard with synthetic data and mocked network
+        run: |
+          npm run dev -- --hostname 127.0.0.1 --port 3017 >/tmp/verlo-commercial.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for i in $(seq 1 60); do
+            if curl -fsS --max-time 5 http://127.0.0.1:3017/control/seguimiento >/dev/null; then break; fi
+            sleep 2
+          done
+          npx playwright test tests/commercial-whatsapp-everywhere.spec.ts --reporter=line
