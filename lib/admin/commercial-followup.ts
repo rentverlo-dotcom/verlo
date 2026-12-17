@@ -5,7 +5,7 @@ export const isTest = (v: unknown) => knownTests.has(norm(v)) || /@example\.(com
 const testLeadIds = new Set(['f19efcd0-3f34-4a29-b24f-00c2534eb365','438fca2c-742f-4844-abcb-6f8d55459b9f'])
 export const isCommercialLead = (lead: {email?:unknown;id?:string}) => !isTest(lead.email) && !testLeadIds.has(lead.id??'')
 export function canAccessCommercial(user: {email?:string|null;email_confirmed_at?:string|null}|null|undefined, configured='') {
-  const allowed=new Set(['juanoddone29@gmail.com','juanmanueloddone74@gmail.com',...configured.split(',').map(norm).filter(Boolean)])
+  const allowed=new Set(['juanoddone29@gmail.com','juanmanueloddone74@gmail.com','aedevincenzi@gmail.com',...configured.split(',').map(norm).filter(Boolean)])
   return Boolean(user?.email_confirmed_at && allowed.has(norm(user.email)))
 }
 type R = Record<string, any>
