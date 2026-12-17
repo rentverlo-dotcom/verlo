@@ -8,6 +8,8 @@ import {
   useState,
 } from "react"
 import VerloBrand from "@/components/VerloBrand"
+import IntakePushActions from "@/components/IntakePushActions"
+import { beginIntakePushPermission, finishIntakePushActivation } from "@/lib/push-intake-client"
 import ArgentinaLocationSelector from "@/components/ArgentinaLocationSelector"
 import {
   identifyPostHog,
@@ -2795,6 +2797,8 @@ export default function PageDePrueba() {
       },
     }
 
+    const pushPermission = beginIntakePushPermission((e.nativeEvent as SubmitEvent).submitter)
+
     try {
       const res =
         await fetch(
@@ -2986,6 +2990,8 @@ export default function PageDePrueba() {
         }
       )
 
+      await finishIntakePushActivation(pushPermission, leadId, payload.role)
+
       form.reset()
 
       if (
@@ -3012,6 +3018,7 @@ export default function PageDePrueba() {
 
             intent:
               payload.intent,
+            push: "form",
           })
 
         if (payload.role === "tenant" && payload.request_caucion && data?.caucion_access_token) {
@@ -4633,36 +4640,6 @@ export default function PageDePrueba() {
                 </>
               )}
 
-              <div
-                role="note"
-                style={{
-                  padding: "18px 20px",
-                  borderRadius: 18,
-                  background: "#fff4e8",
-                  border: "1px solid #e7c776",
-                  color: "#241b18",
-                  lineHeight: 1.5,
-                  display: "grid",
-                  gap: 8,
-                }}
-              >
-                <strong style={{ fontSize: 16 }}>
-                  ¡IMPORTANTE! NO TE PIERDAS TUS COINCIDENCIAS
-                </strong>
-                <span>
-                  En VERLO pueden aparecer oportunidades en cualquier momento.
-                </span>
-                <span>
-                  <strong>📩 Revisá siempre tu email</strong>, incluida la carpeta Spam.
-                </span>
-                <span>
-                  <strong>🔔 Activá las notificaciones</strong> al terminar el formulario, si tu dispositivo lo permite.
-                </span>
-                <span>
-                  Si no ves nuestros avisos, podés perder muchas oportunidaddes de alquiler.
-                </span>
-              </div>
-
               {error && (
                 <p className="error">
                   {error}
@@ -4675,17 +4652,12 @@ export default function PageDePrueba() {
                 </p>
               )}
 
-              <button
-                className="submit"
-                type="submit"
-                disabled={
-                  loading
-                }
-              >
-                {
-                  submitLabel
-                }
-              </button>
+              <IntakePushActions
+                action={path === "owner" ? "Publicar mi propiedad" : path === "renewal" ? "Solicitar renovación" : "Cargar mi búsqueda"}
+                loading={loading}
+                loadingLabel={submitLabel}
+                renewal={path === "renewal"}
+              />
             </form>
           </div>
         </div>

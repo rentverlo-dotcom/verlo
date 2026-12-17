@@ -821,6 +821,9 @@ function SuccessPageContent() {
       "lead"
     ) || ""
 
+  const renewal = searchParams.get("intent") === "contract_renewal"
+  const submittedWithPushChoice = searchParams.get("push") === "form"
+
   const role: Role =
     rawRole ===
     "owner"
@@ -1169,6 +1172,7 @@ function SuccessPageContent() {
   }
 
   const statusCopy =
+    renewal ? "Tu solicitud de renovación ya quedó guardada." :
     role ===
     "owner"
       ? "Tu propiedad ya quedó cargada."
@@ -1212,9 +1216,7 @@ function SuccessPageContent() {
                 </h1>
 
                 <p className="success-copy">
-                  {deviceChecked && isIos
-                    ? "¡Importante! Revisá tu email, incluida la carpeta Spam. Ahí recibirás los avisos sobre tus coincidencias y novedades."
-                    : "¡Importante! Revisá tu email (también Spam) y activá las notificaciones para no perderte coincidencias."}
+                  Revisá tu email, incluida la carpeta Spam, para no perderte ninguna novedad.
                 </p>
 
                 <p className="success-status">
@@ -1229,7 +1231,7 @@ function SuccessPageContent() {
 
               <div className="actions">
 
-                {deviceChecked && isIos && (
+                {deviceChecked && isIos && !installed && (
                   <article className="action-card notifications">
                     <div className="action-top">
                       <div className="action-icon">
@@ -1246,7 +1248,7 @@ function SuccessPageContent() {
                   </article>
                 )}
 
-                {deviceChecked && !isIos && (
+                {deviceChecked && (!isIos || installed) && (
                   <article className="action-card notifications">
   
                     <div className="action-top">
@@ -1257,11 +1259,11 @@ function SuccessPageContent() {
   
                       <div className="action-content">
                         <h2>
-                          ACTIVÁ LAS NOTIFICACIONES
+                          NOTIFICACIONES
                         </h2>
   
                         <p>
-                          Te avisamos cuando aparezcan nuevos matches o tengas algo pendiente.
+                          {renewal ? "Recibí avisos sobre las novedades de tu renovación." : "Recibí avisos cuando aparezcan nuevos matches o tengas algo pendiente."}
                         </p>
                       </div>
   
@@ -1274,6 +1276,7 @@ function SuccessPageContent() {
                             leadId={
                               leadId
                             }
+                            repairOnMount={!submittedWithPushChoice}
                             role={
                               role
                             }
