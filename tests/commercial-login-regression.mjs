@@ -22,10 +22,10 @@ const cb=source('app/auth/callback/page.tsx');
 const begin=cb.indexOf('if (isPowerMarketPartnerIdentity(session.user))');
 const end=cb.indexOf('const source =',begin);
 assert(begin>=0&&end>begin);
-const branch=strip(cb.slice(begin,end));
+const branch=strip('(function(){'+cb.slice(begin,end)+'\nrouter.replace("UNCHANGED_NORMAL_FLOW")})()');
 function runCallback(user,stored,{blocked=false}={}){
  let next=null,cleared=false;
- vm.runInNewContext('(function(){'+branch+'\nrouter.replace("UNCHANGED_NORMAL_FLOW")})()',{
+ vm.runInNewContext(branch,{
     session:{user},...helpers,...partner,router:{replace(v){next=v}},
     window:{localStorage:{getItem(){if(blocked)throw Error('blocked');return stored},removeItem(){if(blocked)throw Error('blocked');cleared=true}}}
  });
