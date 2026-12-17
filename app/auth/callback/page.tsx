@@ -156,9 +156,8 @@ async function wait(
 function verifiedLoginDestination() {
   const key = "verlo_post_login_next"
   try {
-    const stored = window.localStorage.getItem(key)
     window.localStorage.removeItem(key)
-    return stored === "/powermarket" ? "/powermarket" : "/mi-verlo"
+    return "/mi-verlo"
   } catch {
     // Private/in-app browsers may disable storage. The default destination
     // must never depend on writing or reading a client-side preference.
@@ -267,6 +266,12 @@ export default function AuthCallbackPage() {
           // Maxi is a dedicated, verified PowerMarket operator. A magic link
           // opened in another browser must never send him to Mi VERLO.
           // Authorization is still enforced by the PowerMarket APIs.
+          const user = session.user
+          if (Boolean(user.email_confirmed_at && !user.is_anonymous && ["juanoddone29@gmail.com","juanmanueloddone74@gmail.com","aedevincenzi@gmail.com"].includes(user.email?.trim().toLowerCase() || ""))) {
+            try { window.localStorage.removeItem("verlo_post_login_next") } catch {}
+            router.replace("/control")
+            return
+          }
           if (isPowerMarketPartnerIdentity(session.user)) {
             try { window.localStorage.removeItem("verlo_post_login_next") } catch {}
             router.replace("/powermarket")
