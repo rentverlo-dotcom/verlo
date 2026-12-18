@@ -12,6 +12,9 @@ export async function POST(req:NextRequest){
   const rent=Number(body?.rent), expenses=Number(body?.expenses),income=Number(body?.income),months=Number(body?.months),coIncome=body?.coIncome==null||body?.coIncome===""?null:Number(body.coIncome)
   const employment=String(body?.employment||"")
   const hasCo=body?.hasCo===true
+  // Old cached forms remain accepted; the current form requires declared DNI.
+  const dni=typeof body?.dni==="string"?body.dni.trim():null
+  if(dni!==null&&!/^[0-9]{6,9}$/.test(dni))return NextResponse.json({error:"Ingresá un DNI de 6 a 9 dígitos"},{status:400})
   const cuitCuil=String(body?.cuitCuil||"").replace(/[^0-9]/g,"")
   const validateCuitCuil=(digits:string)=>{
     if(!/^[0-9]{11}$/.test(digits))return false
@@ -54,9 +57,9 @@ export async function POST(req:NextRequest){
     return NextResponse.json({ok:true,already_submitted:true,application_id:existing[0].id})
   }
   const {data,error}=await db.from("caucion_applications").insert({
-   tenant_lead_id:leadId,applicant_cuit_cuil:cuitCuil,requested_rent_ars:rent,estimated_expenses_ars:expenses,duration_months:months,monthly_income_ars:income,
+   tenant_lead_id:leadId,applicant_dni:dni,applicant_cuit_cuil:cuitCuil,requested_rent_ars:rent,estimated_expenses_ars:expenses,duration_months:months,monthly_income_ars:income,
    employment_type:employment,has_co_tenant:hasCo,co_tenant_income_ars:hasCo?coIncome:null,
-   status:"submitted",submitted_at:new Date().toISOString(),consent_at:new Date().toISOString(),consent_version:"powermarket-v1"
+   status:"submitted",initial_quote_required:true,submitted_at:new Date().toISOString(),consent_at:new Date().toISOString(),consent_version:"powermarket-v1"
   }).select("id").single()
   if(error?.code==="23505"){
    // A simultaneous submit may already have committed this tenant's request.

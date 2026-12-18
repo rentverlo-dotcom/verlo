@@ -6,8 +6,10 @@ import { createClient } from "@supabase/supabase-js"
 import VerloBrand from "@/components/VerloBrand"
 import SoloCaucionPanel from "@/components/solo-caucion/SoloCaucionPanel"
 import {trackPostHog} from "@/lib/posthog-client"
+import {initialQuoteEligible,initialQuoteLabel,initialQuoteState,initialQuoteMoney,type InitialQuote} from "@/lib/powermarket/initial-quote"
 
-type Application = {
+type Application = InitialQuote & {
+ partner_note?:string|null;updated_at:string;
  id:string;tenant_lead_id:string;status:string;requested_rent_ars:number;estimated_expenses_ars:number;monthly_income_ars:number;
  duration_months:number;employment_type:string;has_co_tenant:boolean;co_tenant_income_ars:number|null;
  approved_max_total_ars:number|null;approved_max_rent_ars:number|null;decision_expires_at:string|null;created_at:string;
@@ -45,12 +47,13 @@ export default function PowerMarketDashboard(){
  const actionLock=useRef(false)
  const uiBusy=busy||pendingAction!==null
  const [amount,setAmount]=useState(""),[note,setNote]=useState(""),[docs,setDocs]=useState<DocumentRow[]|null>(null)
+ const [initialPrice,setInitialPrice]=useState(""),[initialUntil,setInitialUntil]=useState("")
  const [reviews,setReviews]=useState<ContractReview[]|null>(null)
  const [quotes,setQuotes]=useState<QuoteRow[]|null>(null)
  const [policies,setPolicies]=useState<PolicyRow[]|null>(null)
  const [certificateFiles,setCertificateFiles]=useState<Record<string,File|null>>({})
  const current=items.find(item=>item.id===selected)||null
- const visible=useMemo(()=>items.filter(item=>(filter==="all"||item.status===filter)&&(!search||[item.tenant?.full_name,item.tenant?.email,item.tenant?.phone,item.id].some(v=>String(v||"").toLowerCase().includes(search.toLowerCase())))),[items,filter,search])
+ const visible=useMemo(()=>items.filter(item=>(filter==="all"||item.status===filter||(filter==="initial_accepted"&&item.initial_quote_status==="accepted"&&initialQuoteEligible(item.status)))&&(!search||[item.tenant?.full_name,item.tenant?.email,item.tenant?.phone,item.id].some(v=>String(v||"").toLowerCase().includes(search.toLowerCase())))).sort((a,b)=>Number(b.initial_quote_status==="accepted"&&initialQuoteEligible(b.status))-Number(a.initial_quote_status==="accepted"&&initialQuoteEligible(a.status))),[items,filter,search])
  const counts={new:items.filter(i=>i.status==="submitted").length,review:items.filter(i=>["under_review","more_info_required"].includes(i.status)).length,approved:items.filter(i=>["prequalified","alternative_offered"].includes(i.status)).length}
  async function token(){return (await supabase.auth.getSession()).data.session?.access_token}
  async function refresh(){
@@ -98,7 +101,7 @@ export default function PowerMarketDashboard(){
     setItems([]);setLogged(false);setLoading(false)
   })
  },[])
- function select(item:Application){if(uiBusy)return;trackPostHog("powermarket_application_opened",{area:"powermarket",role:"partner",status:item.status});setSelected(item.id);setActionFeedback(null);setDocs(null);setReviews(null);setQuotes(null);setPolicies(null);setCertificateFiles({});setNote("");setAmount(String(item.approved_max_total_ars??""));void runUiAction("reviews",async()=>{const total=await loadReviews(item.id);return total?total+" contrato(s) disponible(s).":"Todavía no hay un contrato generado para esta solicitud."})}
+ function select(item:Application){if(uiBusy)return;trackPostHog("powermarket_application_opened",{area:"powermarket",role:"partner",status:item.status});setSelected(item.id);setActionFeedback(null);setDocs(null);setReviews(null);setQuotes(null);setPolicies(null);setCertificateFiles({});setNote(item.partner_note||"");setAmount(String(item.approved_max_total_ars??""));setInitialPrice(String(item.initial_quote_amount_ars??""));setInitialUntil("");void runUiAction("reviews",async()=>{const total=await loadReviews(item.id);return total?total+" contrato(s) disponible(s).":"Todavía no hay un contrato generado para esta solicitud."})}
  async function requestVerloAccess(){
   if(busy)return
   setError("");setNotice("")
@@ -158,6 +161,7 @@ export default function PowerMarketDashboard(){
   const application=current
   const label=labels[status]||status
   if(application.status===status)return
+  if(application.partner_note&&!note.trim()&&!window.confirm("¿Quitar la observación anterior al guardar esta decisión?"))return
   const hasLimit=status==="prequalified"||status==="alternative_offered"
   const approvedLimit=Number(amount)
   if(hasLimit&&(!amount.trim()||!Number.isFinite(approvedLimit)||approvedLimit<=0)){
@@ -170,7 +174,7 @@ export default function PowerMarketDashboard(){
    const res=await fetch("/api/powermarket/applications",{
     method:"PATCH",
     headers:{"Content-Type":"application/json",Authorization:"Bearer "+access},
-    body:JSON.stringify({id:application.id,status,approved_max_total_ars:hasLimit?approvedLimit:null,note}),
+    body:JSON.stringify({id:application.id,status,approved_max_total_ars:hasLimit?approvedLimit:null,...(note!==(application.partner_note||"")?{note}:{})}),
    })
    const data=await res.json().catch(()=>({}))
    if(!res.ok){
@@ -179,11 +183,38 @@ export default function PowerMarketDashboard(){
    }
    trackPostHog("powermarket_application_decision_completed",{area:"powermarket",role:"partner",decision:status})
    setItems(prev=>prev.map(item=>item.id===application.id?{
-    ...item,status,approved_max_total_ars:hasLimit?approvedLimit:null,
+    ...item,status,approved_max_total_ars:hasLimit?approvedLimit:null,partner_note:note.trim()||null,
    }:item))
    // The request succeeded; a background refresh does not delay confirmation.
    void refresh().catch(()=>console.error("No se pudo actualizar el listado de PowerMarket"))
    return "Decisión guardada: "+label+". El estado está disponible en Mi VERLO del inquilino."
+  })
+ }
+ async function saveDetails(){
+  if(!current||uiBusy)return
+  const app=current
+  const changedLimit=["prequalified","alternative_offered"].includes(app.status)&&String(app.approved_max_total_ars??"")!==amount
+  if(changedLimit&&(!amount.trim()||!Number.isFinite(Number(amount))||Number(amount)<=0)){setActionFeedback({kind:"error",message:"Indicá un límite mayor a cero."});return}
+  if(app.partner_note&&!note.trim()&&!window.confirm("¿Quitar la observación guardada?"))return
+  await runUiAction("save_details",async()=>{
+   const access=await token();if(!access)throw Error("Tu sesión venció.")
+   const res=await fetch("/api/powermarket/applications",{method:"PATCH",headers:{"Content-Type":"application/json",Authorization:"Bearer "+access},body:JSON.stringify({id:app.id,action:"save_details",expected_updated_at:app.updated_at,note,...(changedLimit?{approved_max_total_ars:Number(amount)}:{})})})
+   const data=await res.json().catch(()=>({}));if(!res.ok)throw Error(data.error||"No se pudieron guardar los datos.")
+   setItems(prev=>prev.map(item=>item.id===app.id?{...item,...data.application}:item))
+   return "Datos guardados. No se cambió el estado ni se enviaron notificaciones."
+  })
+ }
+ async function offerInitialQuote(){
+  if(!current||uiBusy||!initialQuoteEligible(current.status))return
+  const app=current,price=Number(initialPrice),until=new Date(initialUntil)
+  if(!Number.isFinite(price)||price<=0||!initialUntil||!Number.isFinite(until.getTime())||until.getTime()<=Date.now()){setActionFeedback({kind:"error",message:"Ingresá el precio total y la vigencia."});return}
+  if(!window.confirm("¿Enviar el precio estimado al inquilino? No implica precalificar ni cobrar."))return
+  await runUiAction("initial_quote",async()=>{
+   const access=await token();if(!access)throw Error("Tu sesión venció.")
+   const res=await fetch("/api/powermarket/applications",{method:"PATCH",headers:{"Content-Type":"application/json",Authorization:"Bearer "+access},body:JSON.stringify({id:app.id,action:"offer_initial_quote",expected_updated_at:app.updated_at,amount_ars:price,valid_until:until.toISOString()})})
+   const data=await res.json().catch(()=>({}));if(!res.ok)throw Error(data.error||"No se pudo enviar la cotización.")
+   setItems(prev=>prev.map(item=>item.id===app.id?{...item,...data.application}:item))
+   return "Cotización inicial publicada en Mi VERLO. El inquilino podrá aceptar o rechazar el precio."
   })
  }
  async function loadReviews(applicationId?:string):Promise<number>{
@@ -416,7 +447,7 @@ export default function PowerMarketDashboard(){
     <div style={{background:"#fff",border:"1px solid #e7dde0",borderRadius:18,overflow:"hidden"}}>
      <div style={{padding:16,display:"flex",gap:10,flexWrap:"wrap",alignItems:"center"}}>
       <input aria-label="Buscar interesado" placeholder="Buscar nombre, email o teléfono" value={search} onChange={e=>setSearch(e.target.value)} style={{...control,maxWidth:340}}/>
-      <select aria-label="Filtrar estado" value={filter} onChange={e=>setFilter(e.target.value)} style={{...control,maxWidth:230}}><option value="all">Todos los estados</option>{Object.entries(labels).map(([k,v])=><option value={k} key={k}>{v}</option>)}</select>
+      <select aria-label="Filtrar estado" value={filter} onChange={e=>setFilter(e.target.value)} style={{...control,maxWidth:230}}><option value="all">Todos los estados</option><option value="initial_accepted">Precio aceptado · precalificar</option>{Object.entries(labels).map(([k,v])=><option value={k} key={k}>{v}</option>)}</select>
       <PowerMarketButton label="Actualizar" icon="refresh" compact style={{marginLeft:"auto"}} loading={pendingAction==="refresh"} busyLabel="Actualizando..." disabled={uiBusy} onClick={()=>void runUiAction("refresh",async()=>{await refresh();return "Listado actualizado con los últimos estados."})}/>
      </div>
      <div style={{overflowX:"auto"}}><table style={{width:"100%",borderCollapse:"collapse",minWidth:760}}>
@@ -424,7 +455,7 @@ export default function PowerMarketDashboard(){
       <tbody>{visible.map(item=><tr key={item.id}>
        <td style={cell}><strong>{item.tenant?.full_name||"Sin nombre"}</strong><div style={{color:"#66565b",fontSize:12}}>{item.tenant?.email||"Sin email"}</div></td>
        <td style={cell}>{money(Number(item.requested_rent_ars)+Number(item.estimated_expenses_ars))}</td><td style={cell}>{money(item.monthly_income_ars)}</td>
-       <td style={cell}>{labels[item.status]||item.status}</td><td style={cell}>{new Date(item.created_at).toLocaleDateString("es-AR")}</td>
+       <td style={cell}>{labels[item.status]||item.status}{item.initial_quote_id&&<div style={{fontSize:12,fontWeight:700,color:item.initial_quote_status==="accepted"?"#226344":"#66565b",marginTop:4}}>{initialQuoteLabel(item)} · {initialQuoteMoney(item.initial_quote_amount_ars)}</div>}</td><td style={cell}>{new Date(item.created_at).toLocaleDateString("es-AR")}</td>
        <td style={cell}><PowerMarketButton label="Ver ficha" icon="file" compact disabled={uiBusy} onClick={()=>select(item)}/></td>
       </tr>)}</tbody>
      </table>{visible.length===0&&<p style={{padding:"12px 20px",color:"#66565b"}}>No hay solicitudes para mostrar.</p>}</div>
@@ -473,20 +504,21 @@ export default function PowerMarketDashboard(){
       </div><PowerMarketButton label="Consultar comprobantes" icon="file" compact loading={pendingAction==="docs"} busyLabel="Consultando..." disabled={uiBusy} onClick={()=>void runUiAction("docs",async()=>{const total=await documents();return total?total+" comprobante(s) cargado(s).":"No hay comprobantes cargados."})}/>
       {docs&&<div style={{marginTop:12}}>{docs.length===0?"No hay comprobantes cargados.":docs.map(doc=><div key={doc.id} style={{marginBottom:9}}><PowerMarketButton label={"Abrir "+(doc.original_filename||doc.kind)} icon="file" compact loading={pendingAction==="doc:"+doc.id} busyLabel="Abriendo..." disabled={uiBusy} onClick={()=>void runUiAction("doc:"+doc.id,()=>openDoc(doc.id))}/></div>)}</div>}
      </div>
+     {(initialQuoteEligible(current.status)||current.initial_quote_id)&&<section style={{border:"1px solid #e7dde0",borderRadius:14,padding:16,marginTop:18}}><h3 style={{margin:"0 0 10px"}}>Cotización inicial</h3><p style={{fontSize:13,color:"#66565b"}}>Informá el precio estimado del seguro antes de analizar los comprobantes. Aceptar el precio no es una precalificación ni un pago.</p>{current.initial_quote_id&&<p role="status"><strong>{initialQuoteLabel(current)}</strong> · {initialQuoteMoney(current.initial_quote_amount_ars)}{current.initial_quote_decided_at&&<small> · {new Date(current.initial_quote_decided_at).toLocaleString("es-AR")}</small>}</p>}{initialQuoteEligible(current.status)&&current.initial_quote_status!=="accepted"&&<div style={{display:"grid",gap:10,maxWidth:410}}><label>Precio total estimado (ARS)<input value={initialPrice} onChange={e=>setInitialPrice(e.target.value)} type="number" min="0.01" step="0.01" style={{...control,display:"block"}}/></label><label>Vigencia hasta<input type="datetime-local" value={initialUntil} onChange={e=>setInitialUntil(e.target.value)} style={{...control,display:"block"}}/></label><PowerMarketButton label="Enviar cotización inicial" icon="file" loading={pendingAction==="initial_quote"} busyLabel="Enviando..." disabled={uiBusy} onClick={()=>void offerInitialQuote()}/></div>}{current.initial_quote_status==="accepted"&&initialQuoteEligible(current.status)&&<p style={{color:"#226344",fontWeight:800}}>El interesado aceptó el precio. Ya podés precalificarlo.</p>}</section>}
      <div style={{borderTop:"1px solid #eee6e8",paddingTop:18,marginTop:18}}>
       <h3 style={{fontSize:17,margin:"0 0 10px"}}>Decisión de PowerMarket</h3>
       <p className={actionStyles.currentStatus} role="status">Estado de solicitud: <strong>{labels[current.status]||current.status}</strong></p>
       {reviews?.some(r=>r.current&&r.operation_approved) && <p role="status" style={{fontWeight:800,color:"#226344",margin:"8px 0"}}>✓ Estado contractual: OPERACIÓN APROBADA</p>}
       <p style={{fontSize:13,color:"#66565b",margin:"4px 0 15px"}}>La decisión seleccionada queda marcada. Una nueva decisión se registra en VERLO y actualiza Mi VERLO del inquilino.</p>
       <label style={{display:"block",maxWidth:380}}>Límite precalificado, alquiler + expensas (ARS)<input type="number" min="0" style={{...control,display:"block",marginTop:7}} value={amount} onChange={e=>setAmount(e.target.value)}/></label>
-      <label style={{display:"block",marginTop:12}}>Observaciones<textarea value={note} onChange={e=>setNote(e.target.value)} style={{...control,display:"block",marginTop:7,minHeight:75}}/></label>
+      <label style={{display:"block",marginTop:12}}>Observaciones internas<textarea value={note} maxLength={1500} onChange={e=>setNote(e.target.value)} style={{...control,display:"block",marginTop:7,minHeight:75}}/></label><p style={{fontSize:12,color:"#66565b"}}>Guardá las observaciones sin cambiar el estado. El límite se puede editar una vez precalificado, antes de aprobar la operación contractual.</p><PowerMarketButton label="Guardar observaciones y límite" icon="file" compact style={{marginBottom:12}} loading={pendingAction==="save_details"} busyLabel="Guardando..." disabled={uiBusy} onClick={()=>void saveDetails()}/>
       <div className={actionStyles.decisionGrid} role="group" aria-label="Decisión de PowerMarket">
        {actions.map(([status,label,detail,icon])=><PowerMarketButton
         key={status} label={label} detail={current.status===status?"Estado actual · ya guardado":detail}
         icon={icon} full selected={current.status===status}
         danger={status==="not_eligible"}
         loading={pendingAction==="decision:"+status} busyLabel="Guardando decisión..."
-        disabled={uiBusy} onClick={()=>void decide(status)}
+        disabled={uiBusy||((status==="prequalified"||status==="alternative_offered")&&!!(current.initial_quote_required||current.initial_quote_id)&&initialQuoteState(current)!=="accepted")} onClick={()=>void decide(status)}
        />)}
       </div>
      </div>

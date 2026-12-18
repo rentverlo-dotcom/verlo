@@ -1,0 +1,8 @@
+export const INITIAL_QUOTE_FIELDS="initial_quote_required,initial_quote_id,initial_quote_amount_ars,initial_quote_status,initial_quote_valid_until,initial_quote_offered_at,initial_quote_decided_at"
+export const initialQuoteEligible=(status:string)=>["submitted","under_review","more_info_required"].includes(status)
+export type InitialQuote={initial_quote_required?:boolean;initial_quote_id?:string|null;initial_quote_amount_ars?:number|string|null;initial_quote_status?:string|null;initial_quote_valid_until?:string|null;initial_quote_offered_at?:string|null;initial_quote_decided_at?:string|null}
+export const initialQuoteState=(r:InitialQuote,now=Date.now())=>r.initial_quote_status==="offered"&&(!r.initial_quote_valid_until||Date.parse(r.initial_quote_valid_until)<=now)?"expired":r.initial_quote_status||null
+export function initialQuoteLabel(r:InitialQuote){const state=initialQuoteState(r);return state==="accepted"?"Precio aceptado":state==="offered"?"Cotización enviada":state==="declined"?"Precio rechazado":state==="expired"?"Cotización vencida":"Sin cotización inicial"}
+export function initialQuotePrice(v:unknown){if(typeof v!=="number"&&(typeof v!=="string"||!/^\d+(\.\d{1,2})?$/.test(v.trim())))return null;const n=Number(v);return Number.isFinite(n)&&n>0&&n<=999999999999&&Math.abs(n*100-Math.round(n*100))<.001?Math.round(n*100)/100:null}
+export function initialQuoteValidity(v:unknown,now=Date.now()){if(typeof v!=="string")return null;const t=Date.parse(v);return Number.isFinite(t)&&t>now&&t<=now+90*86400000?new Date(t).toISOString():null}
+export const initialQuoteMoney=(v:number|string|null|undefined)=>v==null?"—":new Intl.NumberFormat("es-AR",{style:"currency",currency:"ARS",minimumFractionDigits:2,maximumFractionDigits:2}).format(Number(v))

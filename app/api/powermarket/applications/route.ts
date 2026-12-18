@@ -2,6 +2,8 @@
 import { NextRequest, NextResponse } from "next/server"
 import { createClient } from "@supabase/supabase-js"
 import { dispatchPowerMarketNotifications } from "@/lib/powermarket/dispatch-notifications"
+import {INITIAL_QUOTE_FIELDS,initialQuoteEligible,initialQuotePrice,initialQuoteValidity} from "@/lib/powermarket/initial-quote"
+import {notifyInitialQuote} from "@/lib/powermarket/initial-quote-notification"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -100,6 +102,7 @@ type ApplicationRow = {
   id: string
   tenant_lead_id: string
   tenant_user_id: string | null
+  applicant_dni: string | null
   applicant_cuit_cuil: string | null
   cuit_cuil: string | null
   status: string
@@ -136,6 +139,7 @@ export async function GET(request: NextRequest) {
           "id",
           "tenant_lead_id",
           "tenant_user_id",
+          "applicant_dni",
           "applicant_cuit_cuil",
           "cuit_cuil",
           "status",
@@ -152,6 +156,9 @@ export async function GET(request: NextRequest) {
           "created_at",
           "submitted_at",
           "decided_at",
+          "partner_note",
+          "updated_at",
+          INITIAL_QUOTE_FIELDS,
         ].join(",")
       )
       .neq("status", "draft")
@@ -282,7 +289,7 @@ export async function GET(request: NextRequest) {
           dni: verifiedByEmail.get((leadsById.get(application.tenant_lead_id)?.email || "").trim().toLowerCase())
             || contractDniByLead.get(application.tenant_lead_id)
             || (application.tenant_user_id ? byUser.get(application.tenant_user_id)?.dni : null)
-            || byLead.get(application.tenant_lead_id) || null,
+            || byLead.get(application.tenant_lead_id) || application.applicant_dni || null,
           cuit_cuil: application.applicant_cuit_cuil || application.cuit_cuil || null,
         },
       }))
@@ -337,12 +344,11 @@ export async function PATCH(request: NextRequest) {
 
     const status =
       typeof body?.status === "string" ? body.status : ""
+    const action=typeof body?.action==="string"?body.action:"decision"
 
     if (
       !/^[0-9a-f-]{36}$/i.test(id) ||
-      !ALLOWED_STATUSES.includes(
-        status as (typeof ALLOWED_STATUSES)[number]
-      )
+      (action==="decision"?!ALLOWED_STATUSES.includes(status as (typeof ALLOWED_STATUSES)[number]):!["save_details","offer_initial_quote"].includes(action))
     ) {
       return NextResponse.json(
         {
@@ -357,7 +363,7 @@ export async function PATCH(request: NextRequest) {
       await ctx.db
         .from("caucion_applications")
         .select(
-          "id,status,approved_max_total_ars,approved_max_rent_ars"
+          "id,status,tenant_lead_id,partner_note,updated_at,approved_max_total_ars,approved_max_rent_ars,initial_quote_required,initial_quote_id,initial_quote_amount_ars,initial_quote_status,initial_quote_valid_until,initial_quote_offered_at,initial_quote_decided_at"
         )
         .eq("id", id)
         .single()
@@ -372,6 +378,42 @@ export async function PATCH(request: NextRequest) {
       )
     }
 
+    // Never set status for these actions: existing status triggers remain untouched.
+    if(action==="save_details"||action==="offer_initial_quote"){
+      const reply=(error:string,status:number)=>NextResponse.json({ok:false,error},{status})
+      if(typeof body?.expected_updated_at!=="string"||current.updated_at!==body.expected_updated_at)return reply("La ficha cambió. Actualizala antes de guardar.",409)
+      const now=new Date().toISOString()
+      const patch:Record<string,unknown>={updated_at:now}
+      let newQuoteId:string|null=null
+      if(action==="save_details"){
+        if(!["submitted","under_review","more_info_required","prequalified","alternative_offered","not_eligible"].includes(current.status))return reply("La solicitud no admite cambios.",409)
+        if(typeof body.note==="string")patch.partner_note=body.note.trim().slice(0,1500)||null
+        if(body.approved_max_total_ars!==undefined){
+          if(!["prequalified","alternative_offered"].includes(current.status))return reply("El límite se guarda al precalificar u ofrecer otro monto.",409)
+          const amount=initialQuotePrice(body.approved_max_total_ars)
+          if(amount===null)return reply("Indicá un límite mayor a cero.",400)
+          if(Number(current.approved_max_total_ars)!==amount){
+            const {data:approved,error:approvalError}=await ctx.db.from("caucion_events").select("id").eq("application_id",id).eq("event_type","operation_approved").limit(1)
+            if(approvalError)throw approvalError
+            if(approved?.length)return reply("La operación contractual ya fue aprobada. No se puede modificar su límite.",409)
+            patch.approved_max_total_ars=amount
+          }
+        }
+      }else{
+        if(!initialQuoteEligible(current.status))return reply("La cotización inicial corresponde a solicitudes aún no precalificadas.",409)
+        const price=initialQuotePrice(body.amount_ars),validUntil=initialQuoteValidity(body.valid_until)
+        if(price===null||!validUntil)return reply("Ingresá precio total y vigencia futura de hasta 90 días.",400)
+        if(current.initial_quote_status==="accepted")return reply("El precio ya fue aceptado. Continuá con la precalificación.",409)
+        if(current.initial_quote_status==="offered"&&Number(current.initial_quote_amount_ars)===price&&current.initial_quote_valid_until&&Date.parse(current.initial_quote_valid_until)===Date.parse(validUntil))return NextResponse.json({ok:true,application:current})
+        newQuoteId=crypto.randomUUID()
+        Object.assign(patch,{initial_quote_id:newQuoteId,initial_quote_amount_ars:price,initial_quote_status:"offered",initial_quote_valid_until:validUntil,initial_quote_offered_at:now,initial_quote_decided_at:null})
+      }
+      const {data:changed,error:saveError}=await ctx.db.from("caucion_applications").update(patch).eq("id",id).eq("updated_at",current.updated_at).eq("status",current.status).select("id,status,partner_note,updated_at,approved_max_total_ars,approved_max_rent_ars,initial_quote_required,initial_quote_id,initial_quote_amount_ars,initial_quote_status,initial_quote_valid_until,initial_quote_offered_at,initial_quote_decided_at").maybeSingle()
+      if(saveError)throw saveError
+      if(!changed)return reply("La ficha cambió. Actualizala antes de guardar.",409)
+      if(newQuoteId)await notifyInitialQuote(current.tenant_lead_id,newQuoteId)
+      return NextResponse.json({ok:true,application:changed})
+    }
     const editableStatuses = [
       "submitted",
       "under_review",
@@ -437,9 +479,8 @@ export async function PATCH(request: NextRequest) {
       )
     }
 
-    const note = String(body?.note || "")
-      .slice(0, 1500)
-      .trim()
+    if(isApproval&&(current.initial_quote_required||current.initial_quote_id)&&current.initial_quote_status!=="accepted")return NextResponse.json({ok:false,error:"El inquilino todavía no aceptó el precio inicial."},{status:409})
+    const note = (typeof body?.note==="string"?body.note:String(current.partner_note||"")).slice(0,1500).trim()
 
     // One Postgres transaction: status update and audit event cannot diverge.
     const { data: changed, error: decisionError } = await ctx.db.rpc(
