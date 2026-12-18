@@ -61,7 +61,7 @@ test('control shows real standalone commission without inflating the match dashb
  await expect(page.getByRole('heading',{name:'Solo caución · operaciones independientes'})).toBeVisible()
  await expect(page.getByText('QA Solo Caución',{exact:true})).toBeVisible()
  await expect(page.getByText('Comisión estimada al 50%')).toBeVisible()
- await expect(page.getByText('Matches activos',{exact:true})).toBeVisible()
+ await expect(page.locator('.cards article').filter({hasText:'Matches activos'})).toHaveText(/^\s*0\s*Matches activos\s*$/)
 })
 test('Mi VERLO without a rental profile still displays its standalone operation',async({page})=>{
  await page.route('**/api/mi-verlo',route=>route.fulfill({status:404,json:{ok:false,error:'User profile not found'}}))

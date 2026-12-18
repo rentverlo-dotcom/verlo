@@ -59,3 +59,7 @@ shouldCreateUser only in its separate access endpoint.
 - No production migration, production flag change or provider actions at time of
   authoring this evidence. Real email delivery, push receipt and production
   PowerMarket use still require verification before activation.
+- The independent legacy signing gate was also run on the unmodified base
+  49194ed: exactly the same 119 passes and nine failing test names as the
+  feature CI (guarantor annexes/onboarding, monitoring, signing gate and
+  presentation). No contract code or legacy tests were changed.
