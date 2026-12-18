@@ -1,0 +1,52 @@
+name: Solo caucion isolation
+on:
+  push:
+    branches: [feature/solo-caucion]
+  pull_request:
+    paths:
+      - 'app/api/caucion/**'
+      - 'app/caucion/**'
+      - 'components/solo-caucion/**'
+      - 'lib/solo-caucion/**'
+      - 'tests/solo-caucion-ui.spec.ts'
+      - 'tests/unit/solo-caucion.test.ts'
+      - '.github/workflows/solo-caucion-isolation.yml'
+permissions:
+  contents: read
+jobs:
+  isolated:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      NEXT_PUBLIC_SOLO_CAUCION_ENABLED: "true"
+      NEXT_PUBLIC_SUPABASE_URL: https://mock.supabase.co
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: mock-key
+      SUPABASE_SERVICE_ROLE_KEY: mock-service-key
+      PLAYWRIGHT_BASE_URL: http://127.0.0.1:3017
+      VERLO_EMAIL_DISPATCH_ENABLED: "false"
+      VERLO_ZEPTO_EMAIL_LIVE: "false"
+      POWERMARKET_PUSH_LIVE_ENABLED: "false"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npx tsc --noEmit
+      - run: node --experimental-strip-types --test tests/unit/solo-caucion.test.ts
+      - run: node tests/powermarket-access-regression.mjs && node tests/auth-login-regression.mjs && node --test tests/sw-click.test.cjs
+      - run: npx playwright install --with-deps chromium
+      - name: Mocked browser flows without real providers
+        run: |
+          npm run dev -- --hostname 127.0.0.1 --port 3017 >/tmp/verlo-solo.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for i in $(seq 1 60); do
+            if curl -fsS --max-time 8 http://127.0.0.1:3017/caucion >/dev/null; then break; fi
+            sleep 2
+          done
+          npx playwright test tests/solo-caucion-ui.spec.ts tests/commercial-whatsapp-everywhere.spec.ts --reporter=line --workers=1
+      - name: Diagnostic logs
+        if: failure()
+        run: tail -100 /tmp/verlo-solo.log || true

@@ -49,6 +49,16 @@ export async function middleware(request: NextRequest) {
     return NextResponse.next()
   }
 
+  // Only the new solo-caucion API is allowed in the isolated QA preview.
+  if (process.env.VERCEL_ENV === 'preview' &&
+      process.env.VERCEL_GIT_COMMIT_REF === 'feature/solo-caucion' &&
+      process.env.NEXT_PUBLIC_SUPABASE_URL === QA_URL &&
+      process.env.NEXT_PUBLIC_SOLO_CAUCION_ENABLED === 'true' &&
+      ((path === '/api/caucion' && ['GET','POST','PATCH'].includes(request.method)) ||
+       (['/api/caucion/document','/api/caucion/push'].includes(path) && request.method === 'POST'))) {
+    return NextResponse.next()
+  }
+
   // Isolated Temporarios Signatura candidate: QA DB only, preview only,
   // exactly these authenticated endpoints, synthetic @example.com accounts.
   // No production data or provider actions can be reached from this branch.
