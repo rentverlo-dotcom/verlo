@@ -1,20 +1,21 @@
 import type { CSSProperties } from "react"
 import VerloBrand from "@/components/VerloBrand"
+import responsive from "@/components/VerloLegal.module.css"
 
 export const dynamic = "force-dynamic"
 
-const lastUpdated = "30 de julio de 2026"
+const lastUpdated = "18 de diciembre de 2026"
 
 export default function TerminosPage() {
   return (
     <main style={page}>
-      <section style={shell}>
-        <header style={header}>
+      <section className={responsive.shell} style={shell}>
+        <header className={responsive.header} style={header}>
           <a href="/" style={brandLink} aria-label="Volver a Verlo">
             <VerloBrand width={126} />
           </a>
 
-          <nav style={topLinks} aria-label="Navegación legal">
+          <nav className={responsive.topLinks} style={topLinks} aria-label="Navegación legal">
             <a href="/privacidad" style={topLink}>
               Privacidad
             </a>
@@ -26,7 +27,7 @@ export default function TerminosPage() {
 
         <section style={hero}>
           <p style={eyebrow}>Legales de Verlo</p>
-          <h1 style={title}>Términos y Condiciones</h1>
+          <h1 className={responsive.title} style={title}>Términos y Condiciones</h1>
           <p style={intro}>
             Estos términos regulan el acceso y uso de Verlo, una plataforma digital orientada a
             facilitar conexiones directas, ordenadas y seguras entre personas que buscan alquilar,
@@ -42,8 +43,8 @@ export default function TerminosPage() {
           facilitar contacto, registrar interés, validar identidad y acompañar procesos operativos.
         </section>
 
-        <div style={layout}>
-          <aside style={aside}>
+        <div className={responsive.layout} style={layout}>
+          <aside className={responsive.aside} style={aside}>
             <p style={asideTitle}>Contenido</p>
             <a style={asideLink} href="#aceptacion">1. Aceptación</a>
             <a style={asideLink} href="#servicio">2. Servicio</a>
@@ -54,6 +55,7 @@ export default function TerminosPage() {
             <a style={asideLink} href="#verificacion">7. Verificación</a>
             <a style={asideLink} href="#contratos">8. Contratos</a>
             <a style={asideLink} href="#pagos">9. Pagos</a>
+            <a style={asideLink} href="#caucion">9 bis. Seguro de caución</a>
             <a style={asideLink} href="#responsabilidad">10. Responsabilidad</a>
             <a style={asideLink} href="#uso">11. Uso indebido</a>
             <a style={asideLink} href="#propiedad">12. Propiedad intelectual</a>
@@ -63,7 +65,7 @@ export default function TerminosPage() {
             <a style={asideLink} href="#contacto-legal">16. Contacto legal</a>
           </aside>
 
-          <article style={content}>
+          <article className={responsive.content} style={content}>
             <section id="aceptacion" style={section}>
               <h2 style={h2}>1. Aceptación de los términos</h2>
               <p style={p}>
@@ -179,13 +181,22 @@ export default function TerminosPage() {
                 cuando detecte inconsistencias, señales de riesgo, reportes de terceros, actividad
                 anómala o incumplimientos.
               </p>
+              <p style={p}>
+                Verlo integra Signatura, un proveedor especializado en verificación de identidad y firma electrónica. Según la operación y el método habilitado, la validación puede requerir documento de identidad, prueba de vida, comparación biométrica o consulta a RENAPER cuando corresponda. El usuario debe utilizar sus propios datos y completar personalmente la validación, siguiendo las instrucciones y avisos del proveedor.
+              </p>
+              <p style={p}>
+                Una identidad verificada podrá reconocerse en operaciones posteriores del mismo usuario, mientras resulte vigente y suficiente para el trámite; pueden solicitarse nuevas comprobaciones por seguridad o exigencias de la operación. La verificación de identidad no equivale a firmar un contrato ni acredita por sí sola la solvencia, titularidad del inmueble o aprobación de una garantía.
+              </p>
+              <p style={p}>
+                Consultá los <a href="https://signatura.co/terms" style={legalLink} target="_blank" rel="noopener noreferrer">Términos y Condiciones de Signatura</a> y su <a href="https://signatura.co/privacy" style={legalLink} target="_blank" rel="noopener noreferrer">Política de Privacidad</a>. El tratamiento de datos por Verlo se describe en nuestra <a href="/privacidad#verificacion" style={legalLink}>Política de Privacidad</a>.
+              </p>
             </section>
 
             <section id="contratos" style={section}>
               <h2 style={h2}>8. Contratos, renovaciones y documentación</h2>
               <p style={p}>
                 Verlo puede ofrecer herramientas para ordenar datos, generar borradores, asistir en
-                la preparación de contratos, facilitar firma digital o registrar etapas de una
+                la preparación de contratos, facilitar firma electrónica o registrar etapas de una
                 renovación. Estas herramientas no reemplazan asesoramiento legal, contable,
                 inmobiliario, notarial ni profesional.
               </p>
@@ -198,6 +209,18 @@ export default function TerminosPage() {
                 La firma o aceptación de documentos a través de medios digitales queda sujeta a la
                 normativa aplicable, al mecanismo utilizado y a la voluntad de las partes.
               </p>
+              <p style={p}>
+                La firma electrónica de los contratos se facilita mediante Signatura. Cada firmante debe acceder a su invitación personal, comprobar su identidad cuando se requiera, revisar íntegramente el documento y expresar su voluntad de firmar. La aceptación de condiciones previas, la validación de identidad y el pago no sustituyen la firma del contrato. Cuando se requieran varias firmas, el proceso de firma se completa una vez que se han obtenido todas las firmas exigidas.
+              </p>
+              <p style={p}>
+                La firma electrónica está contemplada en el artículo 5 de la <a href="https://www.argentina.gob.ar/normativa/nacional/ley-25506-70749/actualizacion" style={legalLink} target="_blank" rel="noopener noreferrer">Ley 25.506</a>. Se distingue de la firma digital que cumple los requisitos específicos de esa ley y no goza automáticamente de sus presunciones de autoría e integridad. Si una firma electrónica es desconocida, quien la invoca debe demostrar su validez.
+              </p>
+              <p style={p}>
+                Signatura puede generar registros de auditoría, identificación de firmantes, fecha y hora de acciones, huellas de integridad y otras evidencias técnicas. Estas evidencias y el documento firmado permiten respaldar la operación; no garantizan un resultado judicial ni sustituyen las formalidades que la ley exija para un acto en particular. Verlo facilita el acceso al documento firmado y a las evidencias disponibles. Las partes deben conservar su copia.
+              </p>
+              <p style={p}>
+                Antes de firmar, revisá las condiciones del contrato y los <a href="https://signatura.co/terms" style={legalLink} target="_blank" rel="noopener noreferrer">términos del servicio de Signatura</a>. Si el acto requiere una formalidad distinta, las partes deberán cumplirla por el medio legal correspondiente.
+              </p>
             </section>
 
             <section id="pagos" style={section}>
@@ -209,15 +232,36 @@ export default function TerminosPage() {
                 de la operación.
               </p>
               <p style={p}>
-                Verlo podrá incorporar en el futuro funcionalidades pagas, planes, cargos por
-                servicios digitales, validaciones, publicaciones, gestión documental o herramientas
-                premium. En ese caso, informará condiciones comerciales específicas antes de la
-                contratación.
+                Verlo ofrece servicios digitales que pueden tener un cargo, como la gestión
+                documental y contractual, y podrá incorporar funcionalidades adicionales. El precio,
+                alcance y condiciones comerciales se informan antes de contratar cada servicio.
               </p>
               <p style={p}>
                 La expresión “sin comisión” refiere a la propuesta de facilitar contacto directo y
                 reducir fricciones tradicionales. No implica gratuidad absoluta de todos los servicios
                 presentes o futuros de Verlo.
+              </p>
+            </section>
+
+            <section id="caucion" style={section}>
+              <h2 style={h2}>9 bis. Seguro de caución con PowerMarket</h2>
+              <p style={p}>
+                Verlo facilita solicitudes de seguro de caución para alquileres mediante su integración comercial con <a href="https://www.powermarket.com.ar/" style={legalLink} target="_blank" rel="noopener noreferrer">PowerMarket</a>, que actúa como broker de seguros. Verlo es una plataforma tecnológica: no es aseguradora, no emite pólizas ni decide la aceptación del riesgo o el alcance de la cobertura.
+              </p>
+              <p style={p}>
+                El servicio puede utilizarse dentro de una operación de Verlo o de forma independiente desde <a href="/caucion" style={legalLink}>Solo caución</a>, si el interesado ya consiguió una propiedad por fuera de la plataforma y dispone de un precontrato externo. En esta última modalidad no se crea un match ni se exige contratar el servicio de contrato de Verlo.
+              </p>
+              <p style={p}>
+                Para evaluar la solicitud se requieren los datos y documentos indicados en el formulario, tales como identificación, información del alquiler, ingresos y documentación respaldatoria. El solicitante debe proporcionar información veraz y contar con autorización para aportar datos de otras personas. La documentación será compartida con PowerMarket para evaluar y gestionar la solicitud, mediante la autorización específica del usuario.
+              </p>
+              <p style={p}>
+                PowerMarket gestiona la evaluación y cotización con las aseguradoras correspondientes. Una solicitud enviada, una precalificación o una cotización no constituyen aprobación definitiva, contratación ni emisión de la póliza. La aprobación, prima, cobertura, vigencia, exclusiones, documentación adicional y demás requisitos dependerán de la evaluación y de las condiciones de la aseguradora que emita la póliza.
+              </p>
+              <p style={p}>
+                El interesado deberá revisar la propuesta y las condiciones de la póliza antes de contratar. El costo del seguro y la modalidad de pago serán informados por PowerMarket o la aseguradora. La solicitud independiente de caución no incluye el cargo del servicio de contrato de Verlo. Verlo puede percibir una remuneración comercial vinculada a operaciones gestionadas mediante la integración, conforme a los acuerdos y la normativa aplicable.
+              </p>
+              <p style={p}>
+                Para consultas sobre cotizaciones, emisión, cobertura, vigencia, pagos o reclamos vinculados a la póliza, el interesado podrá contactar a PowerMarket o a la aseguradora correspondiente. Consultá la <a href="https://www.powermarket.com.ar/politicasdeprivacidad" style={legalLink} target="_blank" rel="noopener noreferrer">Política de Privacidad de PowerMarket</a> y nuestra <a href="/privacidad#caucion" style={legalLink}>política sobre solicitudes de caución</a>. Ninguna de estas condiciones limita los derechos irrenunciables del usuario o consumidor.
               </p>
             </section>
 
@@ -237,6 +281,9 @@ export default function TerminosPage() {
               <p style={p}>
                 Ningún contenido de Verlo debe interpretarse como asesoramiento legal, financiero,
                 inmobiliario, fiscal, notarial o profesional personalizado.
+              </p>
+              <p style={p}>
+                Las disposiciones de estos términos se aplican sin perjuicio de las obligaciones legales de Verlo y de los derechos irrenunciables que correspondan a los usuarios y consumidores.
               </p>
             </section>
 
@@ -513,4 +560,11 @@ const contactCard: CSSProperties = {
   gap: 8,
   color: "rgba(5,0,2,0.72)",
   fontSize: 15,
+}
+
+const legalLink: CSSProperties = {
+  color: "inherit",
+  fontWeight: 800,
+  textDecoration: "underline",
+  overflowWrap: "anywhere",
 }

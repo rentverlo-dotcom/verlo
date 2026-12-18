@@ -1,0 +1,11 @@
+/* Preserve the existing desktop legal page design; stack it on smaller screens. */
+@media (max-width: 760px) {
+  .shell { width: calc(100% - 28px) !important; }
+  .header { flex-wrap: wrap; gap: 12px !important; padding: 14px !important; }
+  .topLinks { justify-content: flex-start !important; }
+  .title { font-size: clamp(36px, 10vw, 60px) !important; overflow-wrap: anywhere; }
+  .layout { grid-template-columns: minmax(0, 1fr) !important; gap: 16px !important; }
+  .aside { position: static !important; }
+  .content { min-width: 0; padding: 22px !important; overflow-wrap: anywhere; }
+  .grid { grid-template-columns: minmax(0, 1fr) !important; }
+}

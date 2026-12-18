@@ -1,20 +1,21 @@
 import type { CSSProperties } from "react"
 import VerloBrand from "@/components/VerloBrand"
+import responsive from "@/components/VerloLegal.module.css"
 
 export const dynamic = "force-dynamic"
 
-const lastUpdated = "30 de julio de 2026"
+const lastUpdated = "18 de diciembre de 2026"
 
 export default function PrivacidadPage() {
   return (
     <main style={page}>
-      <section style={shell}>
-        <header style={header}>
+      <section className={responsive.shell} style={shell}>
+        <header className={responsive.header} style={header}>
           <a href="/" style={brandLink} aria-label="Volver a Verlo">
             <VerloBrand width={126} />
           </a>
 
-          <nav style={topLinks} aria-label="Navegación legal">
+          <nav className={responsive.topLinks} style={topLinks} aria-label="Navegación legal">
             <a href="/terminos" style={topLink}>
               Términos
             </a>
@@ -26,7 +27,7 @@ export default function PrivacidadPage() {
 
         <section style={hero}>
           <p style={eyebrow}>Privacidad y datos personales</p>
-          <h1 style={title}>Política de Privacidad</h1>
+          <h1 className={responsive.title} style={title}>Política de Privacidad</h1>
           <p style={intro}>
             Esta política explica qué datos trata Verlo, para qué los utiliza, cómo los protege,
             con quién puede compartirlos y qué derechos tienen las personas usuarias sobre su
@@ -41,8 +42,8 @@ export default function PrivacidadPage() {
           habilitar funciones de Verlo. No vendemos tus datos personales.
         </section>
 
-        <div style={layout}>
-          <aside style={aside}>
+        <div className={responsive.layout} style={layout}>
+          <aside className={responsive.aside} style={aside}>
             <p style={asideTitle}>Contenido</p>
             <a style={asideLink} href="#responsable">1. Responsable</a>
             <a style={asideLink} href="#alcance">2. Alcance</a>
@@ -55,6 +56,7 @@ export default function PrivacidadPage() {
             <a style={asideLink} href="#medicion">9. Medición</a>
             <a style={asideLink} href="#verificacion">10. Identidad</a>
             <a style={asideLink} href="#proveedores">11. Proveedores</a>
+            <a style={asideLink} href="#caucion">11 bis. Caución y PowerMarket</a>
             <a style={asideLink} href="#conservacion">12. Conservación</a>
             <a style={asideLink} href="#seguridad">13. Seguridad</a>
             <a style={asideLink} href="#derechos">14. Derechos</a>
@@ -64,7 +66,7 @@ export default function PrivacidadPage() {
             <a style={asideLink} href="#contacto">18. Contacto</a>
           </aside>
 
-          <article style={content}>
+          <article className={responsive.content} style={content}>
             <section id="responsable" style={section}>
               <h2 style={h2}>1. Responsable del tratamiento</h2>
               <p style={p}>
@@ -98,7 +100,7 @@ export default function PrivacidadPage() {
               <h2 style={h2}>3. Qué datos podemos tratar</h2>
               <p style={p}>Según la funcionalidad utilizada, Verlo puede tratar los siguientes datos:</p>
 
-              <div style={grid}>
+              <div className={responsive.grid} style={grid}>
                 <div style={miniCard}>
                   <h3 style={h3}>Datos de identificación</h3>
                   <p style={miniP}>
@@ -176,6 +178,7 @@ export default function PrivacidadPage() {
                 <li>Gestionar oportunidades, seguimiento comercial y atención al usuario.</li>
                 <li>Prevenir fraude, abuso, spam, suplantación de identidad o usos indebidos.</li>
                 <li>Habilitar funciones de identidad, contrato digital, firma o documentación.</li>
+                <li>Evaluar y gestionar solicitudes de seguro de caución con PowerMarket, previa autorización específica.</li>
                 <li>Medir campañas publicitarias, conversiones y rendimiento del sitio.</li>
                 <li>Mejorar producto, diseño, experiencia, seguridad y funcionamiento técnico.</li>
                 <li>Cumplir obligaciones legales, regulatorias o requerimientos de autoridad competente.</li>
@@ -255,6 +258,18 @@ export default function PrivacidadPage() {
                 Verlo podrá conservar el resultado de la verificación, estado, fecha, identificadores
                 del proceso y metadatos necesarios para seguridad, trazabilidad y prevención de abuso.
               </p>
+              <p style={p}>
+                Verlo utiliza Signatura para verificar identidades y facilitar la firma electrónica de documentos. Según la configuración y los requisitos del trámite, Signatura puede tratar nombre, email, teléfono, número de documento o CUIT/CUIL, fotos del DNI, selfie o prueba de vida, resultados de las validaciones y datos derivados de una consulta a RENAPER u otros mecanismos de identificación habilitados.
+              </p>
+              <p style={p}>
+                Los datos biométricos y documentos de identidad se tratan cuando el método de verificación los requiere, para confirmar la identidad y prevenir suplantaciones, según los avisos y autorizaciones aplicables. Verlo puede recibir los datos identificatorios y resultados necesarios para vincular la identidad a la cuenta, reconocer una verificación vigente y generar documentación contractual. El hecho de estar verificado no autoriza la divulgación de imágenes biométricas a otros usuarios.
+              </p>
+              <p style={p}>
+                Para gestionar firmas, Verlo puede comunicar a Signatura los documentos a firmar y datos identificatorios y de contacto de los firmantes. Los datos y evidencias asociados incluyen registros de acciones, fechas y horas, identificadores técnicos, huellas del documento, estado de la firma, documento firmado y certificado de auditoría cuando estén disponibles. Su finalidad es gestionar la firma, acreditar la operación, preservar su trazabilidad y facilitar la defensa de derechos.
+              </p>
+              <p style={p}>
+                En la prestación del servicio de firma por cuenta de Verlo, Signatura actúa como encargado del tratamiento en el alcance de las instrucciones recibidas; puede actuar como responsable respecto de determinados registros propios, según su <a href="https://signatura.co/privacy" style={legalLink} target="_blank" rel="noopener noreferrer">Política de Privacidad</a> y sus <a href="https://signatura.co/terms" style={legalLink} target="_blank" rel="noopener noreferrer">Términos y Condiciones</a>. Los proveedores pueden conservar información según sus obligaciones y el servicio contratado. Para ejercer derechos sobre datos de una operación iniciada en Verlo, podés contactarnos conforme a la sección de derechos.
+              </p>
             </section>
 
             <section id="proveedores" style={section}>
@@ -274,6 +289,25 @@ export default function PrivacidadPage() {
                 Verlo también podrá compartir información cuando exista obligación legal,
                 requerimiento de autoridad competente, prevención de fraude, protección de derechos o
                 necesidad de defender intereses legítimos.
+              </p>
+            </section>
+
+            <section id="caucion" style={section}>
+              <h2 style={h2}>11 bis. Datos de solicitudes de caución y PowerMarket</h2>
+              <p style={p}>
+                Cuando solicitás un seguro de caución, ya sea dentro de una operación de Verlo o de forma independiente en <a href="/caucion" style={legalLink}>Solo caución</a>, pueden tratarse los datos de identificación y contacto (nombre, email, teléfono, DNI, CUIT/CUIL), la dirección y localidad del inmueble, el alquiler mensual, las expensas, el plazo, el tipo y monto de ingresos y, cuando corresponda, los ingresos del co-inquilino. También pueden tratarse el precontrato externo, comprobantes de ingresos y documentación necesaria para la evaluación de la solicitud.
+              </p>
+              <p style={p}>
+                Los datos obligatorios son los que señala y exige el formulario correspondiente. Si no se proporcionan los datos necesarios o no se autoriza su comunicación a PowerMarket, la solicitud no podrá ser gestionada por ese canal. Si aportás datos o documentos de otra persona, debés contar con autorización suficiente y evitar incluir información innecesaria para la evaluación.
+              </p>
+              <p style={p}>
+                Con tu autorización específica, Verlo comunica la información y documentación necesaria a PowerMarket para analizar la solicitud, precalificar, cotizar, gestionar la aprobación, dar seguimiento y facilitar la contratación del seguro. PowerMarket podrá tratar los datos y comunicarlos a las aseguradoras que intervengan en la evaluación o emisión, conforme a la finalidad informada, sus obligaciones y la normativa aplicable. PowerMarket y las aseguradoras son responsables de los tratamientos que realizan para sus propias finalidades.
+              </p>
+              <p style={p}>
+                El acceso a la documentación de la solicitud debe limitarse al solicitante y al personal autorizado que la necesite para evaluarla, gestionarla o cumplir obligaciones aplicables. Los datos de estado y seguimiento podrán utilizarse por Verlo para informar avances y atender consultas. Los documentos de identidad, comprobantes de ingresos y precontratos no están destinados a publicidad ni a su exposición pública.
+              </p>
+              <p style={p}>
+                Podés consultar la <a href="https://www.powermarket.com.ar/politicasdeprivacidad" style={legalLink} target="_blank" rel="noopener noreferrer">Política de Privacidad de PowerMarket</a> y contactar a info@powermarket.com.ar para ejercer derechos respecto de los datos que gestiona dicho proveedor. Podés revocar tu autorización para comunicaciones futuras a PowerMarket escribiéndonos; esto podrá impedir continuar con la solicitud y no afecta el tratamiento previo lícito ni las obligaciones legales de conservación.
               </p>
             </section>
 
@@ -320,6 +354,12 @@ export default function PrivacidadPage() {
                 La supresión puede no proceder cuando exista obligación legal de conservación,
                 necesidad de preservar derechos de terceros, prevención de fraude, cumplimiento de
                 reclamos pendientes o defensa de intereses legítimos.
+              </p>
+              <p style={p}>
+                El tratamiento de datos personales se rige por la <a href="https://www.argentina.gob.ar/normativa/nacional/ley-25326-64790/actualizacion" style={legalLink} target="_blank" rel="noopener noreferrer">Ley 25.326</a> y su normativa complementaria. El derecho de acceso es gratuito a intervalos no inferiores a seis meses, salvo que se acredite un interés legítimo. El plazo legal para responder una solicitud de acceso es de diez días corridos; el de rectificación, actualización o supresión, cuando proceda, es de cinco días hábiles.
+              </p>
+              <p style={p}>
+                La Agencia de Acceso a la Información Pública (AAIP), autoridad de control de la Ley 25.326, atiende denuncias y reclamos de quienes consideren afectados sus derechos. Podés consultar sus <a href="https://www.argentina.gob.ar/aaip/datospersonales/derechos" style={legalLink} target="_blank" rel="noopener noreferrer">canales oficiales y derechos de las personas titulares de datos</a>.
               </p>
             </section>
 
@@ -599,4 +639,11 @@ const contactCard: CSSProperties = {
   gap: 8,
   color: "rgba(5,0,2,0.72)",
   fontSize: 15,
+}
+
+const legalLink: CSSProperties = {
+  color: "inherit",
+  fontWeight: 800,
+  textDecoration: "underline",
+  overflowWrap: "anywhere",
 }
