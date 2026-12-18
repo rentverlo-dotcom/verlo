@@ -20,6 +20,7 @@ import { trackPostHog } from "@/lib/posthog-client"
 
 import PushSubscribeButton from "@/components/PushSubscribeButton"
 import MyCaucionStatus from "@/components/powermarket/MyCaucionStatus"
+import SoloCaucionPanel from "@/components/solo-caucion/SoloCaucionPanel"
 import MySignaturaContractSigning from "@/components/signatura/MySignaturaContractSigning"
 import MySignaturaIdentityStatus from "@/components/signatura/MySignaturaIdentityStatus"
 import MyGuarantorPortal from "@/components/guarantors/MyGuarantorPortal"
@@ -2629,19 +2630,8 @@ export default function MiVerloPage() {
       error ===
       "User profile not found"
 
-    return (
-      <>
-        <style dangerouslySetInnerHTML={{ __html: styles }} />
-
-        <div className="mv-root">
-          <header className="mv-nav">
-            <div className="mv-container">
-              <VerloBrand />
-            </div>
-          </header>
-
-          <main className="mv-error">
-            <div className="mv-state-card">
+    const stateCard = (
+      <div className="mv-state-card">
               {missingProfile ? (
                 <>
                   <h1>
@@ -2698,6 +2688,21 @@ export default function MiVerloPage() {
                 </>
               )}
             </div>
+    )
+
+    return (
+      <>
+        <style dangerouslySetInnerHTML={{ __html: styles }} />
+
+        <div className="mv-root">
+          <header className="mv-nav">
+            <div className="mv-container">
+              <VerloBrand />
+            </div>
+          </header>
+
+          <main className="mv-error">
+            {missingProfile ? <SoloCaucionPanel view="tenant" missingProfile showEntry fallback={stateCard} /> : stateCard}
           </main>
         </div>
       </>
@@ -2909,6 +2914,7 @@ export default function MiVerloPage() {
             <MyGuarantorPortal onLogout={logout} embedded hideWhenEmpty />
             {data.user.role === "owner" && <OwnerGuarantorReview />}
             {data.user.role === "tenant" && <MyGuarantorInvite contracts={[...data.matches,...data.operations].map(item=>item.contract).filter((c):c is NonNullable<typeof c>=>Boolean(c))} />}
+            <SoloCaucionPanel view="tenant" showEntry />
             <MyCaucionStatus />
             <OwnerCaucionStatus />
             <section className="mv-section">

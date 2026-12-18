@@ -4,6 +4,7 @@ import PowerMarketButton from "@/components/powermarket/PowerMarketButton"
 import actionStyles from "@/components/powermarket/PowerMarketButton.module.css"
 import { createClient } from "@supabase/supabase-js"
 import VerloBrand from "@/components/VerloBrand"
+import SoloCaucionPanel from "@/components/solo-caucion/SoloCaucionPanel"
 import {trackPostHog} from "@/lib/posthog-client"
 
 type Application = {
@@ -428,6 +429,7 @@ export default function PowerMarketDashboard(){
       </tr>)}</tbody>
      </table>{visible.length===0&&<p style={{padding:"12px 20px",color:"#66565b"}}>No hay solicitudes para mostrar.</p>}</div>
     </div>
+    <SoloCaucionPanel view="partner" />
     {current&&<section id="powermarket-ficha" style={{background:"#fff",marginTop:18,padding:"22px",borderRadius:18,border:"1px solid #e7dde0"}}>
      <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:12,flexWrap:"wrap"}}><h2 style={{fontSize:21,margin:0}}>Ficha · {current.tenant?.full_name||"Interesado"}</h2><PowerMarketButton label="Cerrar ficha" icon="x" compact disabled={uiBusy} onClick={()=>{setSelected(null);setActionFeedback(null)}}/></div>
      <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(220px,1fr))",gap:18,marginTop:20}}>
