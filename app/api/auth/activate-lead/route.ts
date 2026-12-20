@@ -306,7 +306,7 @@ export async function POST(
       data: activationMetadata,
     }, "activation")
 
-    if (!result.ok) {
+    if (result.ok === false) {
       return NextResponse.json({ ok: false, error: result.error }, { status: result.status })
     }
 

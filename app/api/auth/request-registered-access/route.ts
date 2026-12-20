@@ -37,6 +37,6 @@ export async function POST(req:NextRequest){
    emailRedirectTo:'https://verlo.lat/auth/callback',
    ...(metadata?{data:metadata}:{})
  },'login')
- if(!result.ok)return json({ok:false,error:result.error},result.status)
+ if (result.ok === false)return json({ok:false,error:result.error},result.status)
  return json({ok:true,message:'Solicitamos el envío del enlace de acceso. Abrí únicamente el último correo recibido.'})
 }
