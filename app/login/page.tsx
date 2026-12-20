@@ -633,7 +633,7 @@ export default function LoginPage() {
 
       const payload = await response.json().catch(() => ({}))
 
-      if (!response.ok || (partnerAccess && payload.sent !== true)) {
+      if (!response.ok || (partnerAccess ? payload.sent !== true : payload.ok !== true)) {
         const failure = new Error(payload.error || "No pudimos enviar el acceso") as Error & {status?: number}
         failure.status = response.status
         throw failure
@@ -642,7 +642,7 @@ export default function LoginPage() {
       setInfo(
         partnerAccess
           ? "Enviamos un acceso nuevo al panel PowerMarket. Abrí únicamente el último correo recibido."
-          : "Si tu email está registrado en VERLO, recibirás un enlace seguro. Revisá también Spam o Correo no deseado."
+          : "Solicitamos el envío a tu email. Abrí únicamente el último correo recibido. Si no aparece, revisá Spam y esperá unos minutos antes de solicitar otro."
       )
     } catch (
       error
@@ -694,10 +694,7 @@ export default function LoginPage() {
           </h1>
 
           <p className="login-copy">
-            Usá el mismo email con el que
-            cargaste tu búsqueda o propiedad.
-            Te enviaremos un enlace seguro
-            para entrar.
+            Ingresá con tu email. Si ya cargaste una búsqueda o propiedad, usá esa misma dirección. Si es tu primera vez, confirmá tu email para crear un acceso básico y empezar.
           </p>
 
           <form
@@ -755,11 +752,11 @@ export default function LoginPage() {
             >
               {loading
                 ? "ENVIANDO ACCESO..."
-                : "ENTRAR A MI VERLO"}
+                : "ENVIAR ENLACE DE ACCESO"}
             </button>
 
             <p className="help">
-              No necesitás contraseña.
+              No necesitás contraseña. Solicitar el acceso no crea una búsqueda, publicación ni contrato.
             </p>
 
             <div

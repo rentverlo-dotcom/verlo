@@ -7,6 +7,8 @@ import {
   createClient,
 } from "@supabase/supabase-js"
 
+import { requestAccessEmail } from "@/lib/auth/access-email"
+
 export const runtime =
   "nodejs"
 
@@ -298,45 +300,14 @@ export async function POST(
       }
     }
 
-    const {
-      error:
-        authError,
-    } =
-      await supabaseAdmin
-        .auth
-        .signInWithOtp({
-          email,
+    const result = await requestAccessEmail(supabaseAdmin, email, {
+      shouldCreateUser: true,
+      emailRedirectTo: "https://verlo.lat/auth/callback",
+      data: activationMetadata,
+    }, "activation")
 
-          options: {
-            shouldCreateUser:
-              true,
-
-            emailRedirectTo:
-              "https://verlo.lat/auth/callback",
-
-            data:
-              activationMetadata,
-          },
-        })
-
-    if (
-      authError
-    ) {
-      console.error(
-        "activate lead magic link error:",
-        authError
-      )
-
-      return NextResponse.json(
-        {
-          ok: false,
-          error:
-            authError.message,
-        },
-        {
-          status: 500,
-        }
-      )
+    if (!result.ok) {
+      return NextResponse.json({ ok: false, error: result.error }, { status: result.status })
     }
 
     // =========================================================
