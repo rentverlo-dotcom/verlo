@@ -1121,7 +1121,8 @@ export default function PropietariosPage() {
             </p>
 
             <h1>
-              Hay inquilinos buscando alquilar directo. Tu propiedad puede matchear.
+              Hay inquilinos buscando alquilar directo.
+              <span className="hero-title-second">Tu propiedad puede matchear.</span>
             </h1>
 
             <p className="hero-copy">
@@ -1879,10 +1880,17 @@ const styles = `
 
   h1 {
     margin: 18px 0 0;
-    font-size: clamp(48px, 7vw, 92px);
-    line-height: .88;
-    letter-spacing: -.085em;
+    font-size: clamp(42px, 5.1vw, 64px);
+    font-weight: 750;
+    line-height: 1.08;
+    letter-spacing: -.032em;
+    word-spacing: .02em;
     max-width: 860px;
+  }
+
+  .hero-title-second {
+    display: block;
+    margin-top: .24em;
   }
 
   h2 {
@@ -2536,7 +2544,9 @@ const styles = `
     }
 
     h1 {
-      font-size: 48px;
+      font-size: clamp(34px, 8.5vw, 44px);
+      line-height: 1.12;
+      letter-spacing: -.025em;
     }
 
     h2 {
