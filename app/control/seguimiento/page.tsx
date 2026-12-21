@@ -3,6 +3,7 @@ import { useCallback,useEffect,useMemo,useState,useRef } from 'react'
 import { supabase } from '@/lib/supabase/client'
 import VerloBrand from '@/components/VerloBrand'
 import SoloCaucionPanel from "@/components/solo-caucion/SoloCaucionPanel"
+import PowerMarketFinance from "@/components/powermarket/PowerMarketFinance"
 import { whatsappNumber,mailtoLink } from '@/lib/admin/commercial-contacts'
 import { initialQuoteMoney } from '@/lib/powermarket/initial-quote'
 import WhatsAppTracker from '@/components/control/WhatsAppTracker'
@@ -157,6 +158,7 @@ export default function CommercialControl(){
     <div className="tools"><button className={scope==='launch'?'active':''} onClick={()=>{setDetail(null);setScope('launch')}}>Desde 09/12/2026</button><button className={scope==='all'?'active':''} onClick={()=>{setDetail(null);setScope('all')}}>Todo el historial</button><small>Actualizado: {dt(data.asOf)} · Zona horaria Argentina</small></div>
     <p className="period">{scope==='launch'?'Personas con al menos un formulario desde el 9 de diciembre de 2026 (00:00, Argentina); se incluyen sus matches con usuarios anteriores. No implica actividad reciente ni sesión iniciada.':'Todas las personas registradas en el historial, salvo pruebas identificadas. No implica actividad reciente.'}</p>
     <div className="cards">{[['Personas únicas',data.totalPeople],['Matches activos',data.matches.filter(m=>!m.discarded&&m.step<8).length],['Matches con solicitud de caución',actions.filter(m=>m.hasApplication).length],['Solicitantes de caución',applicants.length],['Precio aceptado · precalificar',applicants.filter(p=>p.initialQuotePriority).length],['Precalificados',applicants.filter(p=>p.applicationStatus==='prequalified').length],['Caución sin match',supply.length],['Firmas completadas',data.matches.filter(m=>m.step===8&&!m.discarded).length]].map(([label,value])=><article key={label}><strong>{value}</strong>{label}</article>)}</div>
+    <PowerMarketFinance view="control" />
     <div id="solo-caucion"><SoloCaucionPanel view="control" /></div>
     <div className="tools"><a className="login" href="/control/accesos">Historial de accesos</a></div>
     <div className="control-tabs" role="navigation" aria-label="Seguimiento">{tabs.map(([id,label])=><button key={id} className={tab===id?'active':''} onClick={()=>{setTab(id);setQuery('');setDetail(null)}}>{label}</button>)}</div>

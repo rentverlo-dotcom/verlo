@@ -221,6 +221,7 @@ export default async function ControlPage({
           <span style={{...homeLink,background:"#050002"}}>General</span>
           <a style={{...homeLink,background:"#f2a8a9",color:"#050002"}} href={"/control?"+new URLSearchParams({token:params.token||"",tab:"mvp",period:"all",...(params.days?{days:params.days}:{})})}>MVP · Lanzamiento</a>
           <a style={{...homeLink,background:"#fffaf8",color:"#050002",border:"1px solid rgba(5,0,2,.12)"}} href="/control/seguimiento">Seguimiento comercial</a>
+          <a style={homeLink} href="/control/seguimiento#liquidaciones-powermarket">Liquidaciones PowerMarket</a>
         </nav>
         <section style={sectionBlock}>
           <SectionHeader
@@ -374,7 +375,7 @@ export default async function ControlPage({
               <Metric label="Cobros aprobados VERLO (ARS)" value={money(commercial.contractRevenue)} />
               <Metric label="Créditos Signatura mínimos estimados" value={commercial.minCredits} />
               <Metric label="Costo Signatura mínimo estimado" value={money(commercial.estimatedMinSignatureCost)} />
-              <Metric label="Comisión PM devengada" value="Sin prima neta registrada" />
+              <Metric label="Comisión PM devengada" value="Consultar liquidaciones" />
             </section>
             <section style={grid4}>
               <Metric label="Contratos pagados vinculados a PM confirmado" value={commercial.paidWithPolicy} />
@@ -382,10 +383,10 @@ export default async function ControlPage({
               <Metric label="Otros cobros de contratos" value={money(commercial.otherContractRevenue)} />
               <Metric label="Cobertura atribución exacta Meta" value={metaData.ok&&commercial.attributionCoverage!==null?(commercial.attributionCoverage*100).toFixed(1)+"%":"—"} />
             </section>
-            <p style={subtitle}>Signatura: $460.000 / 300 créditos. No incluye intentos fallidos ni firmas pendientes eventualmente cobradas. Comisión PowerMarket: 50% de la prima neta, no del importe de cotización. Las comisiones efectivamente liquidadas y los costos de Mercado Pago no se infieren; el ROI real queda sin dato hasta contar con dichos registros. Los cobros incluyen registros de producción, incluidas pruebas que no estén identificadas como tales.</p>
+            <p style={subtitle}>Signatura: $460.000 / 300 créditos. No incluye intentos fallidos ni firmas pendientes eventualmente cobradas. Comisión PowerMarket: 50% de la prima neta, no del importe de cotización. Las comisiones se consultan en Liquidaciones PowerMarket; no se integran automáticamente al ROI. Los costos de Mercado Pago no se infieren. Los cobros incluyen registros de producción, incluidas pruebas que no estén identificadas como tales.</p>
             <section style={grid4}>
               <Metric label="Prima neta promedio" value="Sin dato" />
-              <Metric label="Comisión PM cobrada" value="Sin liquidación registrada" />
+              <Metric label="Comisión PM cobrada" value="Consultar liquidaciones" />
               <Metric label="Comisiones Mercado Pago" value="Sin dato" />
               <Metric label="ROI real" value="Pendiente de costos e ingresos completos" />
             </section>
@@ -513,7 +514,7 @@ async function LaunchPanel({params}:{params:{token?:string; period?:string; days
   return <main style={page}><section style={shell}>
     <header style={{...header,flexWrap:"wrap"}}>
       <div><p style={eyebrow}>VERLO CONTROL · MVP</p><h1 style={title}>Lanzamiento</h1><p style={subtitle}>Desde el 09/12/2026 · Argentina · datos en vivo</p></div>
-      <div style={{display:"flex",flexWrap:"wrap",gap:10}}><a style={homeLink} href="/control/seguimiento">Seguimiento comercial</a><a style={homeLink} href={href()}>Volver a control general</a></div>
+      <div style={{display:"flex",flexWrap:"wrap",gap:10}}><a style={homeLink} href="/control/seguimiento">Seguimiento comercial</a><a style={homeLink} href="/control/seguimiento#liquidaciones-powermarket">Liquidaciones PowerMarket</a><a style={homeLink} href={href()}>Volver a control general</a></div>
     </header>
     <nav aria-label="Período MVP" style={{display:"flex",flexWrap:"wrap",gap:10,marginBottom:24}}>
       {([["yesterday","Ayer"],["today","Hoy"],["all","Desde el lanzamiento"]] as [LaunchPeriod,string][]).map(([p,label])=><a key={p} href={href(p)} aria-current={selected===p?"page":undefined} style={{...homeLink,background:selected===p?"#f2a8a9":"#fffaf8",color:"#050002",border:"1px solid rgba(5,0,2,.12)"}}>{label}</a>)}
@@ -544,8 +545,8 @@ async function LaunchPanel({params}:{params:{token?:string; period?:string; days
         {metrics([["Solicitudes ingresadas",report.applications],["Precalificaciones registradas",report.prequalified],["Cotizaciones",report.quotes],["Operaciones aprobadas",report.operationApproved],["Pólizas con pago confirmado",report.policiesPaid],["Pólizas emitidas",report.policiesIssued]])}
       </section>
       <section style={sectionBlock}><SectionHeader kicker="FACTURACIÓN" title="Cobros y rentabilidad"/>
-        {metrics([["Cobros aprobados · contratos tradicionales",money(report.revenue)],["Comisión caución liquidada","Sin dato"],["Costos reales Mercado Pago y Signatura","Sin dato"],["ROI real","Sin dato"]])}
-        <p style={subtitle}>Cobros brutos en ARS, deduplicados por ID de pago del proveedor. No equivale a facturación fiscal ni ganancia. No se infiere comisión de caución ni rentabilidad. Temporarios no están incluidos en este embudo ni en los cobros tradicionales.</p>
+        {metrics([["Cobros aprobados · contratos tradicionales",money(report.revenue)],["Comisión caución liquidada","Consultar liquidaciones"],["Costos reales Mercado Pago y Signatura","Sin dato"],["ROI real","Sin dato"]])}
+        <p style={subtitle}>Cobros brutos en ARS, deduplicados por ID de pago del proveedor. No equivale a facturación fiscal ni ganancia. Las comisiones de caución se consultan en Liquidaciones PowerMarket; este reporte no calcula rentabilidad. Temporarios no están incluidos en este embudo ni en los cobros tradicionales.</p>
       </section>
       <section style={sectionBlock}><SectionHeader kicker="REACTIVACIÓN" title="Notificaciones"/>
         {metrics([["Emails aceptados por proveedor",report.emailAccepted],["Emails registrados fallidos",report.emailFailed],["Push registrados enviados",report.pushSent],["Push registrados fallidos",report.pushFailed],["Leads con nueva suscripción push",report.subscribed]])}

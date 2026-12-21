@@ -1,6 +1,8 @@
 import { createClient } from "@supabase/supabase-js"
 import { reportWindow, summarizeCommercial, type Row } from "./commercial-funnel"
 
+import { mergeTraditionalPayments } from "./powermarket-accounting"
+
 type Window = ReturnType<typeof reportWindow>
 
 export async function getCommercialData(window: Window, metaRows: Row[], metaOk: boolean) {
@@ -22,17 +24,19 @@ export async function getCommercialData(window: Window, metaRows: Row[], metaOk:
   const period=(column:string)=>(q:any)=>q.gte(column,window.start).lt(column,window.end)
   const milestones=["created_at","owner_completed_at","ready_to_connect_at","tenant_post_visit_decided_at","owner_post_visit_decided_at"]
   try{
-    const [leads,matches,payments,policies,quotes,applications,identities,signatures]=await Promise.all([
+    const [leads,matches,payments,legacyPolicies,accounting,quotes,applications,identities,signatures]=await Promise.all([
       read("lead_intake","id,role,meta_campaign_id",period("created_at")),
       read("lead_matches","id,tenant_lead_id,owner_lead_id,created_at,owner_completed_at,ready_to_connect_at,tenant_post_visit_decided_at,owner_post_visit_decided_at",
         q=>q.or(milestones.map(c=>"and("+c+".gte."+window.start+","+c+".lt."+window.end+")").join(","))),
       read("lead_payments","id,lead_contract_id,lead_match_id,tenant_lead_id,provider_payment_id,status,currency,amount,approved_at",q=>period("approved_at")(q).eq("status","approved")),
       read("caucion_policies","id,application_id,lead_contract_id,payment_confirmed_at,issued_at",q=>q.or("payment_confirmed_at.lt."+window.end+",issued_at.lt."+window.end)),
+      read("powermarket_accounting_operations","id:operation_id,application_id,lead_contract_id:operation_id,payment_confirmed_at,issued_at",q=>q.eq("source","verlo").eq("is_test",false).lt("payment_confirmed_at",window.end),"operation_id"),
       read("caucion_quotes","id,created_at",period("created_at")),
       read("caucion_applications","id,tenant_lead_id,submitted_at",period("submitted_at")),
       read("signatura_tenant_identity_bindings","tenant_user_id,verification_status,verified_at",q=>period("verified_at")(q).eq("verification_status","verified"),"tenant_user_id"),
       read("signatura_contract_signings","id,lead_contract_id,status,completed_at,guarantor_signature_id",q=>period("completed_at")(q).eq("status","completed")),
     ])
+    const policies=mergeTraditionalPayments(legacyPolicies,accounting)
     return summarizeCommercial({leads,matches,payments,policies,quotes,applications,identities,signatures,metaRows,metaOk,start:window.start,end:window.end})
   }catch{
     // Missing source means unknown, not zero; never show a partial ROI.

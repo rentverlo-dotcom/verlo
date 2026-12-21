@@ -1,4 +1,5 @@
 import type { Row } from "./commercial-funnel"
+import { mergeTraditionalPayments } from "./powermarket-accounting"
 
 export const LAUNCH = "2026-12-09T03:00:00.000Z"
 export type LaunchPeriod = "yesterday" | "today" | "all"
@@ -122,7 +123,7 @@ export async function getLaunchData(db:any,w:Window) {
   const since=(col:string)=>(q:any)=>q.gte(col,LAUNCH).lt(col,w.end)
   const anySince=(cols:string[])=>(q:any)=>q.or(cols.map(c=>"and("+c+".gte."+LAUNCH+","+c+".lt."+w.end+")").join(","))
   const history=(q:any)=>q.lt("created_at",w.end)
-  const [leads,media,matches,contracts,payments,signatures,profiles,identities,applications,caucionEvents,quotes,policies,push,outbox,subscriptions,tenantLinks,ownerLinks,tempDemands,tempProperties,tempMatches,tempReservations,tempContracts,tempSignatures]=await Promise.all([
+  const [leads,media,matches,contracts,payments,signatures,profiles,identities,applications,caucionEvents,quotes,legacyPolicies,accounting,push,outbox,subscriptions,tenantLinks,ownerLinks,tempDemands,tempProperties,tempMatches,tempReservations,tempContracts,tempSignatures]=await Promise.all([
     read("lead_intake","id,email,role,intent,created_at,utm_medium,utm_campaign,fbclid,meta_campaign_id,meta_ad_id",history),
     read("owner_property_media","id,lead_id,created_at,r2_key",since("created_at")),
     read("lead_matches","id,tenant_lead_id,owner_lead_id,created_at,tenant_interest_at,owner_interest_at,ready_to_connect_at,tenant_post_visit_decision,owner_post_visit_decision,tenant_post_visit_decided_at,owner_post_visit_decided_at",anySince(["created_at","tenant_interest_at","owner_interest_at","ready_to_connect_at","tenant_post_visit_decided_at","owner_post_visit_decided_at"])),
@@ -134,7 +135,8 @@ export async function getLaunchData(db:any,w:Window) {
     read("caucion_applications","id,tenant_lead_id,submitted_at",history),
     read("caucion_events","id,application_id,event_type,created_at",since("created_at")),
     read("caucion_quotes","id,application_id,created_at",since("created_at")),
-    read("caucion_policies","id,application_id,payment_confirmed_at,issued_at",anySince(["payment_confirmed_at","issued_at"])),
+    read("caucion_policies","id,application_id,lead_contract_id,payment_confirmed_at,issued_at",anySince(["payment_confirmed_at","issued_at"])),
+    read("powermarket_accounting_operations","id:operation_id,application_id,lead_contract_id:operation_id,payment_confirmed_at,issued_at",q=>since("payment_confirmed_at")(q).eq("source","verlo").eq("is_test",false),"operation_id"),
     read("lead_notification_events","id,lead_id,status,created_at,sent_at",anySince(["created_at","sent_at"])),
     read("verlo_email_outbox","id,recipient_email,status,created_at,accepted_at",anySince(["created_at","accepted_at"])),
     read("push_subscriptions","id,lead_id,created_at",since("created_at")),
@@ -147,5 +149,6 @@ export async function getLaunchData(db:any,w:Window) {
     read("temporary_contracts","id,reservation_id,created_at",history),
     read("signatura_temporary_contract_signings","id,temporary_contract_id,status,completed_at",since("completed_at")),
   ])
+  const policies=mergeTraditionalPayments(legacyPolicies,accounting)
   return summarizeLaunch(w,{leads,media,matches,contracts,payments,signatures,profiles,identities,applications,caucionEvents,quotes,policies,push,outbox,subscriptions,tenantLinks,ownerLinks,tempDemands,tempProperties,tempMatches,tempReservations,tempContracts,tempSignatures})
 }

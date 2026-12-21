@@ -5,6 +5,7 @@ import actionStyles from "@/components/powermarket/PowerMarketButton.module.css"
 import { createClient } from "@supabase/supabase-js"
 import VerloBrand from "@/components/VerloBrand"
 import SoloCaucionPanel from "@/components/solo-caucion/SoloCaucionPanel"
+import PowerMarketFinance from "@/components/powermarket/PowerMarketFinance"
 import {trackPostHog} from "@/lib/posthog-client"
 import {initialQuoteEligible,initialQuoteLabel,initialQuoteState,initialQuoteMoney,type InitialQuote} from "@/lib/powermarket/initial-quote"
 
@@ -39,6 +40,7 @@ const employmentLabels:Record<string,string>={
 }
 export default function PowerMarketDashboard(){
  const [items,setItems]=useState<Application[]>([]),[selected,setSelected]=useState<string|null>(null)
+ const [financeRefresh,setFinanceRefresh]=useState(0)
  const [error,setError]=useState(""),[loading,setLoading]=useState(true),[email,setEmail]=useState("")
  const [logged,setLogged]=useState(false),[busy,setBusy]=useState(false),[filter,setFilter]=useState("all"),[search,setSearch]=useState("")
  const [notice,setNotice]=useState("")
@@ -71,7 +73,7 @@ export default function PowerMarketDashboard(){
   const res=await fetch("/api/powermarket/applications",{headers:{Authorization:`Bearer ${access}`},cache:"no-store"})
   const json=await res.json().catch(()=>({}))
   if(!res.ok){setError(json.error||"Acceso denegado");setItems([]);setLogged(false)}
-  else{setError("");setItems(json.applications||[]);setLogged(true)}
+  else{setError("");setItems(json.applications||[]);setLogged(true);setFinanceRefresh(n=>n+1)}
   setLoading(false)
  }
  useEffect(()=>{
@@ -273,6 +275,7 @@ export default function PowerMarketDashboard(){
   const data=await res.json().catch(()=>({}))
   if(!res.ok)throw Error(data.error||"No se pudo aprobar la operación.")
   trackPostHog("powermarket_operation_approved", {area:"powermarket",role:"partner"})
+  setFinanceRefresh(n=>n+1)
   await loadReviews().catch(()=>console.error("No se pudo actualizar el estado de la operación"))
   return data.notification_errors?.length
     ? "Operación aprobada. La notificación de alguna parte requiere reintento; pueden continuar desde Mi VERLO."
@@ -380,6 +383,7 @@ export default function PowerMarketDashboard(){
     const data=await response.json().catch(()=>({}))
     if(!response.ok||!data.ok)throw Error(data.error||"No se pudo adjuntar el certificado.")
     trackPostHog("powermarket_certificate_registered",{area:"powermarket",role:"partner"})
+    setFinanceRefresh(n=>n+1)
     setCertificateFiles(old=>({...old,[review.id]:null}))
     await loadReviews()
     return "Certificado adjuntado al contrato. Disponible para inquilino y propietario."
@@ -444,6 +448,7 @@ export default function PowerMarketDashboard(){
     <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(170px,1fr))",gap:12,marginBottom:20}}>
      {[[counts.new,"Nuevas"],[counts.review,"En evaluación"],[counts.moreInfo,"Documentación pendiente"],[counts.approved,"Precalificadas"],[counts.alternative,"Monto alternativo"]].map(([count,label])=><div key={label} style={{background:"#fff",border:"1px solid #e7dde0",borderRadius:16,padding:18}}><div style={{fontSize:29,fontWeight:800}}>{count}</div><div style={{color:"#66565b"}}>{label}</div></div>)}
     </div>
+    <PowerMarketFinance view="partner" refreshKey={financeRefresh} />
     <div style={{background:"#fff",border:"1px solid #e7dde0",borderRadius:18,overflow:"hidden"}}>
      <div style={{padding:16,display:"flex",gap:10,flexWrap:"wrap",alignItems:"center"}}>
       <input aria-label="Buscar interesado" placeholder="Buscar nombre, email o teléfono" value={search} onChange={e=>setSearch(e.target.value)} style={{...control,maxWidth:340}}/>
