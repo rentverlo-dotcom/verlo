@@ -54,7 +54,7 @@ export default function PowerMarketDashboard(){
  const [certificateFiles,setCertificateFiles]=useState<Record<string,File|null>>({})
  const current=items.find(item=>item.id===selected)||null
  const visible=useMemo(()=>items.filter(item=>(filter==="all"||item.status===filter||(filter==="initial_accepted"&&item.initial_quote_status==="accepted"&&initialQuoteEligible(item.status)))&&(!search||[item.tenant?.full_name,item.tenant?.email,item.tenant?.phone,item.id].some(v=>String(v||"").toLowerCase().includes(search.toLowerCase())))).sort((a,b)=>Number(b.initial_quote_status==="accepted"&&initialQuoteEligible(b.status))-Number(a.initial_quote_status==="accepted"&&initialQuoteEligible(a.status))),[items,filter,search])
- const counts={new:items.filter(i=>i.status==="submitted").length,review:items.filter(i=>["under_review","more_info_required"].includes(i.status)).length,approved:items.filter(i=>["prequalified","alternative_offered"].includes(i.status)).length}
+ const counts={new:items.filter(i=>i.status==="submitted").length,review:items.filter(i=>i.status==="under_review").length,moreInfo:items.filter(i=>i.status==="more_info_required").length,approved:items.filter(i=>i.status==="prequalified").length,alternative:items.filter(i=>i.status==="alternative_offered").length}
  async function token(){return (await supabase.auth.getSession()).data.session?.access_token}
  async function refresh(){
   const access=await token()
@@ -442,7 +442,7 @@ export default function PowerMarketDashboard(){
      <h1 style={{fontSize:27,lineHeight:1.2,margin:0}}>Solicitudes de caución</h1><span style={{color:"#66565b"}}>{items.length} registros · últimas 100 solicitudes</span>
     </div>
     <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(170px,1fr))",gap:12,marginBottom:20}}>
-     {[[counts.new,"Nuevas"],[counts.review,"En evaluación"],[counts.approved,"Precalificadas"]].map(([count,label])=><div key={label} style={{background:"#fff",border:"1px solid #e7dde0",borderRadius:16,padding:18}}><div style={{fontSize:29,fontWeight:800}}>{count}</div><div style={{color:"#66565b"}}>{label}</div></div>)}
+     {[[counts.new,"Nuevas"],[counts.review,"En evaluación"],[counts.moreInfo,"Documentación pendiente"],[counts.approved,"Precalificadas"],[counts.alternative,"Monto alternativo"]].map(([count,label])=><div key={label} style={{background:"#fff",border:"1px solid #e7dde0",borderRadius:16,padding:18}}><div style={{fontSize:29,fontWeight:800}}>{count}</div><div style={{color:"#66565b"}}>{label}</div></div>)}
     </div>
     <div style={{background:"#fff",border:"1px solid #e7dde0",borderRadius:18,overflow:"hidden"}}>
      <div style={{padding:16,display:"flex",gap:10,flexWrap:"wrap",alignItems:"center"}}>
