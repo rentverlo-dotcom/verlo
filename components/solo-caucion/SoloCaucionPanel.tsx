@@ -29,7 +29,7 @@ async function document(row:RequestRow,kind:string,view:View){
   const result=await request('/api/caucion/document',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:row.id,kind,view})})
   const a=window.document.createElement('a'); a.href=result.url;a.rel='noopener noreferrer';a.referrerPolicy='no-referrer';a.download='';a.click()
 }
-function ApplicationForm({email,onDone}:{email:string;onDone:()=>void}){
+function ApplicationForm({onDone}:{onDone:()=>void}){
   const [busy,setBusy]=useState(false),[error,setError]=useState(''),[employmentType,setEmployment]=useState('salary_receipt'),[purpose,setPurpose]=useState<'external_rental'|'prequalification'>('external_rental')
   async function submit(e:FormEvent<HTMLFormElement>){
     e.preventDefault();if(busy)return
@@ -54,7 +54,7 @@ function ApplicationForm({email,onDone}:{email:string;onDone:()=>void}){
     <fieldset className={styles.formGroup}><legend>Tus datos</legend>
     <div className={styles.grid}>
       <label>Nombre y apellido<input required name="full_name" minLength={3} maxLength={150} autoComplete="name"/></label>
-      <label>Email verificado<input value={email} readOnly/></label>
+      <div><strong>Correo verificado</strong><p>Usaremos el correo de tu sesión actual. Para usar otro, cerrá sesión arriba.</p></div>
       <label>Teléfono<input required name="phone" type="tel" minLength={7} maxLength={30} autoComplete="tel"/></label>
       <label>DNI<input name="dni" required inputMode="numeric" pattern="[0-9]{6,9}" maxLength={9}/></label>
       <label>CUIT/CUIL (11 dígitos)<input required name="cuit_cuil" inputMode="numeric" pattern="[0-9]{11}" maxLength={11}/></label>
@@ -202,7 +202,7 @@ export default function SoloCaucionPanel({view,publicPage=false,showEntry=false,
     {loading?<p>Cargando…</p>:login&&publicPage?<form onSubmit={send}><p>Confirmá tu correo para iniciar la solicitud y seguirla desde Mi VERLO.</p><label>Email<input type="email" value={email} onChange={e=>setEmail(e.target.value)} maxLength={254} required autoComplete="email"/></label><div className={styles.buttons} style={{marginTop:12}}><button type="submit" disabled={busy} className={styles.primary}>{busy?'Enviando…':'Recibir acceso por email'}</button></div>{sent&&<p className={styles.success} role="status">Te enviamos un acceso. Abrí el último correo recibido (revisá Spam) para volver a este formulario.</p>}</form>:error?<><p role="alert" className={styles.error}>{error}</p><button onClick={()=>void load()}>Reintentar</button></>:data&&view==='tenant'?<>
       {rows.map(row=><Detail key={row.id+':'+row.revision} row={row} view={view} onDone={()=>void load()}/>)}
       {rows.length>0&&<PushConsent/>}
-      {!active&&(publicPage&&(rows.length===0||newForm)?<ApplicationForm email={data.email} onDone={()=>{setNewForm(false);void load()}}/>:publicPage?<button className={styles.primary} onClick={()=>setNewForm(true)}>Nueva solicitud</button>:<div><p>{rows.length?'Podés iniciar otra solicitud si ya tenés un nuevo alquiler.':'Si conseguiste una vivienda por fuera de VERLO, podés solicitar el seguro de caución sin contratar el contrato.'}</p><a className={styles.button+' '+styles.primary} href="/caucion">{rows.length?'Nueva solicitud':'Solicitar solo caución'}</a></div>)}
+      {!active&&(publicPage&&(rows.length===0||newForm)?<ApplicationForm onDone={()=>{setNewForm(false);void load()}}/>:publicPage?<button className={styles.primary} onClick={()=>setNewForm(true)}>Nueva solicitud</button>:<div><p>{rows.length?'Podés iniciar otra solicitud si ya tenés un nuevo alquiler.':'Si conseguiste una vivienda por fuera de VERLO, podés solicitar el seguro de caución sin contratar el contrato.'}</p><a className={styles.button+' '+styles.primary} href="/caucion">{rows.length?'Nueva solicitud':'Solicitar solo caución'}</a></div>)}
       {publicPage&&<p><a href="/mi-verlo">Volver a Mi VERLO</a></p>}
     </>:data&&<>
       <p>Solicitudes de caución y precalificación · todo el historial. No generan matches ni contratos VERLO.</p>
