@@ -1,7 +1,7 @@
 'use client'
 import { useEffect,useState,useCallback,useRef,type FormEvent,type ReactNode } from 'react'
 import { supabase } from '@/lib/supabase/client'
-import { actionsFor,statuses,money,terminal,documentsReady,type Row,type Action } from '@/lib/solo-caucion/model'
+import { actionsFor,statuses,money,terminal,documentsReady,validEmail,type Row,type Action } from '@/lib/solo-caucion/model'
 import {trackPostHog} from '@/lib/posthog-client'
 import {currentAttribution,clearAttribution} from '@/lib/solo-caucion/attribution'
 import styles from './SoloCaucion.module.css'
@@ -31,11 +31,25 @@ async function document(row:RequestRow,kind:string,view:View){
 }
 function ApplicationForm({verifiedEmail,initialEmail,onDone}:{verifiedEmail:string;initialEmail:string;onDone:()=>void}){
   const [busy,setBusy]=useState(false),[error,setError]=useState(''),[employmentType,setEmployment]=useState('salary_receipt'),[purpose,setPurpose]=useState<'external_rental'|'prequalification'>('external_rental')
+  const [enteredEmail,setEnteredEmail]=useState(initialEmail),[verificationBusy,setVerificationBusy]=useState(false),[verificationSent,setVerificationSent]=useState(''),[verificationError,setVerificationError]=useState('')
+  const normalizedEmail=enteredEmail.trim().toLowerCase()
+  const needsVerification=validEmail(normalizedEmail)&&normalizedEmail!==verifiedEmail.trim().toLowerCase()
+  async function verifyEmail(){
+    if(!needsVerification||verificationBusy)return
+    setVerificationBusy(true);setVerificationError('')
+    try{
+      const res=await fetch('/api/caucion/access',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:normalizedEmail,attribution:currentAttribution()})})
+      const body=await res.json()
+      if(!res.ok||!body.ok)throw new Error(body.error||'No pudimos enviar el acceso')
+      setVerificationSent(normalizedEmail)
+      trackPostHog('solo_caucion_access_requested',{area:'solo_caucion'})
+    }catch(e){setVerificationError(e instanceof Error?e.message:'No pudimos enviar el enlace')}finally{setVerificationBusy(false)}
+  }
   async function submit(e:FormEvent<HTMLFormElement>){
-    e.preventDefault();if(busy)return
+    e.preventDefault();if(busy||verificationBusy)return
     const data=new FormData(e.currentTarget);setError('')
     if(String(data.get('email')||'').trim().toLowerCase()!==verifiedEmail.trim().toLowerCase()){
-      setError('Para usar ese email, verificá tu correo con el botón «Cambiar email».');return
+      setError('Verificá el email indicado antes de enviar la solicitud.');return
     }
     setBusy(true)
     const attribution=currentAttribution();if(attribution)data.set('marketing_attribution',JSON.stringify(attribution))
@@ -58,7 +72,8 @@ function ApplicationForm({verifiedEmail,initialEmail,onDone}:{verifiedEmail:stri
     <fieldset className={styles.formGroup}><legend>Tus datos</legend>
     <div className={styles.grid}>
       <label>Nombre y apellido<input required name="full_name" minLength={3} maxLength={150} autoComplete="name"/></label>
-      <label>Email<input required name="email" type="email" maxLength={254} autoComplete="email" defaultValue={initialEmail}/></label>
+      <div><label>Email<input required name="email" type="email" maxLength={254} autoComplete="email" value={enteredEmail} onChange={e=>{setEnteredEmail(e.target.value);setVerificationError('');setError('')}}/></label>
+      {needsVerification&&<div className={styles.buttons} style={{marginTop:8}}>{verificationSent===normalizedEmail?<small role="status">Revisá tu correo y abrí el enlace para continuar.</small>:<button type="button" disabled={verificationBusy||busy} onClick={()=>void verifyEmail()}>{verificationBusy?'Enviando…':'Verificar email'}</button>}{verificationError&&<small role="alert" className={styles.error}>{verificationError}</small>}</div>}</div>
       <label>Teléfono<input required name="phone" type="tel" minLength={7} maxLength={30} autoComplete="tel"/></label>
       <label>DNI<input name="dni" required inputMode="numeric" pattern="[0-9]{6,9}" maxLength={9}/></label>
       <label>CUIT/CUIL (11 dígitos)<input required name="cuit_cuil" inputMode="numeric" pattern="[0-9]{11}" maxLength={11}/></label>
@@ -81,7 +96,7 @@ function ApplicationForm({verifiedEmail,initialEmail,onDone}:{verifiedEmail:stri
     </details>
     <p><label className={styles.check}><input type="checkbox" name="consent" value="yes" required/>Autorizo a VERLO a compartir estos datos y archivos con PowerMarket para evaluar y gestionar exclusivamente mi solicitud de caución.</label></p>
     {process.env.NEXT_PUBLIC_SOLO_CAUCION_META_ENABLED==='true'&&<p><label className={styles.check}><input type="checkbox" name="marketing_consent" value="yes"/>Acepto, de manera opcional, que VERLO comunique a Meta la finalización de mi solicitud y el identificador de clic publicitario para medir anuncios, sin compartir mis datos personales declarados ni documentación.</label></p>}
-    {error&&<p role="alert" className={styles.error}>{error}</p>}<button className={styles.primary} disabled={busy} type="submit">{busy?'Enviando…':'Enviar solicitud de caución'}</button>
+    {error&&<p role="alert" className={styles.error}>{error}</p>}<button className={styles.primary} disabled={busy||verificationBusy||needsVerification} type="submit">{busy?'Enviando…':'Enviar solicitud de caución'}</button>
   </form>
 }
 function PushConsent(){
@@ -212,7 +227,7 @@ export default function SoloCaucionPanel({view,publicPage=false,showEntry=false,
   const paid=rows.filter(r=>r.payment_confirmed_at),issued=rows.filter(r=>r.issued_at)
   const net=paid.filter(r=>r.net_premium_ars!=null).reduce((s,r)=>s+Number(r.net_premium_ars),0)
   return <section className={styles.panel+' ph-no-capture ph-mask'} data-ph-no-capture data-ph-mask>
-    <div className={styles.bar}><h2>{view==='tenant'?'Solo caución':view==='partner'?'Solo caución · alquileres externos':'Solo caución · operaciones independientes'}</h2>{data&&<div className={styles.buttons}>{(!publicPage||rows.length>0)&&<button type="button" disabled={loading} onClick={()=>void load()}>Actualizar</button>}{(publicPage||missingProfile)&&<button type="button" onClick={async()=>{await supabase.auth.signOut({scope:'local'});window.location.assign('/caucion')}}>{publicPage?'Cambiar email':'Cerrar sesión'}</button>}</div>}</div>
+    <div className={styles.bar}><h2>{view==='tenant'?'Solo caución':view==='partner'?'Solo caución · alquileres externos':'Solo caución · operaciones independientes'}</h2>{data&&<div className={styles.buttons}>{(!publicPage||rows.length>0)&&<button type="button" disabled={loading} onClick={()=>void load()}>Actualizar</button>}{(missingProfile||publicPage&&rows.length>0&&(active||!newForm))&&<button type="button" onClick={async()=>{await supabase.auth.signOut({scope:'local'});window.location.assign('/caucion')}}>Cerrar sesión</button>}</div>}</div>
     {loading?<p>Cargando…</p>:login&&publicPage?<form onSubmit={send}><p>Confirmá tu correo para iniciar la solicitud y seguirla desde Mi VERLO.</p><label>Email<input type="email" value={email} onChange={e=>setEmail(e.target.value)} maxLength={254} required autoComplete="email"/></label><div className={styles.buttons} style={{marginTop:12}}><button type="submit" disabled={busy} className={styles.primary}>{busy?'Enviando…':'Recibir acceso por email'}</button></div>{sent&&<p className={styles.success} role="status">Te enviamos un acceso. Abrí el último correo recibido (revisá Spam) para volver a este formulario.</p>}</form>:error?<><p role="alert" className={styles.error}>{error}</p><button onClick={()=>void load()}>Reintentar</button></>:data&&view==='tenant'?<>
       {rows.map(row=><Detail key={row.id+':'+row.revision} row={row} view={view} onDone={()=>void load()}/>)}
       {rows.length>0&&<PushConsent/>}
