@@ -1,0 +1,51 @@
+.page{--ink:#050002;--rose:#f2a8a9;--paper:#f2ebec;--soft:#fffaf8;color:var(--ink);background:var(--paper);font-family:Inter,system-ui,sans-serif;min-height:100vh}
+.page h1,.page h2,.page h3,.page p{margin:0}
+.page h1,.page h2,.page h3{color:var(--ink);font-family:Inter,system-ui,sans-serif}
+.page em{font-family:Georgia,'Times New Roman',serif;font-weight:500;letter-spacing:-.045em}
+.page p{color:#524b4c;line-height:1.6}
+.page a:focus-visible,.page button:focus-visible,.page input:focus-visible,.page select:focus-visible{outline:3px solid #9b4b62;outline-offset:4px}
+.header{position:relative;z-index:1;background:var(--paper);border-bottom:1px solid #dfd4d6;backdrop-filter:none}
+.nav{max-width:1200px;margin:auto;padding:18px 28px;display:flex;justify-content:space-between;align-items:center;gap:24px}
+.navLinks{display:flex;align-items:center;gap:28px;font-weight:750;font-size:14px}
+.hero{background:radial-gradient(ellipse at 0 0,#f4cbd0 0,transparent 64%),linear-gradient(120deg,#f3e9e9,#f7f0e7)}
+.heroInner{max-width:1200px;margin:auto;padding:clamp(44px,7vw,104px) 28px;display:grid;grid-template-columns:minmax(0,1.17fr) minmax(0,.83fr);gap:clamp(28px,5vw,76px);align-items:center}
+.partner{font-weight:800;font-size:14px;letter-spacing:.025em;margin-bottom:28px!important;color:var(--ink)!important}
+.partner span{margin:0 5px;color:#a65e6b}
+.heroText h1{font-size:clamp(42px,5.2vw,74px);letter-spacing:-.045em;line-height:1.04;font-weight:850}
+.heroText h1 em{display:inline-block;font-size:.82em;margin-top:8px}
+.heroText .lead{font-size:clamp(17px,1.7vw,21px);margin-top:26px;max-width:570px}
+.ctas{display:flex;flex-wrap:wrap;align-items:center;gap:16px 24px;margin:30px 0 12px}
+.primary,.secondary{border:1px solid var(--ink);display:inline-flex;align-items:center;justify-content:space-between;gap:18px;background:var(--rose);padding:16px 24px;border-radius:14px;box-shadow:0 5px 0 var(--ink);color:var(--ink);font-size:16px;font-weight:850;transition:transform .18s,box-shadow .18s;line-height:1.3}
+.primary span,.secondary span{font-size:22px;line-height:1}
+.primary:hover,.secondary:hover{transform:translateY(-2px);box-shadow:0 7px 0 var(--ink)}
+.textLink{font-size:15px;font-weight:750;text-decoration:underline;text-underline-offset:4px}
+.noFee{font-size:13px}
+.benefitCard{padding:clamp(24px,4vw,46px);background:#fffaf8;border:1px solid #e4d6d9;border-radius:30px;box-shadow:0 20px 60px rgba(50,13,25,.06)}
+.benefitCard h2{font-size:clamp(29px,3vw,43px);letter-spacing:-.035em;line-height:1.12;margin-bottom:15px}
+.benefitCard p{font-size:15px}
+.benefitCard ul{list-style:none;padding:0;margin:25px 0 0}
+.benefitCard li{display:flex;align-items:flex-start;gap:13px;padding:15px 0;border-top:1px solid #e6dbdd;line-height:1.45}
+.benefitCard li:last-child{padding-bottom:0}
+.benefitCard li>span{flex:0 0 29px;height:29px;border-radius:50%;background:#f7d6da;display:grid;place-items:center;font-weight:900;font-size:16px}
+.benefitCard strong{display:block;font-size:15px}
+.benefitCard small{display:block;color:#655b5e;margin-top:3px;font-size:13px}
+.how,.application,.search{max-width:1200px;margin:0 auto;padding:clamp(44px,6vw,80px) 28px}
+.how h2,.application h2,.search h2{font-size:clamp(30px,3.6vw,48px);line-height:1.13;letter-spacing:-.035em}
+.steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px;margin-top:28px}
+.steps article{border-top:2px solid #c98694;padding:20px 0 0}
+.steps h3{font-size:20px;margin-bottom:9px;letter-spacing:-.02em}
+.steps p{font-size:15px}
+.application{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.58fr);gap:clamp(24px,4vw,60px);align-items:start;border-top:1px solid #dfd4d6;scroll-margin-top:20px}
+.applicationIntro p{margin-top:18px;font-size:16px}
+.applicationIntro .privacy{font-size:13px;color:#655b5e;padding-top:15px;border-top:1px solid #e3d6d9}
+.formWrap{min-width:0}
+.formWrap>section{margin:0;padding:clamp(20px,3vw,32px);box-shadow:0 12px 36px rgba(50,13,25,.045)}
+.formWrap>section h2{font-size:25px;letter-spacing:-.025em}
+.formWrap>section p{margin:10px 0 15px}
+.search{display:flex;align-items:center;justify-content:space-between;gap:24px;border-top:1px solid #dfd4d6}
+.search h2{font-size:clamp(25px,3vw,38px)}
+.search p{margin-top:10px;max-width:650px}
+.secondary{background:transparent;box-shadow:none;flex-shrink:0;font-size:14px}
+.secondary:hover{box-shadow:0 3px 0 var(--ink)}
+@media(max-width:780px){.heroInner,.application{grid-template-columns:1fr}.heroInner{gap:36px}.steps{grid-template-columns:1fr;gap:20px}.search{flex-direction:column;align-items:flex-start}.nav,.heroInner,.how,.application,.search{padding-left:20px;padding-right:20px}.navLinks{gap:14px}.navHow{display:none}.benefitCard{border-radius:23px}.heroText h1{font-size:clamp(42px,9vw,63px)}.primary{width:100%;max-width:340px}}
+@media(prefers-reduced-motion:reduce){.primary,.secondary{transition:none}}

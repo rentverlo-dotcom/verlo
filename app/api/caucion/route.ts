@@ -39,18 +39,19 @@ export async function POST(req:NextRequest){
     const f=await req.formData()
     const name=clean(f.get('full_name'),150),phone=clean(f.get('phone'),30),dni=clean(f.get('dni'),9),cuit=clean(f.get('cuit_cuil'),11)
     const address=clean(f.get('address'),250),employment=clean(f.get('employment'),40)
+    const purpose=f.get('purpose')||'external_rental'
+    if(purpose!=='external_rental'&&purpose!=='prequalification')throw new Error('Seleccioná el tipo de solicitud')
     const rent=amount(f.get('rent'),true),expenses=amount(f.get('expenses')),income=amount(f.get('income'))
     const months=Number(f.get('months')),co=f.get('co_income'),coIncome=co==null||co===''?null:amount(co)
-    if(name.length<3||!/^\+?[0-9 ()-]{7,30}$/.test(phone)||!/^\d{6,9}$/.test(dni)||!validCuit(cuit)||address.length<5||!Number.isInteger(months)||months<1||months>120||!['salary_receipt','monotributo','self_employed','other_formal','none'].includes(employment)||f.get('consent')!=='yes')throw new Error('Completá los datos y autorizá el envío a PowerMarket')
+    if(name.length<3||!/^\+?[0-9 ()-]{7,30}$/.test(phone)||!/^\d{6,9}$/.test(dni)||!validCuit(cuit)||(purpose==='external_rental'&&address.length<5)||(address.length>0&&address.length<5)||!Number.isInteger(months)||months<1||months>120||!['salary_receipt','monotributo','self_employed','other_formal','none'].includes(employment)||f.get('consent')!=='yes')throw new Error('Completá los datos y autorizá el envío a PowerMarket')
     const pre=f.get('precontract'),proof=f.get('proof')
-    if(!(pre instanceof File)||pre.size===0)throw new Error('Adjuntá el precontrato externo')
-    if(employment!=='none'&&(!(proof instanceof File)||proof.size===0))throw new Error('Adjuntá el comprobante de ingresos')
-    if(pre.size+(proof instanceof File?proof.size:0)>3800000)throw new Error('Los archivos juntos deben pesar menos de 3,8 MB')
+    if((pre instanceof File?pre.size:0)+(proof instanceof File?proof.size:0)>3800000)throw new Error('Los archivos juntos deben pesar menos de 3,8 MB')
     const id=crypto.randomUUID()
-    const preKey=await saveFile(db,id,pre,'precontract');files.push(preKey)
+    let preKey:string|null=null
+    if(pre instanceof File&&pre.size){preKey=await saveFile(db,id,pre,'precontract');files.push(preKey)}
     let proofKey:string|null=null
     if(proof instanceof File&&proof.size){proofKey=await saveFile(db,id,proof,'proof');files.push(proofKey)}
-    const {data,error}=await db.from(TABLE).insert({id,user_id:user.id,updated_by:user.id,email:escapeEmail(user.email!),full_name:name,phone,dni,cuit_cuil:cuit,property_address:address,rent_ars:rent,expenses_ars:expenses,income_ars:income,duration_months:months,employment_type:employment,co_income_ars:coIncome,precontract_key:preKey,proof_key:proofKey,consent_at:new Date().toISOString()}).select('*').single()
+    const {data,error}=await db.from(TABLE).insert({id,user_id:user.id,updated_by:user.id,email:escapeEmail(user.email!),full_name:name,phone,dni,cuit_cuil:cuit,application_purpose:purpose,property_address:address||null,rent_ars:rent,expenses_ars:expenses,income_ars:income,duration_months:months,employment_type:employment,co_income_ars:coIncome,precontract_key:preKey,proof_key:proofKey,consent_at:new Date().toISOString()}).select('*').single()
     if(error?.code==='23505')return json({error:'Ya tenés una solicitud activa.'},409)
     if(error||!data)throw new Error('No pudimos guardar la solicitud')
     saved=true
@@ -65,7 +66,8 @@ export async function PATCH(req:NextRequest){
   const user=await authenticate(req)
   if(!user)return json({error:'Iniciá sesión'},401)
   const db=database()
-  let uploaded:string|null=null,saved=false
+  const uploaded:string[]=[]
+  let saved=false
   try{
     const multipart=(req.headers.get('content-type')||'').startsWith('multipart/form-data')
     const form=multipart?await req.formData():null
@@ -82,8 +84,24 @@ export async function PATCH(req:NextRequest){
     if(body.action==='issue'||body.action==='resubmit'){
       const file=form?.get('file')
       if(!(file instanceof File)||!file.size)throw new Error('Adjuntá el archivo requerido')
-      uploaded=await saveFile(db,row.id,file,body.action==='issue'?'policy':'supplemental')
-      Object.assign(patch,body.action==='issue'?{policy_key:uploaded}:{supplemental_key:uploaded})
+      const key=await saveFile(db,row.id,file,body.action==='issue'?'policy':'supplemental')
+      uploaded.push(key)
+      Object.assign(patch,body.action==='issue'?{policy_key:key}:{supplemental_key:key})
+    }
+    if(body.action==='complete_documents'){
+      const pre=form?.get('precontract'),proof=form?.get('proof')
+      const termsChanged=Number(body.rent)!==Number(row.rent_ars)||Number(body.expenses)!==Number(row.expenses_ars)||Number(body.months)!==Number(row.duration_months)||Boolean(row.property_address&&clean(body.address,250)!==row.property_address)
+      if((!row.precontract_key||termsChanged)&&(!(pre instanceof File)||!pre.size))throw new Error('Adjuntá el precontrato externo')
+      if(row.employment_type!=='none'&&!row.proof_key&&(!(proof instanceof File)||!proof.size))throw new Error('Adjuntá el comprobante de ingresos')
+      if((pre instanceof File?pre.size:0)+(proof instanceof File?proof.size:0)>3800000)throw new Error('Los archivos juntos deben pesar menos de 3,8 MB')
+      if((!row.precontract_key||termsChanged)&&pre instanceof File&&pre.size){
+        const key=await saveFile(db,row.id,pre,'precontract');uploaded.push(key)
+        Object.assign(patch,{precontract_key:key})
+      }
+      if(!row.proof_key&&proof instanceof File&&proof.size){
+        const key=await saveFile(db,row.id,proof,'proof');uploaded.push(key)
+        Object.assign(patch,{proof_key:key})
+      }
     }
     let update=db.from(TABLE).update({...patch,revision:row.revision+1,updated_by:user.id}).eq('id',row.id).eq('revision',row.revision)
     if(actor==='tenant')update=update.eq('user_id',user.id)
@@ -94,5 +112,5 @@ export async function PATCH(req:NextRequest){
     if(next.status!==row.status||body.action==='quote')await notify(next).catch(()=>console.error('Solo caución notification stayed pending'))
     return json({ok:true,request:publicRow(next,actor)})
   }catch(e){return json({error:e instanceof Error?e.message:'No pudimos completar la acción'},400)}
-  finally{if(uploaded&&!saved)await db.storage.from(BUCKET).remove([uploaded]).catch(()=>undefined)}
+  finally{if(uploaded.length&&!saved)await db.storage.from(BUCKET).remove(uploaded).catch(()=>undefined)}
 }

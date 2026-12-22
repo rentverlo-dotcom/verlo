@@ -2,7 +2,7 @@ import { createClient, type User } from '@supabase/supabase-js'
 import { NextRequest, NextResponse } from 'next/server'
 import { canAccessCommercial } from '@/lib/admin/commercial-followup'
 import { enqueueVerloEmailSafely } from '@/lib/notifications/verlo-email-outbox'
-import { statuses, type Status } from '@/lib/solo-caucion/model'
+import { statuses, documentsReady, type Row, type Status } from '@/lib/solo-caucion/model'
 import { after } from 'next/server'
 
 export const TABLE='solo_caucion_requests'
@@ -58,10 +58,10 @@ export function publicRow(row:Record<string,any>,view:'tenant'|'partner'|'contro
   const {user_id,precontract_key,proof_key,supplemental_key,policy_key,updated_by,consent_at,consent_version,dni,cuit_cuil,payment_reference,...safe}=row
   if(view==='control'){
     const {property_address,employment_type,co_income_ars,income_ars,partner_note,...commercial}=safe
-    return commercial
+    return {...commercial,documents_ready:documentsReady(row as Row)}
   }
   const {net_premium_ars,...tenantSafe}=safe
-  return {...(view==='partner'?{...safe,dni,cuit_cuil,payment_reference}:tenantSafe),documents:{precontract:Boolean(precontract_key),proof:Boolean(proof_key),supplemental:Boolean(supplemental_key),policy:Boolean(policy_key)}}
+  return {documents_ready:documentsReady(row as Row),...(view==='partner'?{...safe,dni,cuit_cuil,payment_reference}:tenantSafe),documents:{precontract:Boolean(precontract_key),proof:Boolean(proof_key),supplemental:Boolean(supplemental_key),policy:Boolean(policy_key)}}
 }
 const noticeTypes:Partial<Record<Status,string>>={
  submitted:'application_submitted',under_review:'application_under_review',more_info_required:'application_more_info_required',

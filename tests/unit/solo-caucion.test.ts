@@ -1,8 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {transition,actionsFor,amount,validCuit,terminal,type Row} from '../../lib/solo-caucion/model.ts'
+import {transition,actionsFor,documentsReady,amount,validCuit,terminal,type Row} from '../../lib/solo-caucion/model.ts'
 const now=new Date('2026-12-18T14:00:00Z')
-const base:Row={id:'00000000-0000-4000-8000-000000000001',status:'submitted',revision:0,premium_ars:null,quote_valid_until:null,approved_total_ars:null,rent_ars:500000,expenses_ars:100000,net_premium_ars:null}
+const base:Row={id:'00000000-0000-4000-8000-000000000001',status:'submitted',revision:0,premium_ars:null,quote_valid_until:null,approved_total_ars:null,rent_ars:500000,expenses_ars:100000,net_premium_ars:null,duration_months:24,property_address:'Calle de prueba 123',precontract_key:'test/precontract',proof_key:'test/proof',employment_type:'salary_receipt'}
 const row=(status:Row['status'],values:Partial<Row>={}):Row=>({...base,status,...values})
 test('external request progresses through its own approval, quote, acceptance, payment and issue',()=>{
   const reviewed=transition(base,'partner','review',{},now)
@@ -53,4 +53,26 @@ test('amount and taxpayer identifier input validation',()=>{
  for(const bad of [null,'','Infinity','1e6',-1,'1.001'])assert.throws(()=>amount(bad))
  assert.equal(validCuit('20123456786'),true)
  assert.equal(validCuit('20123456789'),false)
+})
+
+test('prequalification without documents can be assessed and quoted but cannot reach payment',()=>{
+ const draft=row('submitted',{property_address:null,precontract_key:null,proof_key:null})
+ assert.equal(documentsReady(draft),false)
+ assert.equal(transition(draft,'partner','prequalify',{coverage:600000},now).status,'prequalified')
+ const accepted={...draft,status:'quote_accepted' as const}
+ assert.equal(actionsFor(accepted,'partner').includes('request_payment'),false)
+ assert.equal(actionsFor(accepted,'tenant').includes('complete_documents'),true)
+ assert.throws(()=>transition(accepted,'partner','request_payment',{note:'Pago'},now))
+ assert.throws(()=>transition(accepted,'partner','complete_documents',{},now))
+})
+test('documents can be completed after quote acceptance; changed terms invalidate the quote',()=>{
+ const accepted=row('quote_accepted',{property_address:null,precontract_key:null,proof_key:null,premium_ars:300000})
+ const terms={address:'Calle de prueba 345',rent:'500000',expenses:'100000',months:'24'}
+ const result=transition(accepted,'tenant','complete_documents',terms,now)
+ assert.equal(result.status,'quote_accepted')
+ const amended=transition(accepted,'tenant','complete_documents',{...terms,rent:'550000'},now)
+ assert.equal(amended.status,'submitted')
+ assert.equal(amended.premium_ars,null)
+ assert.equal(actionsFor(row('quote_accepted'),'partner').includes('request_payment'),true)
+ assert.equal(actionsFor(row('payment_pending'),'tenant').includes('complete_documents'),false)
 })

@@ -12,8 +12,8 @@ export const statuses = {
   withdrawn: 'Retirada',
 } as const
 export type Status = keyof typeof statuses
-export type Action = 'review'|'request_info'|'prequalify'|'reject'|'quote'|'accept'|'decline'|'request_payment'|'confirm_payment'|'issue'|'record_net'|'resubmit'|'withdraw'
-export type Row = {id:string; status:Status; revision:number; premium_ars:number|null; quote_valid_until:string|null; approved_total_ars:number|null; rent_ars:number; expenses_ars:number; net_premium_ars:number|null}
+export type Action = 'review'|'request_info'|'prequalify'|'reject'|'quote'|'accept'|'decline'|'request_payment'|'confirm_payment'|'issue'|'record_net'|'resubmit'|'complete_documents'|'withdraw'
+export type Row = {id:string; status:Status; revision:number; premium_ars:number|null; quote_valid_until:string|null; approved_total_ars:number|null; rent_ars:number; expenses_ars:number; net_premium_ars:number|null; duration_months?:number; property_address?:string|null; precontract_key?:string|null; proof_key?:string|null; employment_type?:string; documents_ready?:boolean}
 export const terminal = (status:Status) => ['issued','not_eligible','withdrawn'].includes(status)
 export const isUuid = (v:unknown):v is string => typeof v==='string' && /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(v)
 export const validEmail = (v:string) => v.length<=254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)
@@ -30,18 +30,22 @@ export function validCuit(v:string) {
   const check=11-sum%11
   return check!==10 && Number(v[10])===(check===11?0:check)
 }
+// The public row only exposes readiness; storage keys never leave the server.
+export const documentsReady = (row:Row) => row.documents_ready ?? Boolean(row.property_address && row.precontract_key && (row.employment_type==='none'||row.proof_key))
+export const canCompleteDocuments = (row:Row) => !documentsReady(row) && ['submitted','under_review','more_info_required','prequalified','quoted','quote_accepted'].includes(row.status)
 export const actionsFor = (row:Row,actor:'tenant'|'partner'):Action[] => {
   if(actor==='tenant'){
-    if(row.status==='more_info_required')return ['resubmit','withdraw']
-    if(row.status==='quoted')return ['accept','decline','withdraw']
-    return ['submitted','under_review','prequalified'].includes(row.status)?['withdraw']:[]
+    const extra:Action[]=canCompleteDocuments(row)?['complete_documents']:[]
+    if(row.status==='more_info_required')return [...extra,'resubmit','withdraw']
+    if(row.status==='quoted')return [...extra,'accept','decline','withdraw']
+    return ['submitted','under_review','prequalified'].includes(row.status)?[...extra,'withdraw']:extra
   }
   switch(row.status){
     case 'submitted':return ['review','request_info','prequalify','reject']
     case 'under_review':case 'more_info_required':return ['request_info','prequalify','reject'].filter(a=>row.status!=='more_info_required'||a!=='request_info') as Action[]
     case 'prequalified':return ['quote','request_info','reject']
     case 'quoted':return ['quote']
-    case 'quote_accepted':return ['request_payment']
+    case 'quote_accepted':return documentsReady(row)?['request_payment']:[]
     case 'payment_pending':return ['confirm_payment']
     case 'payment_confirmed':return ['issue','record_net']
     case 'issued':return ['record_net']
@@ -85,6 +89,17 @@ export function transition(row:Row,actor:'tenant'|'partner',action:Action,input:
       const net=amount(input.net_premium,true)
       if(net>Number(row.premium_ars))throw new Error('La prima neta no puede superar la prima cotizada')
       return {status:row.status,net_premium_ars:net}
+    }
+    case 'complete_documents':{
+      const address=clean(input.address,250)
+      if(address.length<5)throw new Error('Ingresá la dirección del alquiler')
+      const rent=amount(input.rent,true),expenses=amount(input.expenses),months=Number(input.months)
+      if(!Number.isInteger(months)||months<1||months>120)throw new Error('Ingresá un plazo válido')
+      const changed=rent!==Number(row.rent_ars)||expenses!==Number(row.expenses_ars)||months!==Number(row.duration_months)||Boolean(row.property_address&&address!==row.property_address)
+      const terms={property_address:address,rent_ars:rent,expenses_ars:expenses,duration_months:months}
+      // A quote for different terms must be evaluated again, never collected as-is.
+      if(changed||row.status==='more_info_required')return {...terms,status:'submitted',approved_total_ars:null,premium_ars:null,quote_valid_until:null,partner_note:null}
+      return {...terms,status:row.status}
     }
     case 'resubmit':return {status:'submitted',partner_note:null}
     case 'withdraw':return {status:'withdrawn'}

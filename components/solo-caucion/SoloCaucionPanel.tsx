@@ -1,18 +1,20 @@
 'use client'
 import { useEffect,useState,useCallback,useRef,type FormEvent,type ReactNode } from 'react'
 import { supabase } from '@/lib/supabase/client'
-import { actionsFor,statuses,money,terminal,type Row,type Action } from '@/lib/solo-caucion/model'
+import { actionsFor,statuses,money,terminal,documentsReady,type Row,type Action } from '@/lib/solo-caucion/model'
 import {trackPostHog} from '@/lib/posthog-client'
 import styles from './SoloCaucion.module.css'
 export const soloEnabled=process.env.NEXT_PUBLIC_SOLO_CAUCION_ENABLED==='true'
 type View='tenant'|'partner'|'control'
-type RequestRow=Row&{full_name:string;email:string;phone:string;dni?:string;cuit_cuil?:string;property_address?:string;income_ars?:number;employment_type?:string;co_income_ars?:number;duration_months:number;partner_note?:string;payment_confirmed_at?:string;payment_reference?:string;issued_at?:string;insurer_name?:string;policy_number?:string;created_at:string;updated_at:string;documents?:Record<string,boolean>}
+type RequestRow=Row&{application_purpose?:'external_rental'|'prequalification';full_name:string;email:string;phone:string;dni?:string;cuit_cuil?:string;property_address?:string|null;income_ars?:number;employment_type?:string;co_income_ars?:number;duration_months:number;partner_note?:string;payment_confirmed_at?:string;payment_reference?:string;issued_at?:string;insurer_name?:string;policy_number?:string;created_at:string;updated_at:string;documents?:Record<string,boolean>}
 type Payload={ok:boolean;requests:RequestRow[];source:boolean;email:string}
 const employment:Record<string,string>={salary_receipt:'Recibo de sueldo',monotributo:'Monotributo',self_employed:'Autónomo',other_formal:'Otros ingresos demostrables',none:'Sin comprobante de ingresos'}
 const docLabels:Record<string,string>={precontract:'Precontrato externo',proof:'Comprobante de ingresos',supplemental:'Documentación adicional',policy:'Póliza emitida'}
-const actionLabels:Record<Action,string>={review:'Iniciar evaluación',request_info:'Pedir documentación',prequalify:'Precalificar',reject:'No aprobar',quote:'Enviar cotización',accept:'Aceptar cotización',decline:'Rechazar cotización',request_payment:'Solicitar pago',confirm_payment:'Confirmar cobro',issue:'Registrar emisión',record_net:'Registrar prima neta',resubmit:'Enviar documentación',withdraw:'Retirar solicitud'}
+const actionLabels:Record<Action,string>={review:'Iniciar evaluación',request_info:'Pedir documentación',prequalify:'Precalificar',reject:'No aprobar',quote:'Enviar cotización',accept:'Aceptar cotización',decline:'Rechazar cotización',request_payment:'Solicitar pago',confirm_payment:'Confirmar cobro',issue:'Registrar emisión',record_net:'Registrar prima neta',resubmit:'Enviar documentación',complete_documents:'Completar datos y documentación del alquiler',withdraw:'Retirar solicitud'}
 const date=(v:string|null|undefined)=>v?new Date(v).toLocaleString('es-AR',{timeZone:'America/Argentina/Buenos_Aires'}):'—'
 const next:Record<string,string>={submitted:'PowerMarket debe evaluar',under_review:'Esperar resolución',more_info_required:'Inquilino completa documentación',prequalified:'PowerMarket prepara cotización',quoted:'Inquilino revisa y acepta',quote_accepted:'PowerMarket indica forma de pago',payment_pending:'PowerMarket verifica el cobro',payment_confirmed:'PowerMarket emite la póliza',issued:'Póliza disponible',not_eligible:'Operación cerrada',withdrawn:'Operación retirada'}
+const nextFor=(row:RequestRow)=>row.status==='quote_accepted'&&!documentsReady(row)?'Inquilino adjunta precontrato y comprobantes antes del pago':next[row.status]
+const purposeLabel=(r:RequestRow)=>r.application_purpose==='prequalification'?'Precalificación':'Alquiler externo'
 async function request(path:string,init:RequestInit={}){
   const {data:{session}}=await supabase.auth.getSession()
   if(!session)throw new Error('Iniciá sesión para continuar')
@@ -27,35 +29,49 @@ async function document(row:RequestRow,kind:string,view:View){
   const a=window.document.createElement('a'); a.href=result.url;a.rel='noopener noreferrer';a.referrerPolicy='no-referrer';a.download='';a.click()
 }
 function ApplicationForm({email,onDone}:{email:string;onDone:()=>void}){
-  const [busy,setBusy]=useState(false),[error,setError]=useState(''),[employmentType,setEmployment]=useState('salary_receipt')
+  const [busy,setBusy]=useState(false),[error,setError]=useState(''),[employmentType,setEmployment]=useState('salary_receipt'),[purpose,setPurpose]=useState<'external_rental'|'prequalification'>('external_rental')
   async function submit(e:FormEvent<HTMLFormElement>){
     e.preventDefault();if(busy)return
     const data=new FormData(e.currentTarget);setBusy(true);setError('')
     try{
       await request('/api/caucion',{method:'POST',body:data})
-      trackPostHog('solo_caucion_submitted',{area:'solo_caucion',role:'tenant'})
+      trackPostHog('solo_caucion_submitted',{area:'solo_caucion',role:'tenant',purpose})
       onDone()
     }catch(e){setError(e instanceof Error?e.message:'No pudimos enviar la solicitud')}finally{setBusy(false)}
   }
   return <form onSubmit={submit} className="ph-no-capture ph-mask" data-ph-no-capture data-ph-mask>
-    <h2>Solicitá tu caución</h2><p>No necesitás publicar una búsqueda ni contratar el contrato de VERLO.</p>
+    <h2>Solicitá tu caución</h2><p>Podés comenzar sin adjuntar documentación. No se genera ninguna búsqueda ni contrato VERLO.</p>
+    <fieldset className={styles.formGroup}>
+      <legend>¿En qué etapa estás?</legend>
+      <div className={styles.purposeChoices}>
+        <label className={purpose==='external_rental'?styles.choiceSelected:styles.choice}><input type="radio" name="purpose" value="external_rental" checked={purpose==='external_rental'} onChange={()=>setPurpose('external_rental')}/><span><strong>Ya encontré dónde alquilar</strong><small>Quiero cotizar mi caución.</small></span></label>
+        <label className={purpose==='prequalification'?styles.choiceSelected:styles.choice}><input type="radio" name="purpose" value="prequalification" checked={purpose==='prequalification'} onChange={()=>setPurpose('prequalification')}/><span><strong>Todavía estoy buscando</strong><small>Quiero saber si puedo precalificar.</small></span></label>
+      </div>
+    </fieldset>
+    <fieldset className={styles.formGroup}><legend>Tus datos</legend>
     <div className={styles.grid}>
       <label>Nombre y apellido<input required name="full_name" minLength={3} maxLength={150} autoComplete="name"/></label>
       <label>Email verificado<input value={email} readOnly/></label>
       <label>Teléfono<input required name="phone" type="tel" minLength={7} maxLength={30} autoComplete="tel"/></label>
       <label>DNI<input name="dni" required inputMode="numeric" pattern="[0-9]{6,9}" maxLength={9}/></label>
       <label>CUIT/CUIL (11 dígitos)<input required name="cuit_cuil" inputMode="numeric" pattern="[0-9]{11}" maxLength={11}/></label>
-      <label>Dirección y localidad del alquiler<input required name="address" minLength={5} maxLength={250}/></label>
-      <label>Alquiler mensual (ARS)<input required name="rent" inputMode="decimal" type="number" min="1" step="0.01"/></label>
-      <label>Expensas mensuales (ARS)<input required name="expenses" inputMode="decimal" type="number" min="0" step="0.01" defaultValue="0"/></label>
+    </div></fieldset>
+    <fieldset className={styles.formGroup}><legend>Tu alquiler y tus ingresos</legend>
+    <div className={styles.grid}>
+      {purpose==='external_rental'&&<label>Dirección y localidad del alquiler<input required name="address" minLength={5} maxLength={250}/></label>}
+      <label>{purpose==='prequalification'?'Alquiler mensual estimado (ARS)':'Alquiler mensual (ARS)'}<input required name="rent" inputMode="decimal" type="number" min="1" step="0.01"/></label>
+      <label>{purpose==='prequalification'?'Expensas estimadas (ARS)':'Expensas mensuales (ARS)'}<input required name="expenses" inputMode="decimal" type="number" min="0" step="0.01" defaultValue="0"/></label>
       <label>Plazo en meses<input required name="months" type="number" min="1" max="120" step="1" defaultValue="24"/></label>
       <label>Ingresos mensuales (ARS)<input required name="income" type="number" min="0" step="0.01"/></label>
       <label>Tipo de ingresos<select name="employment" value={employmentType} onChange={e=>setEmployment(e.target.value)}>{Object.entries(employment).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label>
       <label>Ingresos del co-inquilino, si corresponde (ARS)<input name="co_income" type="number" min="0" step="0.01"/></label>
-    </div>
-    <hr className={styles.divider}/><h3>Documentación</h3><p>PDF, JPG o PNG. Los archivos juntos deben pesar menos de 3,8 MB. Solo el equipo autorizado de PowerMarket y vos podrán consultarlos.</p>
-    <div className={styles.grid}><label>Precontrato de alquiler externo (obligatorio)<input required name="precontract" type="file" accept="application/pdf,image/jpeg,image/png"/></label>
-    <label>Comprobante de ingresos{employmentType!=='none'?' (obligatorio)':''}<input required={employmentType!=='none'} name="proof" type="file" accept="application/pdf,image/jpeg,image/png"/></label></div>
+    </div></fieldset>
+    <details className={styles.optionalDocs}>
+      <summary>¿Tenés documentación? Podés adjuntarla ahora.</summary>
+      <p>Es opcional para iniciar. Antes del pago vas a completar el precontrato y los comprobantes correspondientes. PDF, JPG o PNG; los archivos juntos deben pesar menos de 3,8 MB.</p>
+      <div className={styles.grid}>{purpose==='external_rental'&&<label>Precontrato de alquiler externo<input name="precontract" type="file" accept="application/pdf,image/jpeg,image/png"/></label>}
+      <label>Comprobante de ingresos<input name="proof" type="file" accept="application/pdf,image/jpeg,image/png"/></label></div>
+    </details>
     <p><label className={styles.check}><input type="checkbox" name="consent" value="yes" required/>Autorizo a VERLO a compartir estos datos y archivos con PowerMarket para evaluar y gestionar exclusivamente mi solicitud de caución.</label></p>
     {error&&<p role="alert" className={styles.error}>{error}</p>}<button className={styles.primary} disabled={busy} type="submit">{busy?'Enviando…':'Enviar solicitud de caución'}</button>
   </form>
@@ -88,7 +104,7 @@ function ActionForm({row,action,view,onDone,onCancel}:{row:RequestRow;action:Act
     e.preventDefault();if(busy)return
     const data=new FormData(e.currentTarget);data.set('id',row.id);data.set('revision',String(row.revision));data.set('view',view);data.set('action',action)
     let body:BodyInit=data;let headers:Record<string,string>={}
-    if(action!=='resubmit'&&action!=='issue'){
+    if(action!=='resubmit'&&action!=='issue'&&action!=='complete_documents'){
       const json:Record<string,unknown>=Object.fromEntries(data.entries())
       if(action==='confirm_payment')json.confirmed=data.get('confirmed')==='yes'
       if(action==='quote'){json.valid_until=new Date(String(data.get('valid_until'))).toISOString()}
@@ -106,8 +122,17 @@ function ActionForm({row,action,view,onDone,onCancel}:{row:RequestRow;action:Act
       {['confirm_payment','record_net'].includes(action)&&<label>Prima neta real (ARS){action==='confirm_payment'?' · opcional':''}<input name="net_premium" type="number" min="0.01" step="0.01" required={action==='record_net'} defaultValue={row.net_premium_ars||''}/></label>}
       {action==='issue'&&<><label>Aseguradora<input name="insurer" required maxLength={150}/></label><label>Número de póliza<input name="policy_number" required maxLength={120}/></label><label>Póliza emitida<input type="file" name="file" accept="application/pdf,image/jpeg,image/png" required/></label></>}
       {action==='resubmit'&&<label>Adjuntá la documentación solicitada<input type="file" name="file" accept="application/pdf,image/jpeg,image/png" required/></label>}
+      {action==='complete_documents'&&<>
+        <label>Dirección y localidad del alquiler<input name="address" minLength={5} maxLength={250} required defaultValue={row.property_address||''}/></label>
+        <label>Alquiler mensual (ARS)<input name="rent" type="number" min="1" step="0.01" required defaultValue={row.rent_ars}/></label>
+        <label>Expensas mensuales (ARS)<input name="expenses" type="number" min="0" step="0.01" required defaultValue={row.expenses_ars}/></label>
+        <label>Plazo en meses<input name="months" type="number" min="1" max="120" step="1" required defaultValue={row.duration_months}/></label>
+        <label>{row.documents?.precontract?'Precontrato actualizado (si cambian las condiciones)':'Precontrato externo'}<input name="precontract" type="file" accept="application/pdf,image/jpeg,image/png" required={!row.documents?.precontract}/></label>
+        {!row.documents?.proof&&row.employment_type!=='none'&&<label>Comprobante de ingresos<input name="proof" type="file" accept="application/pdf,image/jpeg,image/png" required/></label>}
+      </>}
     </div>
-    {action==='accept'&&<p>Aceptás la cotización de {money(row.premium_ars)} sin pagar todavía. PowerMarket te indicará cómo continuar.</p>}
+    {action==='complete_documents'&&<p>Si cambian los importes o el plazo, PowerMarket volverá a evaluar y cotizar la solicitud. Los archivos juntos deben pesar menos de 3,8 MB.</p>}
+    {action==='accept'&&<p>Aceptás la cotización de {money(row.premium_ars)} sin pagar todavía. PowerMarket te indicará cómo continuar. Si todavía no presentaste la documentación, completala antes de coordinar el pago.</p>}
     {action==='withdraw'&&<p>La solicitud quedará retirada, no se iniciará ningún contrato ni cobro de VERLO.</p>}
     {error&&<p role="alert" className={styles.error}>{error}</p>}
     <div className={styles.buttons} style={{marginTop:12}}><button type="submit" className={styles.primary} disabled={busy}>{busy?'Guardando…':'Confirmar'}</button><button type="button" disabled={busy} onClick={onCancel}>Cancelar</button></div>
@@ -121,14 +146,16 @@ function Detail({row,view,onDone}:{row:RequestRow;view:View;onDone:()=>void}){
     <small>Última actualización: {date(row.updated_at)}</small>
     <div className={styles.grid} style={{marginTop:12}}>
       {view==='partner'&&<div><strong>Contacto</strong><p>{row.email}<br/>{row.phone}<br/>DNI declarado: {row.dni}<br/>CUIT/CUIL: {row.cuit_cuil}</p></div>}
-      <div><strong>Alquiler externo</strong><p>{row.property_address}<br/>{money(row.rent_ars)} + {money(row.expenses_ars)} de expensas<br/>{row.duration_months} meses</p></div>
+      <div><strong>{purposeLabel(row)}</strong><p>{row.property_address||'Propiedad por definir'}<br/>{money(row.rent_ars)} + {money(row.expenses_ars)} de expensas<br/>{row.duration_months} meses</p></div>
       {view==='partner'&&<div><strong>Ingresos declarados</strong><p>{money(row.income_ars)} · {employment[row.employment_type||'']??'—'}<br/>Co-inquilino: {money(row.co_income_ars)}</p></div>}
       <div><strong>Cobertura y prima</strong><p>Cobertura: {money(row.approved_total_ars)}<br/>Prima total: {money(row.premium_ars)}<br/>Vigencia cotización: {date(row.quote_valid_until)}</p></div>
       {row.payment_confirmed_at&&<div><strong>Cobro acreditado</strong><p>{date(row.payment_confirmed_at)}{view==='partner'&&<><br/>Referencia: {row.payment_reference}<br/>Prima neta: {money(row.net_premium_ars)}</>}</p></div>}
       {row.issued_at&&<div><strong>Póliza emitida</strong><p>{row.insurer_name}<br/>{row.policy_number}<br/>{date(row.issued_at)}</p></div>}
     </div>
-    <strong>Próximo paso</strong><p>{next[row.status]}{row.partner_note&&<><br/>{row.partner_note}</>}</p>
+    {!documentsReady(row)&&!terminal(row.status)&&<p><strong>Documentación pendiente:</strong> completala cuando tengas el alquiler definido, antes de coordinar el pago.</p>}
+    <strong>Próximo paso</strong><p>{nextFor(row)}{row.partner_note&&<><br/>{row.partner_note}</>}</p>
     <div className={styles.buttons}>{Object.entries(row.documents||{}).filter(([,exists])=>exists).map(([kind])=><button disabled={busy} key={kind} onClick={async()=>{setBusy(true);setError('');try{await document(row,kind,view)}catch(e){setError(e instanceof Error?e.message:'No pudimos abrir el archivo')}finally{setBusy(false)}}}>{docLabels[kind]}</button>)}</div>
+    {view==='tenant'&&['prequalified','quoted','quote_accepted'].includes(row.status)&&<p><a className={styles.button} href="mailto:hola@verlo.lat?subject=Certificado%20de%20precalificaci%C3%B3n">Pedir certificado de precalificación gratuito</a></p>}
     {error&&<p role="alert" className={styles.error}>{error}</p>}
     {!action&&<div className={styles.buttons} style={{marginTop:14}}>{actionsFor(row,actor).map(a=><button key={a} className={['withdraw','reject','decline'].includes(a)?'':styles.primary} onClick={()=>setAction(a)}>{actionLabels[a]}</button>)}</div>}
     {action&&<ActionForm key={row.id+action+row.revision} row={row} action={action} view={view} onCancel={()=>setAction(null)} onDone={()=>{setAction(null);onDone()}}/>}
@@ -155,7 +182,7 @@ export default function SoloCaucionPanel({view,publicPage=false,showEntry=false,
   async function send(e:FormEvent){
     e.preventDefault();if(busy)return
     setBusy(true);setError('')
-    try{const res=await fetch('/api/caucion/access',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email})});const body=await res.json();if(!res.ok||!body.ok)throw new Error(body.error||'No pudimos enviar el enlace');setSent(true)}catch(e){setError(e instanceof Error?e.message:'No pudimos enviar el enlace')}finally{setBusy(false)}
+    try{const res=await fetch('/api/caucion/access',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email})});const body=await res.json();if(!res.ok||!body.ok)throw new Error(body.error||'No pudimos enviar el enlace');setSent(true);trackPostHog('solo_caucion_access_requested',{area:'solo_caucion'})}catch(e){setError(e instanceof Error?e.message:'No pudimos enviar el enlace')}finally{setBusy(false)}
   }
   if(!soloEnabled)return missingProfile?fallback:publicPage?<section className={styles.panel}><h2>Próximamente</h2><p>La solicitud de caución independiente todavía no está disponible.</p></section>:null
   if(missingProfile&&(!data||!data.source&&!data.requests.length))return <>{fallback}{!loading&&!error&&showEntry&&<section className={styles.panel}><h2>¿Ya encontraste dónde alquilar?</h2><a className={styles.button+' '+styles.primary} href="/caucion">Solicitar solo caución</a></section>}</>
@@ -174,11 +201,11 @@ export default function SoloCaucionPanel({view,publicPage=false,showEntry=false,
       {!active&&(publicPage&&(rows.length===0||newForm)?<ApplicationForm email={data.email} onDone={()=>{setNewForm(false);void load()}}/>:publicPage?<button className={styles.primary} onClick={()=>setNewForm(true)}>Nueva solicitud</button>:<div><p>{rows.length?'Podés iniciar otra solicitud si ya tenés un nuevo alquiler.':'Si conseguiste una vivienda por fuera de VERLO, podés solicitar el seguro de caución sin contratar el contrato.'}</p><a className={styles.button+' '+styles.primary} href="/caucion">{rows.length?'Nueva solicitud':'Solicitar solo caución'}</a></div>)}
       {publicPage&&<p><a href="/mi-verlo">Volver a Mi VERLO</a></p>}
     </>:data&&<>
-      <p>Solicitudes con precontrato externo · todo el historial. No generan matches ni contratos VERLO.</p>
+      <p>Solicitudes de caución y precalificación · todo el historial. No generan matches ni contratos VERLO.</p>
       <div className={styles.grid}>{[['Solicitudes',rows.length],['Pendientes',rows.filter(r=>!terminal(r.status)).length],['Cobros confirmados',paid.length],['Pólizas emitidas',issued.length],...(view==='control'?[['Prima neta registrada',money(net)],['Comisión estimada al 50%',money(net/2)],['Cobros sin prima neta',paid.filter(r=>r.net_premium_ars==null).length]]:[])].map(([label,value])=><div key={label} className={styles.metric}><strong>{value}</strong>{label}</div>)}</div>
       {view==='control'&&<p>Comisión devengada estimada sobre la prima neta registrada por PowerMarket. No acredita liquidación ni cobro por VERLO.</p>}
       <div className={styles.grid} style={{margin:'14px 0'}}><label>Buscar<input placeholder="Nombre, email o teléfono" value={query} onChange={e=>setQuery(e.target.value)}/></label><label>Estado<select value={filter} onChange={e=>setFilter(e.target.value)}><option value="all">Todos</option>{Object.entries(statuses).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label></div>
-      <div className={styles.scroll}><table className={styles.table}><thead><tr><th>Solicitante</th><th>Alquiler + expensas</th><th>Estado / próximo paso</th><th>Prima</th>{view==='control'?<th>Comisión estimada</th>:<th>Ficha</th>}</tr></thead><tbody>{visible.map(row=><tr key={row.id}><td><strong>{row.full_name}</strong><small>{row.email}</small><small>{row.phone}</small><small>{date(row.created_at)}</small>{view==='control'&&<small><a href={'mailto:'+encodeURIComponent(row.email)}>Email</a></small>}</td><td>{money(Number(row.rent_ars)+Number(row.expenses_ars))}</td><td><span className={styles.badge}>{statuses[row.status]}</span><small>{next[row.status]}</small><small>{date(row.updated_at)}</small></td><td>{money(row.premium_ars)}</td>{view==='control'?<td>{row.payment_confirmed_at&&row.net_premium_ars!=null?money(Number(row.net_premium_ars)/2):'Pendiente'}</td>:<td><button onClick={()=>setSelected(row.id)}>Ver ficha</button></td>}</tr>)}</tbody></table>{!visible.length&&<p>No hay solicitudes para mostrar.</p>}</div>
+      <div className={styles.scroll}><table className={styles.table}><thead><tr><th>Solicitante</th><th>Alquiler + expensas</th><th>Estado / próximo paso</th><th>Prima</th>{view==='control'?<th>Comisión estimada</th>:<th>Ficha</th>}</tr></thead><tbody>{visible.map(row=><tr key={row.id}><td><strong>{row.full_name}</strong><small>{row.email}</small><small>{row.phone}</small><small>{purposeLabel(row)}</small><small>{documentsReady(row)?'Documentación presentada':'Documentación pendiente'}</small><small>{date(row.created_at)}</small>{view==='control'&&<small><a href={'mailto:'+encodeURIComponent(row.email)}>Email</a></small>}</td><td>{money(Number(row.rent_ars)+Number(row.expenses_ars))}</td><td><span className={styles.badge}>{statuses[row.status]}</span><small>{nextFor(row)}</small><small>{date(row.updated_at)}</small></td><td>{money(row.premium_ars)}</td>{view==='control'?<td>{row.payment_confirmed_at&&row.net_premium_ars!=null?money(Number(row.net_premium_ars)/2):'Pendiente'}</td>:<td><button onClick={()=>setSelected(row.id)}>Ver ficha</button></td>}</tr>)}</tbody></table>{!visible.length&&<p>No hay solicitudes para mostrar.</p>}</div>
       {view==='partner'&&current&&<><button onClick={()=>setSelected(null)}>Cerrar ficha</button><Detail key={current.id+':'+current.revision} row={current} view={view} onDone={()=>void load()}/></>}
     </>}
     {error&&login&&<p className={styles.error} role="alert">{error}</p>}
