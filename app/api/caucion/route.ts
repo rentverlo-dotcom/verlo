@@ -39,6 +39,9 @@ export async function POST(req:NextRequest){
     if(lookupError)throw new Error('No pudimos comprobar tu solicitud')
     if(open?.length)return json({error:'Ya tenés una solicitud activa. Consultala en Mi VERLO.'},409)
     const f=await req.formData()
+    const submittedEmail=f.get('email')
+    // Older open forms omit this field; the persisted email always comes from auth.
+    if(submittedEmail!==null&&(typeof submittedEmail!=='string'||submittedEmail.trim().toLowerCase()!==user.email!.trim().toLowerCase()))return json({error:'Verificá el email indicado antes de enviar la solicitud.'},403)
     const name=clean(f.get('full_name'),150),phone=clean(f.get('phone'),30),dni=clean(f.get('dni'),9),cuit=clean(f.get('cuit_cuil'),11)
     const address=clean(f.get('address'),250),employment=clean(f.get('employment'),40)
     const purpose=f.get('purpose')||'external_rental'

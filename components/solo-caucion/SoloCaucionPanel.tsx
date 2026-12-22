@@ -29,11 +29,15 @@ async function document(row:RequestRow,kind:string,view:View){
   const result=await request('/api/caucion/document',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:row.id,kind,view})})
   const a=window.document.createElement('a'); a.href=result.url;a.rel='noopener noreferrer';a.referrerPolicy='no-referrer';a.download='';a.click()
 }
-function ApplicationForm({onDone}:{onDone:()=>void}){
+function ApplicationForm({verifiedEmail,initialEmail,onDone}:{verifiedEmail:string;initialEmail:string;onDone:()=>void}){
   const [busy,setBusy]=useState(false),[error,setError]=useState(''),[employmentType,setEmployment]=useState('salary_receipt'),[purpose,setPurpose]=useState<'external_rental'|'prequalification'>('external_rental')
   async function submit(e:FormEvent<HTMLFormElement>){
     e.preventDefault();if(busy)return
-    const data=new FormData(e.currentTarget);setBusy(true);setError('')
+    const data=new FormData(e.currentTarget);setError('')
+    if(String(data.get('email')||'').trim().toLowerCase()!==verifiedEmail.trim().toLowerCase()){
+      setError('Para usar ese email, verificá tu correo con el botón «Cambiar email».');return
+    }
+    setBusy(true)
     const attribution=currentAttribution();if(attribution)data.set('marketing_attribution',JSON.stringify(attribution))
     try{
       await request('/api/caucion',{method:'POST',body:data})
@@ -54,6 +58,7 @@ function ApplicationForm({onDone}:{onDone:()=>void}){
     <fieldset className={styles.formGroup}><legend>Tus datos</legend>
     <div className={styles.grid}>
       <label>Nombre y apellido<input required name="full_name" minLength={3} maxLength={150} autoComplete="name"/></label>
+      <label>Email<input required name="email" type="email" maxLength={254} autoComplete="email" defaultValue={initialEmail}/></label>
       <label>Teléfono<input required name="phone" type="tel" minLength={7} maxLength={30} autoComplete="tel"/></label>
       <label>DNI<input name="dni" required inputMode="numeric" pattern="[0-9]{6,9}" maxLength={9}/></label>
       <label>CUIT/CUIL (11 dígitos)<input required name="cuit_cuil" inputMode="numeric" pattern="[0-9]{11}" maxLength={11}/></label>
@@ -167,20 +172,30 @@ function Detail({row,view,onDone}:{row:RequestRow;view:View;onDone:()=>void}){
 export default function SoloCaucionPanel({view,publicPage=false,showEntry=false,missingProfile=false,fallback}:{view:View;publicPage?:boolean;showEntry?:boolean;missingProfile?:boolean;fallback?:ReactNode}){
   const [data,setData]=useState<Payload|null>(null),[loading,setLoading]=useState(soloEnabled),[error,setError]=useState(''),[login,setLogin]=useState(false),[sent,setSent]=useState(false),[email,setEmail]=useState(''),[busy,setBusy]=useState(false),[selected,setSelected]=useState<string|null>(null),[query,setQuery]=useState(''),[filter,setFilter]=useState('all'),[newForm,setNewForm]=useState(false)
   const serial=useRef(0)
+  const freshVerification=useRef<string|null>(null)
   const load=useCallback(async()=>{
     if(!soloEnabled)return
     const current=++serial.current;setLoading(true);setError('')
     try{
       const {data:{session}}=await supabase.auth.getSession()
       if(current!==serial.current)return
-      if(!session){setLogin(true);setData(null);return}
+      if(!session){freshVerification.current=null;setLogin(true);setData(null);return}
       setLogin(false)
       const res=await request('/api/caucion?view='+view)
       if(current!==serial.current)return
+      if(publicPage){
+        if(freshVerification.current!==session.user.id)freshVerification.current=null
+        try{
+          if(sessionStorage.getItem('verlo:solo-caucion:verified')===session.user.id){
+            freshVerification.current=session.user.id
+            sessionStorage.removeItem('verlo:solo-caucion:verified')
+          }
+        }catch{/* Optional prefill only. */}
+      }
       setData(res as Payload)
     }catch(e){if(current===serial.current)setError(e instanceof Error?e.message:'No pudimos cargar las solicitudes')}
     finally{if(current===serial.current)setLoading(false)}
-  },[view])
+  },[view,publicPage])
   useEffect(()=>{if(!soloEnabled)return;if(publicPage)currentAttribution();void load();const {data:{subscription}}=supabase.auth.onAuthStateChange((event)=>{if(event==='SIGNED_OUT'||event==='SIGNED_IN')window.setTimeout(()=>void load(),0)});return()=>{serial.current++;subscription.unsubscribe()}},[load,publicPage])
   async function send(e:FormEvent){
     e.preventDefault();if(busy)return
@@ -201,7 +216,7 @@ export default function SoloCaucionPanel({view,publicPage=false,showEntry=false,
     {loading?<p>Cargando…</p>:login&&publicPage?<form onSubmit={send}><p>Confirmá tu correo para iniciar la solicitud y seguirla desde Mi VERLO.</p><label>Email<input type="email" value={email} onChange={e=>setEmail(e.target.value)} maxLength={254} required autoComplete="email"/></label><div className={styles.buttons} style={{marginTop:12}}><button type="submit" disabled={busy} className={styles.primary}>{busy?'Enviando…':'Recibir acceso por email'}</button></div>{sent&&<p className={styles.success} role="status">Te enviamos un acceso. Abrí el último correo recibido (revisá Spam) para volver a este formulario.</p>}</form>:error?<><p role="alert" className={styles.error}>{error}</p><button onClick={()=>void load()}>Reintentar</button></>:data&&view==='tenant'?<>
       {rows.map(row=><Detail key={row.id+':'+row.revision} row={row} view={view} onDone={()=>void load()}/>)}
       {rows.length>0&&<PushConsent/>}
-      {!active&&(publicPage&&(rows.length===0||newForm)?<ApplicationForm onDone={()=>{setNewForm(false);void load()}}/>:publicPage?<button className={styles.primary} onClick={()=>setNewForm(true)}>Nueva solicitud</button>:<div><p>{rows.length?'Podés iniciar otra solicitud si ya tenés un nuevo alquiler.':'Si conseguiste una vivienda por fuera de VERLO, podés solicitar el seguro de caución sin contratar el contrato.'}</p><a className={styles.button+' '+styles.primary} href="/caucion">{rows.length?'Nueva solicitud':'Solicitar solo caución'}</a></div>)}
+      {!active&&(publicPage&&(rows.length===0||newForm)?<ApplicationForm key={data.email} verifiedEmail={data.email} initialEmail={freshVerification.current?data.email:''} onDone={()=>{freshVerification.current=null;setNewForm(false);void load()}}/>:publicPage?<button className={styles.primary} onClick={()=>setNewForm(true)}>Nueva solicitud</button>:<div><p>{rows.length?'Podés iniciar otra solicitud si ya tenés un nuevo alquiler.':'Si conseguiste una vivienda por fuera de VERLO, podés solicitar el seguro de caución sin contratar el contrato.'}</p><a className={styles.button+' '+styles.primary} href="/caucion">{rows.length?'Nueva solicitud':'Solicitar solo caución'}</a></div>)}
       {publicPage&&<p><a href="/mi-verlo">Volver a Mi VERLO</a></p>}
     </>:data&&<>
       <p>Solicitudes de caución y precalificación · todo el historial. No generan matches ni contratos VERLO.</p>

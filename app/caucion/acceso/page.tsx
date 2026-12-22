@@ -20,6 +20,12 @@ export default function SoloCaucionAccess(){
         // Use a fixed first-party destination. The normal auth callback and
         // all role redirects are untouched.
         if(ok){
+          // Prefill only after explicitly verifying the standalone caucion access.
+          try{
+            const {data:{session}}=await supabase.auth.getSession()
+            if(session)sessionStorage.setItem('verlo:solo-caucion:verified',session.user.id)
+          }catch{/* Access works even without sessionStorage. */}
+          if(cancelled)return
           window.history.replaceState(null,'','/caucion/acceso')
           router.replace(SOLO_ACCESS_DESTINATION)
         }else setFailed(true)
