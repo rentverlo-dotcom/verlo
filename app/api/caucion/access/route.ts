@@ -1,6 +1,7 @@
 import { NextRequest } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
 import { live,json } from '@/lib/solo-caucion/server'
+import { rememberAttribution } from '@/lib/solo-caucion/marketing'
 import { validEmail } from '@/lib/solo-caucion/model'
 export const runtime='nodejs'
 export const dynamic='force-dynamic'
@@ -17,6 +18,7 @@ export async function POST(req:NextRequest){
     const client=createClient(url,anon,{auth:{persistSession:false,autoRefreshToken:false}})
     const {error}=await client.auth.signInWithOtp({email,options:{shouldCreateUser:true,emailRedirectTo:'https://verlo.lat/caucion/acceso',data:{source:'solo_caucion'}}})
     if(error)return json({error:error.status===429?'Esperá antes de pedir otro enlace. Revisá tu correo y Spam.':'No pudimos enviar el acceso. Intentá más tarde.'},error.status===429?429:502)
+    await rememberAttribution(email,body?.attribution).catch(()=>console.error('Solo caución attribution capture failed'))
     return json({ok:true})
   }catch{return json({error:'No pudimos enviar el acceso'},503)}
 }

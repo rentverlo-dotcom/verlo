@@ -1,4 +1,6 @@
-import { NextRequest } from 'next/server'
+import { NextRequest, after } from 'next/server'
+import { parseAttribution } from '@/lib/solo-caucion/attribution'
+import { recoverAttribution,consumeAttribution,deliverApplication } from '@/lib/solo-caucion/marketing'
 import { authenticate,enabled,database,partner,control,json,TABLE,BUCKET,saveFile,publicRow,notify,escapeEmail } from '@/lib/solo-caucion/server'
 import { amount,clean,validCuit,isUuid,transition,type Row,type Action } from '@/lib/solo-caucion/model'
 export const runtime='nodejs'
@@ -46,15 +48,21 @@ export async function POST(req:NextRequest){
     if(name.length<3||!/^\+?[0-9 ()-]{7,30}$/.test(phone)||!/^\d{6,9}$/.test(dni)||!validCuit(cuit)||(purpose==='external_rental'&&address.length<5)||(address.length>0&&address.length<5)||!Number.isInteger(months)||months<1||months>120||!['salary_receipt','monotributo','self_employed','other_formal','none'].includes(employment)||f.get('consent')!=='yes')throw new Error('Completá los datos y autorizá el envío a PowerMarket')
     const pre=f.get('precontract'),proof=f.get('proof')
     if((pre instanceof File?pre.size:0)+(proof instanceof File?proof.size:0)>3800000)throw new Error('Los archivos juntos deben pesar menos de 3,8 MB')
+    const attribution=await recoverAttribution(db,user.email!,parseAttribution(f.get('marketing_attribution'))).catch(()=>{console.error('Solo caución attribution recovery failed');return null})
+    const consent=f.get('marketing_consent')==='yes'&&process.env.SOLO_CAUCION_META_ENABLED==='true'
     const id=crypto.randomUUID()
     let preKey:string|null=null
     if(pre instanceof File&&pre.size){preKey=await saveFile(db,id,pre,'precontract');files.push(preKey)}
     let proofKey:string|null=null
     if(proof instanceof File&&proof.size){proofKey=await saveFile(db,id,proof,'proof');files.push(proofKey)}
-    const {data,error}=await db.from(TABLE).insert({id,user_id:user.id,updated_by:user.id,email:escapeEmail(user.email!),full_name:name,phone,dni,cuit_cuil:cuit,application_purpose:purpose,property_address:address||null,rent_ars:rent,expenses_ars:expenses,income_ars:income,duration_months:months,employment_type:employment,co_income_ars:coIncome,precontract_key:preKey,proof_key:proofKey,consent_at:new Date().toISOString()}).select('*').single()
+    const {data,error}=await db.from(TABLE).insert({id,user_id:user.id,updated_by:user.id,email:escapeEmail(user.email!),full_name:name,phone,dni,cuit_cuil:cuit,application_purpose:purpose,property_address:address||null,rent_ars:rent,expenses_ars:expenses,income_ars:income,duration_months:months,employment_type:employment,co_income_ars:coIncome,precontract_key:preKey,proof_key:proofKey,consent_at:new Date().toISOString(),marketing_attribution:attribution,marketing_consent_at:consent?new Date().toISOString():null}).select('*').single()
     if(error?.code==='23505')return json({error:'Ya tenés una solicitud activa.'},409)
     if(error||!data)throw new Error('No pudimos guardar la solicitud')
     saved=true
+    after(async()=>{
+      await deliverApplication(db,data.id,data.created_at,attribution,consent).catch(()=>console.error('Solo caución conversion delivery failed'))
+      await consumeAttribution(db,user.email!,attribution).catch(()=>console.error('Solo caución attribution cleanup failed'))
+    })
     await notify(data).catch(()=>console.error('Solo caución notification stayed pending'))
     return json({ok:true,request:publicRow(data,'tenant')},201)
   }catch(e){return json({error:e instanceof Error?e.message:'No pudimos guardar la solicitud'},400)}

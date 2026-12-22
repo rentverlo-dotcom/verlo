@@ -3,10 +3,11 @@ import { useEffect,useState,useCallback,useRef,type FormEvent,type ReactNode } f
 import { supabase } from '@/lib/supabase/client'
 import { actionsFor,statuses,money,terminal,documentsReady,type Row,type Action } from '@/lib/solo-caucion/model'
 import {trackPostHog} from '@/lib/posthog-client'
+import {currentAttribution,clearAttribution} from '@/lib/solo-caucion/attribution'
 import styles from './SoloCaucion.module.css'
 export const soloEnabled=process.env.NEXT_PUBLIC_SOLO_CAUCION_ENABLED==='true'
 type View='tenant'|'partner'|'control'
-type RequestRow=Row&{application_purpose?:'external_rental'|'prequalification';full_name:string;email:string;phone:string;dni?:string;cuit_cuil?:string;property_address?:string|null;income_ars?:number;employment_type?:string;co_income_ars?:number;duration_months:number;partner_note?:string;payment_confirmed_at?:string;payment_reference?:string;issued_at?:string;insurer_name?:string;policy_number?:string;created_at:string;updated_at:string;documents?:Record<string,boolean>}
+type RequestRow=Row&{marketing_attribution?:Record<string,string|number>|null;application_purpose?:'external_rental'|'prequalification';full_name:string;email:string;phone:string;dni?:string;cuit_cuil?:string;property_address?:string|null;income_ars?:number;employment_type?:string;co_income_ars?:number;duration_months:number;partner_note?:string;payment_confirmed_at?:string;payment_reference?:string;issued_at?:string;insurer_name?:string;policy_number?:string;created_at:string;updated_at:string;documents?:Record<string,boolean>}
 type Payload={ok:boolean;requests:RequestRow[];source:boolean;email:string}
 const employment:Record<string,string>={salary_receipt:'Recibo de sueldo',monotributo:'Monotributo',self_employed:'Autónomo',other_formal:'Otros ingresos demostrables',none:'Sin comprobante de ingresos'}
 const docLabels:Record<string,string>={precontract:'Precontrato externo',proof:'Comprobante de ingresos',supplemental:'Documentación adicional',policy:'Póliza emitida'}
@@ -33,8 +34,10 @@ function ApplicationForm({email,onDone}:{email:string;onDone:()=>void}){
   async function submit(e:FormEvent<HTMLFormElement>){
     e.preventDefault();if(busy)return
     const data=new FormData(e.currentTarget);setBusy(true);setError('')
+    const attribution=currentAttribution();if(attribution)data.set('marketing_attribution',JSON.stringify(attribution))
     try{
       await request('/api/caucion',{method:'POST',body:data})
+      clearAttribution()
       trackPostHog('solo_caucion_submitted',{area:'solo_caucion',role:'tenant',purpose})
       onDone()
     }catch(e){setError(e instanceof Error?e.message:'No pudimos enviar la solicitud')}finally{setBusy(false)}
@@ -73,6 +76,7 @@ function ApplicationForm({email,onDone}:{email:string;onDone:()=>void}){
       <label>Comprobante de ingresos<input name="proof" type="file" accept="application/pdf,image/jpeg,image/png"/></label></div>
     </details>
     <p><label className={styles.check}><input type="checkbox" name="consent" value="yes" required/>Autorizo a VERLO a compartir estos datos y archivos con PowerMarket para evaluar y gestionar exclusivamente mi solicitud de caución.</label></p>
+    {process.env.NEXT_PUBLIC_SOLO_CAUCION_META_ENABLED==='true'&&<p><label className={styles.check}><input type="checkbox" name="marketing_consent" value="yes"/>Acepto, de manera opcional, que VERLO comunique a Meta la finalización de mi solicitud y el identificador de clic publicitario para medir anuncios, sin compartir mis datos personales declarados ni documentación.</label></p>}
     {error&&<p role="alert" className={styles.error}>{error}</p>}<button className={styles.primary} disabled={busy} type="submit">{busy?'Enviando…':'Enviar solicitud de caución'}</button>
   </form>
 }
@@ -178,11 +182,11 @@ export default function SoloCaucionPanel({view,publicPage=false,showEntry=false,
     }catch(e){if(current===serial.current)setError(e instanceof Error?e.message:'No pudimos cargar las solicitudes')}
     finally{if(current===serial.current)setLoading(false)}
   },[view])
-  useEffect(()=>{if(!soloEnabled)return;void load();const {data:{subscription}}=supabase.auth.onAuthStateChange((event)=>{if(event==='SIGNED_OUT'||event==='SIGNED_IN')window.setTimeout(()=>void load(),0)});return()=>{serial.current++;subscription.unsubscribe()}},[load])
+  useEffect(()=>{if(!soloEnabled)return;if(publicPage)currentAttribution();void load();const {data:{subscription}}=supabase.auth.onAuthStateChange((event)=>{if(event==='SIGNED_OUT'||event==='SIGNED_IN')window.setTimeout(()=>void load(),0)});return()=>{serial.current++;subscription.unsubscribe()}},[load,publicPage])
   async function send(e:FormEvent){
     e.preventDefault();if(busy)return
     setBusy(true);setError('')
-    try{const res=await fetch('/api/caucion/access',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email})});const body=await res.json();if(!res.ok||!body.ok)throw new Error(body.error||'No pudimos enviar el enlace');setSent(true);trackPostHog('solo_caucion_access_requested',{area:'solo_caucion'})}catch(e){setError(e instanceof Error?e.message:'No pudimos enviar el enlace')}finally{setBusy(false)}
+    try{const res=await fetch('/api/caucion/access',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email,attribution:currentAttribution()})});const body=await res.json();if(!res.ok||!body.ok)throw new Error(body.error||'No pudimos enviar el enlace');setSent(true);trackPostHog('solo_caucion_access_requested',{area:'solo_caucion'})}catch(e){setError(e instanceof Error?e.message:'No pudimos enviar el enlace')}finally{setBusy(false)}
   }
   if(!soloEnabled)return missingProfile?fallback:publicPage?<section className={styles.panel}><h2>Próximamente</h2><p>La solicitud de caución independiente todavía no está disponible.</p></section>:null
   if(missingProfile&&(!data||!data.source&&!data.requests.length))return <>{fallback}{!loading&&!error&&showEntry&&<section className={styles.panel}><h2>¿Ya encontraste dónde alquilar?</h2><a className={styles.button+' '+styles.primary} href="/caucion">Solicitar solo caución</a></section>}</>
@@ -205,7 +209,7 @@ export default function SoloCaucionPanel({view,publicPage=false,showEntry=false,
       <div className={styles.grid}>{[['Solicitudes',rows.length],['Pendientes',rows.filter(r=>!terminal(r.status)).length],['Cobros confirmados',paid.length],['Pólizas emitidas',issued.length],...(view==='control'?[['Prima neta registrada',money(net)],['Comisión estimada al 50%',money(net/2)],['Cobros sin prima neta',paid.filter(r=>r.net_premium_ars==null).length]]:[])].map(([label,value])=><div key={label} className={styles.metric}><strong>{value}</strong>{label}</div>)}</div>
       {view==='control'&&<p>Comisión devengada estimada sobre la prima neta registrada por PowerMarket. No acredita liquidación ni cobro por VERLO.</p>}
       <div className={styles.grid} style={{margin:'14px 0'}}><label>Buscar<input placeholder="Nombre, email o teléfono" value={query} onChange={e=>setQuery(e.target.value)}/></label><label>Estado<select value={filter} onChange={e=>setFilter(e.target.value)}><option value="all">Todos</option>{Object.entries(statuses).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label></div>
-      <div className={styles.scroll}><table className={styles.table}><thead><tr><th>Solicitante</th><th>Alquiler + expensas</th><th>Estado / próximo paso</th><th>Prima</th>{view==='control'?<th>Comisión estimada</th>:<th>Ficha</th>}</tr></thead><tbody>{visible.map(row=><tr key={row.id}><td><strong>{row.full_name}</strong><small>{row.email}</small><small>{row.phone}</small><small>{purposeLabel(row)}</small><small>{documentsReady(row)?'Documentación presentada':'Documentación pendiente'}</small><small>{date(row.created_at)}</small>{view==='control'&&<small><a href={'mailto:'+encodeURIComponent(row.email)}>Email</a></small>}</td><td>{money(Number(row.rent_ars)+Number(row.expenses_ars))}</td><td><span className={styles.badge}>{statuses[row.status]}</span><small>{nextFor(row)}</small><small>{date(row.updated_at)}</small></td><td>{money(row.premium_ars)}</td>{view==='control'?<td>{row.payment_confirmed_at&&row.net_premium_ars!=null?money(Number(row.net_premium_ars)/2):'Pendiente'}</td>:<td><button onClick={()=>setSelected(row.id)}>Ver ficha</button></td>}</tr>)}</tbody></table>{!visible.length&&<p>No hay solicitudes para mostrar.</p>}</div>
+      <div className={styles.scroll}><table className={styles.table}><thead><tr><th>Solicitante</th><th>Alquiler + expensas</th><th>Estado / próximo paso</th><th>Prima</th>{view==='control'?<th>Comisión estimada</th>:<th>Ficha</th>}</tr></thead><tbody>{visible.map(row=><tr key={row.id}><td><strong>{row.full_name}</strong><small>{row.email}</small><small>{row.phone}</small><small>{purposeLabel(row)}</small><small>{documentsReady(row)?'Documentación presentada':'Documentación pendiente'}</small><small>{date(row.created_at)}</small>{view==='control'&&<small>Origen: {row.marketing_attribution?.utm_source||'No identificado'}{row.marketing_attribution?.utm_campaign?' · '+row.marketing_attribution.utm_campaign:''}</small>}{view==='control'&&<small><a href={'mailto:'+encodeURIComponent(row.email)}>Email</a></small>}</td><td>{money(Number(row.rent_ars)+Number(row.expenses_ars))}</td><td><span className={styles.badge}>{statuses[row.status]}</span><small>{nextFor(row)}</small><small>{date(row.updated_at)}</small></td><td>{money(row.premium_ars)}</td>{view==='control'?<td>{row.payment_confirmed_at&&row.net_premium_ars!=null?money(Number(row.net_premium_ars)/2):'Pendiente'}</td>:<td><button onClick={()=>setSelected(row.id)}>Ver ficha</button></td>}</tr>)}</tbody></table>{!visible.length&&<p>No hay solicitudes para mostrar.</p>}</div>
       {view==='partner'&&current&&<><button onClick={()=>setSelected(null)}>Cerrar ficha</button><Detail key={current.id+':'+current.revision} row={current} view={view} onDone={()=>void load()}/></>}
     </>}
     {error&&login&&<p className={styles.error} role="alert">{error}</p>}

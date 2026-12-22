@@ -55,10 +55,10 @@ export async function saveFile(db:DB,id:string,file:File,kind:string){
   return key
 }
 export function publicRow(row:Record<string,any>,view:'tenant'|'partner'|'control'){
-  const {user_id,precontract_key,proof_key,supplemental_key,policy_key,updated_by,consent_at,consent_version,dni,cuit_cuil,payment_reference,...safe}=row
+  const {user_id,precontract_key,proof_key,supplemental_key,policy_key,updated_by,consent_at,consent_version,dni,cuit_cuil,payment_reference,marketing_attribution,marketing_consent_at,...safe}=row
   if(view==='control'){
     const {property_address,employment_type,co_income_ars,income_ars,partner_note,...commercial}=safe
-    return {...commercial,documents_ready:documentsReady(row as Row)}
+    return {...commercial,marketing_attribution:marketing_attribution?Object.fromEntries(Object.entries(marketing_attribution).filter(([key])=>key!=='fbclid')):null,documents_ready:documentsReady(row as Row)}
   }
   const {net_premium_ars,...tenantSafe}=safe
   return {documents_ready:documentsReady(row as Row),...(view==='partner'?{...safe,dni,cuit_cuil,payment_reference}:tenantSafe),documents:{precontract:Boolean(precontract_key),proof:Boolean(proof_key),supplemental:Boolean(supplemental_key),policy:Boolean(policy_key)}}
