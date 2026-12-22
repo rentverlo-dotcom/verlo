@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {whatsappNumber} from '../../lib/admin/commercial-contacts.ts'
 import {transition,actionsFor,documentsReady,amount,validCuit,terminal,type Row} from '../../lib/solo-caucion/model.ts'
 const now=new Date('2026-12-18T14:00:00Z')
 const base:Row={id:'00000000-0000-4000-8000-000000000001',status:'submitted',revision:0,premium_ars:null,quote_valid_until:null,approved_total_ars:null,rent_ars:500000,expenses_ars:100000,net_premium_ars:null,duration_months:24,property_address:'Calle de prueba 123',precontract_key:'test/precontract',proof_key:'test/proof',employment_type:'salary_receipt'}
@@ -75,4 +76,16 @@ test('documents can be completed after quote acceptance; changed terms invalidat
  assert.equal(amended.premium_ars,null)
  assert.equal(actionsFor(row('quote_accepted'),'partner').includes('request_payment'),true)
  assert.equal(actionsFor(row('payment_pending'),'tenant').includes('complete_documents'),false)
+})
+
+
+test('solo caucion accepts only a valid normalized contact number and positive income',()=>{
+  for(const raw of ['+54 9 11 1234-5678','1112345678','01112345678','541112345678','5491112345678','2611234567']){
+    const expected=raw==='2611234567'?'5492611234567':'5491112345678'
+    assert.equal(whatsappNumber(raw),expected)
+  }
+  for(const raw of ['','-------','1234','+54 9 11','abc12345678','5491234567890123456'])assert.equal(whatsappNumber(raw),null)
+  assert.equal(amount('0.01',true),0.01)
+  assert.equal(amount('100000',true),100000)
+  for(const bad of [null,'','0','0.00',0,-1])assert.throws(()=>amount(bad,true))
 })

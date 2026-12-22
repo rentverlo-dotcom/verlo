@@ -1,6 +1,7 @@
 'use client'
 import { useEffect,useState,useCallback,useRef,type FormEvent,type ReactNode } from 'react'
 import { supabase } from '@/lib/supabase/client'
+import { whatsappNumber } from '@/lib/admin/commercial-contacts'
 import { actionsFor,statuses,money,terminal,documentsReady,validEmail,type Row,type Action } from '@/lib/solo-caucion/model'
 import {trackPostHog} from '@/lib/posthog-client'
 import {currentAttribution,clearAttribution} from '@/lib/solo-caucion/attribution'
@@ -15,7 +16,8 @@ const actionLabels:Record<Action,string>={review:'Iniciar evaluación',request_i
 const date=(v:string|null|undefined)=>v?new Date(v).toLocaleString('es-AR',{timeZone:'America/Argentina/Buenos_Aires'}):'—'
 const next:Record<string,string>={submitted:'PowerMarket debe evaluar',under_review:'Esperar resolución',more_info_required:'Inquilino completa documentación',prequalified:'PowerMarket prepara cotización',quoted:'Inquilino revisa y acepta',quote_accepted:'PowerMarket indica forma de pago',payment_pending:'PowerMarket verifica el cobro',payment_confirmed:'PowerMarket emite la póliza',issued:'Póliza disponible',not_eligible:'Operación cerrada',withdrawn:'Operación retirada'}
 const nextFor=(row:RequestRow)=>row.status==='quote_accepted'&&!documentsReady(row)?'Inquilino adjunta precontrato y comprobantes antes del pago':next[row.status]
-const purposeLabel=(r:RequestRow)=>r.application_purpose==='prequalification'?'Precalificación':'Alquiler externo'
+const initialHousingLabel=(r:RequestRow)=>r.application_purpose==='prequalification'?'Todavía buscaba propiedad':'Ya tenía propiedad'
+const housingLabel=(r:RequestRow)=>r.property_address||r.application_purpose!=='prequalification'?'Propiedad encontrada':'Todavía buscando propiedad'
 async function request(path:string,init:RequestInit={}){
   const {data:{session}}=await supabase.auth.getSession()
   if(!session)throw new Error('Iniciá sesión para continuar')
@@ -51,6 +53,10 @@ function ApplicationForm({verifiedEmail,initialEmail,onDone}:{verifiedEmail:stri
     if(String(data.get('email')||'').trim().toLowerCase()!==verifiedEmail.trim().toLowerCase()){
       setError('Verificá el email indicado antes de enviar la solicitud.');return
     }
+    const normalizedPhone=whatsappNumber(data.get('phone'))
+    if(!normalizedPhone){setError('Ingresá un teléfono válido con código de área.');return}
+    const income=Number(data.get('income'))
+    if(!Number.isFinite(income)||income<=0){setError('Los ingresos mensuales deben ser mayores a cero.');return}
     setBusy(true)
     const attribution=currentAttribution();if(attribution)data.set('marketing_attribution',JSON.stringify(attribution))
     try{
@@ -74,7 +80,7 @@ function ApplicationForm({verifiedEmail,initialEmail,onDone}:{verifiedEmail:stri
       <label>Nombre y apellido<input required name="full_name" minLength={3} maxLength={150} autoComplete="name"/></label>
       <div><label>Email<input required name="email" type="email" maxLength={254} autoComplete="email" value={enteredEmail} onChange={e=>{setEnteredEmail(e.target.value);setVerificationError('');setError('')}}/></label>
       {needsVerification&&<div className={styles.buttons} style={{marginTop:8}}>{verificationSent===normalizedEmail?<small role="status">Revisá tu correo y abrí el enlace para continuar.</small>:<button type="button" disabled={verificationBusy||busy} onClick={()=>void verifyEmail()}>{verificationBusy?'Enviando…':'Verificar email'}</button>}{verificationError&&<small role="alert" className={styles.error}>{verificationError}</small>}</div>}</div>
-      <label>Teléfono<input required name="phone" type="tel" minLength={7} maxLength={30} autoComplete="tel"/></label>
+      <label>Teléfono (con código de área)<input required name="phone" type="tel" minLength={8} maxLength={30} autoComplete="tel"/></label>
       <label>DNI<input name="dni" required inputMode="numeric" pattern="[0-9]{6,9}" maxLength={9}/></label>
       <label>CUIT/CUIL (11 dígitos)<input required name="cuit_cuil" inputMode="numeric" pattern="[0-9]{11}" maxLength={11}/></label>
     </div></fieldset>
@@ -84,7 +90,7 @@ function ApplicationForm({verifiedEmail,initialEmail,onDone}:{verifiedEmail:stri
       <label>{purpose==='prequalification'?'Alquiler mensual estimado (ARS)':'Alquiler mensual (ARS)'}<input required name="rent" inputMode="decimal" type="number" min="1" step="0.01"/></label>
       <label>{purpose==='prequalification'?'Expensas estimadas (ARS)':'Expensas mensuales (ARS)'}<input required name="expenses" inputMode="decimal" type="number" min="0" step="0.01" defaultValue="0"/></label>
       <label>Plazo en meses<input required name="months" type="number" min="1" max="120" step="1" defaultValue="24"/></label>
-      <label>Ingresos mensuales (ARS)<input required name="income" type="number" min="0" step="0.01"/></label>
+      <label>Ingresos mensuales (ARS)<input required name="income" type="number" min="0.01" step="0.01"/></label>
       <label>Tipo de ingresos<select name="employment" value={employmentType} onChange={e=>setEmployment(e.target.value)}>{Object.entries(employment).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label>
       <label>Ingresos del co-inquilino, si corresponde (ARS)<input name="co_income" type="number" min="0" step="0.01"/></label>
     </div></fieldset>
@@ -169,7 +175,7 @@ function Detail({row,view,onDone}:{row:RequestRow;view:View;onDone:()=>void}){
     <small>Última actualización: {date(row.updated_at)}</small>
     <div className={styles.grid} style={{marginTop:12}}>
       {view==='partner'&&<div><strong>Contacto</strong><p>{row.email}<br/>{row.phone}<br/>DNI declarado: {row.dni}<br/>CUIT/CUIL: {row.cuit_cuil}</p></div>}
-      <div><strong>{purposeLabel(row)}</strong><p>{row.property_address||'Propiedad por definir'}<br/>{money(row.rent_ars)} + {money(row.expenses_ars)} de expensas<br/>{row.duration_months} meses</p></div>
+      <div><strong>{housingLabel(row)}</strong><p>{row.property_address||'Propiedad por definir'}<br/>{money(row.rent_ars)} + {money(row.expenses_ars)} de expensas<br/>{row.duration_months} meses</p></div>
       {view==='partner'&&<div><strong>Ingresos declarados</strong><p>{money(row.income_ars)} · {employment[row.employment_type||'']??'—'}<br/>Co-inquilino: {money(row.co_income_ars)}</p></div>}
       <div><strong>Cobertura y prima</strong><p>Cobertura: {money(row.approved_total_ars)}<br/>Prima total: {money(row.premium_ars)}<br/>Vigencia cotización: {date(row.quote_valid_until)}</p></div>
       {row.payment_confirmed_at&&<div><strong>Cobro acreditado</strong><p>{date(row.payment_confirmed_at)}{view==='partner'&&<><br/>Referencia: {row.payment_reference}<br/>Prima neta: {money(row.net_premium_ars)}</>}</p></div>}
@@ -227,18 +233,18 @@ export default function SoloCaucionPanel({view,publicPage=false,showEntry=false,
   const paid=rows.filter(r=>r.payment_confirmed_at),issued=rows.filter(r=>r.issued_at)
   const net=paid.filter(r=>r.net_premium_ars!=null).reduce((s,r)=>s+Number(r.net_premium_ars),0)
   return <section className={styles.panel+' ph-no-capture ph-mask'} data-ph-no-capture data-ph-mask>
-    <div className={styles.bar}><h2>{view==='tenant'?'Solo caución':view==='partner'?'Solo caución · alquileres externos':'Solo caución · operaciones independientes'}</h2>{data&&<div className={styles.buttons}>{(!publicPage||rows.length>0)&&<button type="button" disabled={loading} onClick={()=>void load()}>Actualizar</button>}{(missingProfile||publicPage&&rows.length>0&&(active||!newForm))&&<button type="button" onClick={async()=>{await supabase.auth.signOut({scope:'local'});window.location.assign('/caucion')}}>Cerrar sesión</button>}</div>}</div>
+    <div className={styles.bar}><h2>{view==='tenant'?'Solo caución':'Caución externa · /caucion'}</h2>{data&&<div className={styles.buttons}>{(!publicPage||rows.length>0)&&<button type="button" disabled={loading} onClick={()=>void load()}>Actualizar</button>}{(missingProfile||publicPage&&rows.length>0&&(active||!newForm))&&<button type="button" onClick={async()=>{await supabase.auth.signOut({scope:'local'});window.location.assign('/caucion')}}>Cerrar sesión</button>}</div>}</div>
     {loading?<p>Cargando…</p>:login&&publicPage?<form onSubmit={send}><p>Confirmá tu correo para iniciar la solicitud y seguirla desde Mi VERLO.</p><label>Email<input type="email" value={email} onChange={e=>setEmail(e.target.value)} maxLength={254} required autoComplete="email"/></label><div className={styles.buttons} style={{marginTop:12}}><button type="submit" disabled={busy} className={styles.primary}>{busy?'Enviando…':'Recibir acceso por email'}</button></div>{sent&&<p className={styles.success} role="status">Te enviamos un acceso. Abrí el último correo recibido (revisá Spam) para volver a este formulario.</p>}</form>:error?<><p role="alert" className={styles.error}>{error}</p><button onClick={()=>void load()}>Reintentar</button></>:data&&view==='tenant'?<>
       {rows.map(row=><Detail key={row.id+':'+row.revision} row={row} view={view} onDone={()=>void load()}/>)}
       {rows.length>0&&<PushConsent/>}
       {!active&&(publicPage&&(rows.length===0||newForm)?<ApplicationForm key={data.email} verifiedEmail={data.email} initialEmail={freshVerification.current?data.email:''} onDone={()=>{freshVerification.current=null;setNewForm(false);void load()}}/>:publicPage?<button className={styles.primary} onClick={()=>setNewForm(true)}>Nueva solicitud</button>:<div><p>{rows.length?'Podés iniciar otra solicitud si ya tenés un nuevo alquiler.':'Si conseguiste una vivienda por fuera de VERLO, podés solicitar el seguro de caución sin contratar el contrato.'}</p><a className={styles.button+' '+styles.primary} href="/caucion">{rows.length?'Nueva solicitud':'Solicitar solo caución'}</a></div>)}
       {publicPage&&<p><a href="/mi-verlo">Volver a Mi VERLO</a></p>}
     </>:data&&<>
-      <p>Solicitudes de caución y precalificación · todo el historial. No generan matches ni contratos VERLO.</p>
+      <p>Solicitudes recibidas desde /caucion · todo el historial. No generan matches ni contratos VERLO.</p>
       <div className={styles.grid}>{[['Solicitudes',rows.length],['Pendientes',rows.filter(r=>!terminal(r.status)).length],['Cobros confirmados',paid.length],['Pólizas emitidas',issued.length],...(view==='control'?[['Prima neta registrada',money(net)],['Comisión estimada al 50%',money(net/2)],['Cobros sin prima neta',paid.filter(r=>r.net_premium_ars==null).length]]:[])].map(([label,value])=><div key={label} className={styles.metric}><strong>{value}</strong>{label}</div>)}</div>
       {view==='control'&&<p>Comisión devengada estimada sobre la prima neta registrada por PowerMarket. No acredita liquidación ni cobro por VERLO.</p>}
       <div className={styles.grid} style={{margin:'14px 0'}}><label>Buscar<input placeholder="Nombre, email o teléfono" value={query} onChange={e=>setQuery(e.target.value)}/></label><label>Estado<select value={filter} onChange={e=>setFilter(e.target.value)}><option value="all">Todos</option>{Object.entries(statuses).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label></div>
-      <div className={styles.scroll}><table className={styles.table}><thead><tr><th>Solicitante</th><th>Alquiler + expensas</th><th>Estado / próximo paso</th><th>Prima</th>{view==='control'?<th>Comisión estimada</th>:<th>Ficha</th>}</tr></thead><tbody>{visible.map(row=><tr key={row.id}><td><strong>{row.full_name}</strong><small>{row.email}</small><small>{row.phone}</small><small>{purposeLabel(row)}</small><small>{documentsReady(row)?'Documentación presentada':'Documentación pendiente'}</small><small>{date(row.created_at)}</small>{view==='control'&&<small>Origen: {row.marketing_attribution?.utm_source||'No identificado'}{row.marketing_attribution?.utm_campaign?' · '+row.marketing_attribution.utm_campaign:''}</small>}{view==='control'&&<small><a href={'mailto:'+encodeURIComponent(row.email)}>Email</a></small>}</td><td>{money(Number(row.rent_ars)+Number(row.expenses_ars))}</td><td><span className={styles.badge}>{statuses[row.status]}</span><small>{nextFor(row)}</small><small>{date(row.updated_at)}</small></td><td>{money(row.premium_ars)}</td>{view==='control'?<td>{row.payment_confirmed_at&&row.net_premium_ars!=null?money(Number(row.net_premium_ars)/2):'Pendiente'}</td>:<td><button onClick={()=>setSelected(row.id)}>Ver ficha</button></td>}</tr>)}</tbody></table>{!visible.length&&<p>No hay solicitudes para mostrar.</p>}</div>
+      <div className={styles.scroll}><table className={styles.table}><thead><tr><th>Solicitante</th><th>{view==='partner'?'Situación del alquiler':'Situación inicial'}</th><th>Alquiler + expensas</th><th>Estado / próximo paso</th><th>Prima</th>{view==='control'?<th>Comisión estimada</th>:<th>Ficha</th>}</tr></thead><tbody>{visible.map(row=><tr key={row.id}><td><strong>{row.full_name}</strong><small>{row.email}</small><small>{row.phone}</small><small>{documentsReady(row)?'Documentación presentada':'Documentación pendiente'}</small><small>{date(row.created_at)}</small>{view==='control'&&<small>Origen: {row.marketing_attribution?.utm_source||'No identificado'}{row.marketing_attribution?.utm_campaign?' · '+row.marketing_attribution.utm_campaign:''}</small>}{view==='control'&&<small><a href={'mailto:'+encodeURIComponent(row.email)}>Email</a></small>}</td><td>{view==='partner'?housingLabel(row):initialHousingLabel(row)}</td><td>{money(Number(row.rent_ars)+Number(row.expenses_ars))}</td><td><span className={styles.badge}>{statuses[row.status]}</span><small>{nextFor(row)}</small><small>{date(row.updated_at)}</small></td><td>{money(row.premium_ars)}</td>{view==='control'?<td>{row.payment_confirmed_at&&row.net_premium_ars!=null?money(Number(row.net_premium_ars)/2):'Pendiente'}</td>:<td><button onClick={()=>setSelected(row.id)}>Ver ficha</button></td>}</tr>)}</tbody></table>{!visible.length&&<p>No hay solicitudes para mostrar.</p>}</div>
       {view==='partner'&&current&&<><button onClick={()=>setSelected(null)}>Cerrar ficha</button><Detail key={current.id+':'+current.revision} row={current} view={view} onDone={()=>void load()}/></>}
     </>}
     {error&&login&&<p className={styles.error} role="alert">{error}</p>}

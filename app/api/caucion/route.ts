@@ -1,4 +1,5 @@
 import { NextRequest, after } from 'next/server'
+import { whatsappNumber } from '@/lib/admin/commercial-contacts'
 import { parseAttribution } from '@/lib/solo-caucion/attribution'
 import { recoverAttribution,consumeAttribution,deliverApplication } from '@/lib/solo-caucion/marketing'
 import { authenticate,enabled,database,partner,control,json,TABLE,BUCKET,saveFile,publicRow,notify,escapeEmail } from '@/lib/solo-caucion/server'
@@ -42,13 +43,16 @@ export async function POST(req:NextRequest){
     const submittedEmail=f.get('email')
     // Older open forms omit this field; the persisted email always comes from auth.
     if(submittedEmail!==null&&(typeof submittedEmail!=='string'||submittedEmail.trim().toLowerCase()!==user.email!.trim().toLowerCase()))return json({error:'Verificá el email indicado antes de enviar la solicitud.'},403)
-    const name=clean(f.get('full_name'),150),phone=clean(f.get('phone'),30),dni=clean(f.get('dni'),9),cuit=clean(f.get('cuit_cuil'),11)
+    const name=clean(f.get('full_name'),150),phone=whatsappNumber(f.get('phone')),dni=clean(f.get('dni'),9),cuit=clean(f.get('cuit_cuil'),11)
     const address=clean(f.get('address'),250),employment=clean(f.get('employment'),40)
     const purpose=f.get('purpose')||'external_rental'
     if(purpose!=='external_rental'&&purpose!=='prequalification')throw new Error('Seleccioná el tipo de solicitud')
-    const rent=amount(f.get('rent'),true),expenses=amount(f.get('expenses')),income=amount(f.get('income'))
+    if(!phone)throw new Error('Ingresá un teléfono válido con código de área.')
+    let income:number
+    try{income=amount(f.get('income'),true)}catch{throw new Error('Los ingresos mensuales deben ser mayores a cero.')}
+    const rent=amount(f.get('rent'),true),expenses=amount(f.get('expenses'))
     const months=Number(f.get('months')),co=f.get('co_income'),coIncome=co==null||co===''?null:amount(co)
-    if(name.length<3||!/^\+?[0-9 ()-]{7,30}$/.test(phone)||!/^\d{6,9}$/.test(dni)||!validCuit(cuit)||(purpose==='external_rental'&&address.length<5)||(address.length>0&&address.length<5)||!Number.isInteger(months)||months<1||months>120||!['salary_receipt','monotributo','self_employed','other_formal','none'].includes(employment)||f.get('consent')!=='yes')throw new Error('Completá los datos y autorizá el envío a PowerMarket')
+    if(name.length<3||!/^\d{6,9}$/.test(dni)||!validCuit(cuit)||(purpose==='external_rental'&&address.length<5)||(address.length>0&&address.length<5)||!Number.isInteger(months)||months<1||months>120||!['salary_receipt','monotributo','self_employed','other_formal','none'].includes(employment)||f.get('consent')!=='yes')throw new Error('Completá los datos y autorizá el envío a PowerMarket')
     const pre=f.get('precontract'),proof=f.get('proof')
     if((pre instanceof File?pre.size:0)+(proof instanceof File?proof.size:0)>3800000)throw new Error('Los archivos juntos deben pesar menos de 3,8 MB')
     const attribution=await recoverAttribution(db,user.email!,parseAttribution(f.get('marketing_attribution'))).catch(()=>{console.error('Solo caución attribution recovery failed');return null})
