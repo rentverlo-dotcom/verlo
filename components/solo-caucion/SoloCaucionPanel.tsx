@@ -54,7 +54,6 @@ function ApplicationForm({onDone}:{onDone:()=>void}){
     <fieldset className={styles.formGroup}><legend>Tus datos</legend>
     <div className={styles.grid}>
       <label>Nombre y apellido<input required name="full_name" minLength={3} maxLength={150} autoComplete="name"/></label>
-      <div><strong>Correo verificado</strong><p>Usaremos el correo de tu sesión actual. Para usar otro, cerrá sesión arriba.</p></div>
       <label>Teléfono<input required name="phone" type="tel" minLength={7} maxLength={30} autoComplete="tel"/></label>
       <label>DNI<input name="dni" required inputMode="numeric" pattern="[0-9]{6,9}" maxLength={9}/></label>
       <label>CUIT/CUIL (11 dígitos)<input required name="cuit_cuil" inputMode="numeric" pattern="[0-9]{11}" maxLength={11}/></label>
@@ -198,7 +197,7 @@ export default function SoloCaucionPanel({view,publicPage=false,showEntry=false,
   const paid=rows.filter(r=>r.payment_confirmed_at),issued=rows.filter(r=>r.issued_at)
   const net=paid.filter(r=>r.net_premium_ars!=null).reduce((s,r)=>s+Number(r.net_premium_ars),0)
   return <section className={styles.panel+' ph-no-capture ph-mask'} data-ph-no-capture data-ph-mask>
-    <div className={styles.bar}><h2>{view==='tenant'?'Solo caución':view==='partner'?'Solo caución · alquileres externos':'Solo caución · operaciones independientes'}</h2>{data&&<div className={styles.buttons}><button type="button" disabled={loading} onClick={()=>void load()}>Actualizar</button>{(publicPage||missingProfile)&&<button type="button" onClick={async()=>{await supabase.auth.signOut({scope:'local'});window.location.assign('/caucion')}}>Cerrar sesión</button>}</div>}</div>
+    <div className={styles.bar}><h2>{view==='tenant'?'Solo caución':view==='partner'?'Solo caución · alquileres externos':'Solo caución · operaciones independientes'}</h2>{data&&<div className={styles.buttons}>{(!publicPage||rows.length>0)&&<button type="button" disabled={loading} onClick={()=>void load()}>Actualizar</button>}{(publicPage||missingProfile)&&<button type="button" onClick={async()=>{await supabase.auth.signOut({scope:'local'});window.location.assign('/caucion')}}>{publicPage?'Cambiar email':'Cerrar sesión'}</button>}</div>}</div>
     {loading?<p>Cargando…</p>:login&&publicPage?<form onSubmit={send}><p>Confirmá tu correo para iniciar la solicitud y seguirla desde Mi VERLO.</p><label>Email<input type="email" value={email} onChange={e=>setEmail(e.target.value)} maxLength={254} required autoComplete="email"/></label><div className={styles.buttons} style={{marginTop:12}}><button type="submit" disabled={busy} className={styles.primary}>{busy?'Enviando…':'Recibir acceso por email'}</button></div>{sent&&<p className={styles.success} role="status">Te enviamos un acceso. Abrí el último correo recibido (revisá Spam) para volver a este formulario.</p>}</form>:error?<><p role="alert" className={styles.error}>{error}</p><button onClick={()=>void load()}>Reintentar</button></>:data&&view==='tenant'?<>
       {rows.map(row=><Detail key={row.id+':'+row.revision} row={row} view={view} onDone={()=>void load()}/>)}
       {rows.length>0&&<PushConsent/>}
