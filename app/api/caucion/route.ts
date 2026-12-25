@@ -25,7 +25,17 @@ export async function GET(req:NextRequest){
       rows.push(...data)
       if(data.length<200)break
     }
-    return json({ok:true,requests:rows.map(r=>publicRow(r,view)),source:user.user_metadata?.source==='solo_caucion',email:user.email})
+    const quoteFields='id,created_at,email,full_name,phone,purpose,rent_ars,expenses_ars,duration_months,status,premium_ars,quote_valid_until,application_id'
+    const initialQuotes:Record<string,any>[]=[]
+    let quoteQuery=db.from('solo_caucion_quote_requests').select(quoteFields).order('created_at',{ascending:false})
+    if(view==='tenant')quoteQuery=quoteQuery.eq('email',escapeEmail(user.email!))
+    for(let offset=0;;offset+=200){
+      const {data,error}=await quoteQuery.range(offset,offset+199)
+      if(error)throw error
+      initialQuotes.push(...data)
+      if(data.length<200)break
+    }
+    return json({ok:true,requests:rows.map(r=>publicRow(r,view)),initialQuotes,source:user.user_metadata?.source==='solo_caucion',email:user.email})
   }catch{console.error('Solo caución list failed');return json({error:'No pudimos consultar las solicitudes'},503)}
 }
 
@@ -55,7 +65,9 @@ export async function POST(req:NextRequest){
     if(name.length<3||!/^\d{6,9}$/.test(dni)||!validCuit(cuit)||(purpose==='external_rental'&&address.length<5)||(address.length>0&&address.length<5)||!Number.isInteger(months)||months<1||months>120||!['salary_receipt','monotributo','self_employed','other_formal','none'].includes(employment)||f.get('consent')!=='yes')throw new Error('Completá los datos y autorizá el envío a PowerMarket')
     const pre=f.get('precontract'),proof=f.get('proof')
     if((pre instanceof File?pre.size:0)+(proof instanceof File?proof.size:0)>3800000)throw new Error('Los archivos juntos deben pesar menos de 3,8 MB')
-    const attribution=await recoverAttribution(db,user.email!,parseAttribution(f.get('marketing_attribution'))).catch(()=>{console.error('Solo caución attribution recovery failed');return null})
+    const {data:initialQuote,error:quoteError}=await db.from('solo_caucion_quote_requests').select('id,marketing_attribution').eq('email',escapeEmail(user.email!)).eq('purpose',purpose).eq('rent_ars',rent).eq('expenses_ars',expenses).eq('duration_months',months).in('status',['pending','quoted']).order('created_at',{ascending:false}).limit(1).maybeSingle()
+    if(quoteError)console.error('Solo caución quote association lookup failed',quoteError.code)
+    const attribution=await recoverAttribution(db,user.email!,parseAttribution(f.get('marketing_attribution'))||parseAttribution(JSON.stringify(initialQuote?.marketing_attribution||null))).catch(()=>{console.error('Solo caución attribution recovery failed');return null})
     const consent=f.get('marketing_consent')==='yes'&&process.env.SOLO_CAUCION_META_ENABLED==='true'
     const id=crypto.randomUUID()
     let preKey:string|null=null
@@ -66,6 +78,10 @@ export async function POST(req:NextRequest){
     if(error?.code==='23505')return json({error:'Ya tenés una solicitud activa.'},409)
     if(error||!data)throw new Error('No pudimos guardar la solicitud')
     saved=true
+    if(initialQuote){
+      const {error:linkError}=await db.from('solo_caucion_quote_requests').update({status:'converted',application_id:data.id}).eq('id',initialQuote.id).in('status',['pending','quoted'])
+      if(linkError)console.error('Solo caución quote association failed',linkError.code)
+    }
     after(async()=>{
       await deliverApplication(db,data.id,data.created_at,attribution,consent).catch(()=>console.error('Solo caución conversion delivery failed'))
       await consumeAttribution(db,user.email!,attribution).catch(()=>console.error('Solo caución attribution cleanup failed'))
@@ -129,3 +145,4 @@ export async function PATCH(req:NextRequest){
   }catch(e){return json({error:e instanceof Error?e.message:'No pudimos completar la acción'},400)}
   finally{if(uploaded.length&&!saved)await db.storage.from(BUCKET).remove(uploaded).catch(()=>undefined)}
 }
+

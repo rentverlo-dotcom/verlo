@@ -1,3 +1,4 @@
+import { realAdCounts } from "./ad-attribution"
 import type { Row } from "./commercial-funnel"
 import { mergeTraditionalPayments } from "./powermarket-accounting"
 
@@ -76,6 +77,7 @@ export function summarizeLaunch(w:Window, data:Record<string,Row[]>) {
     tempMatches:tempMatches.filter(r=>inPeriod(r.created_at)).length,tempReservations:reservations.filter(r=>inPeriod(r.created_at)).length,tempConfirmed:reservations.filter(r=>inPeriod(r.confirmed_at)).length,
     tempContracts:tempContracts.filter(r=>inPeriod(r.created_at)).length,tempSigned:count(data.tempSignatures.filter(r=>r.status==="completed"&&inPeriod(r.completed_at)&&tempContractIds.has(s(r.temporary_contract_id))),"temporary_contract_id"),
     linksOpened:new Set([...data.tenantLinks.filter(r=>cohortLead(r.tenant_lead_id)&&inPeriod(r.first_opened_at)).map(r=>person(leadById.get(s(r.tenant_lead_id))!)),...data.ownerLinks.filter(r=>cohortLead(r.owner_lead_id)&&inPeriod(r.first_opened_at)).map(r=>person(leadById.get(s(r.owner_lead_id))!))]).size,
+    adAttribution:realAdCounts(forms),
     forms:forms.length, people:people(forms), newPeople:newPeople.length,
     newTenants:newPeople.filter(r=>r.role==="tenant").length,newOwners:newPeople.filter(r=>r.role==="owner").length,
     tenantForms:forms.filter(r=>r.role==="tenant").length,ownerForms:owners.length,
@@ -124,7 +126,7 @@ export async function getLaunchData(db:any,w:Window) {
   const anySince=(cols:string[])=>(q:any)=>q.or(cols.map(c=>"and("+c+".gte."+LAUNCH+","+c+".lt."+w.end+")").join(","))
   const history=(q:any)=>q.lt("created_at",w.end)
   const [leads,media,matches,contracts,payments,signatures,profiles,identities,applications,caucionEvents,quotes,legacyPolicies,accounting,push,outbox,subscriptions,tenantLinks,ownerLinks,tempDemands,tempProperties,tempMatches,tempReservations,tempContracts,tempSignatures]=await Promise.all([
-    read("lead_intake","id,email,role,intent,created_at,utm_medium,utm_campaign,fbclid,meta_campaign_id,meta_ad_id",history),
+    read("lead_intake","id,email,role,intent,created_at,utm_medium,utm_campaign,utm_term,utm_content,fbclid,meta_campaign_id,meta_adset_id,meta_ad_id",history),
     read("owner_property_media","id,lead_id,created_at,r2_key",since("created_at")),
     read("lead_matches","id,tenant_lead_id,owner_lead_id,created_at,tenant_interest_at,owner_interest_at,ready_to_connect_at,tenant_post_visit_decision,owner_post_visit_decision,tenant_post_visit_decided_at,owner_post_visit_decided_at",anySince(["created_at","tenant_interest_at","owner_interest_at","ready_to_connect_at","tenant_post_visit_decided_at","owner_post_visit_decided_at"])),
     read("lead_contracts","id,lead_match_id,tenant_lead_id,owner_lead_id,created_at",history),
@@ -150,5 +152,17 @@ export async function getLaunchData(db:any,w:Window) {
     read("signatura_temporary_contract_signings","id,temporary_contract_id,status,completed_at",since("completed_at")),
   ])
   const policies=mergeTraditionalPayments(legacyPolicies,accounting)
-  return summarizeLaunch(w,{leads,media,matches,contracts,payments,signatures,profiles,identities,applications,caucionEvents,quotes,policies,push,outbox,subscriptions,tenantLinks,ownerLinks,tempDemands,tempProperties,tempMatches,tempReservations,tempContracts,tempSignatures})
+  const period=(col:string)=>(q:any)=>q.gte(col,w.start).lt(col,w.end)
+  const [ledger,initialQuotes,soloApplications]=await Promise.all([
+    read("lead_meta_events","lead_id,status,created_at",period("created_at"),"lead_id").catch(()=>null),
+    read("solo_caucion_quote_requests","id,email,created_at,marketing_attribution,application_id",history).catch(()=>null),
+    read("solo_caucion_requests","id,email,created_at,marketing_attribution",period("created_at")).catch(()=>null),
+  ])
+  const ledgerCounts=ledger===null?null:Object.fromEntries(["pending","sent","failed","skipped"].map(status=>[status,ledger.filter(r=>r.status===status).length]))
+  const toCaucionRows=(rows:Row[])=>rows.filter(r=>!testEmail(r.email)).map(r=>({...r,...(r.marketing_attribution&&typeof r.marketing_attribution==="object"?r.marketing_attribution:{}),role:"tenant"}))
+  const quoteByApplication=new Map((initialQuotes||[]).filter(r=>r.application_id).map(r=>[r.application_id,r]))
+  const initialQuoteAttribution=initialQuotes===null?null:realAdCounts(toCaucionRows(initialQuotes.filter(r=>Date.parse(s(r.created_at))>=Date.parse(w.start)&&Date.parse(s(r.created_at))<Date.parse(w.end))))
+  const soloApplicationAttribution=soloApplications===null?null:realAdCounts(toCaucionRows(soloApplications.map(r=>({...r,marketing_attribution:r.marketing_attribution||quoteByApplication.get(r.id)?.marketing_attribution}))))
+  return {...summarizeLaunch(w,{leads,media,matches,contracts,payments,signatures,profiles,identities,applications,caucionEvents,quotes,policies,push,outbox,subscriptions,tenantLinks,ownerLinks,tempDemands,tempProperties,tempMatches,tempReservations,tempContracts,tempSignatures}),ledgerCounts,initialQuoteAttribution,soloApplicationAttribution}
 }
+

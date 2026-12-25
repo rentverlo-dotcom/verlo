@@ -27,7 +27,7 @@ export default function CaucionPage() {
             <h1>¿Ya encontraste dónde alquilar?<br/><em>Resolvé tu garantía.</em></h1>
             <p className={styles.lead}>¿Ya encontraste dónde alquilar o estás por empezar a buscar? Gestioná tu seguro de caución con PowerMarket a través de VERLO.</p>
             <div className={styles.ctas}>
-              <a className={styles.primary} href="#solicitud">Solicitá tu caución <span aria-hidden="true">→</span></a>
+              <a className={styles.primary} href="#solicitud">Cotizá tu caución <span aria-hidden="true">→</span></a>
               <a className={styles.textLink} href="#como-funciona">Cómo funciona</a>
             </div>
             <p className={styles.noFee}>Sin costo adicional por gestionarla con VERLO.</p>
@@ -46,15 +46,15 @@ export default function CaucionPage() {
       <section id="como-funciona" className={styles.how}>
         <h2>Tu garantía, en tres pasos.</h2>
         <div className={styles.steps}>
-          <article><h3>Solicitá</h3><p>Contanos cuánto pensás pagar de alquiler y cuáles son tus ingresos. Podés empezar aunque todavía no tengas un precontrato.</p></article>
-          <article><h3>Precalificá y cotizá</h3><p>PowerMarket evalúa tus datos y te informa el resultado y la cotización.</p></article>
+          <article><h3>Pedí una cotización</h3><p>Contanos cuánto pensás pagar de alquiler y el plazo. No necesitás registrarte ni presentar documentación.</p></article>
+          <article><h3>Recibí el presupuesto</h3><p>El broker asociado te envía una cotización orientativa. Si te interesa, verificá tu correo y completá la solicitud.</p></article>
           <article><h3>Completá y contratá</h3><p>Si querés avanzar, presentá el precontrato y la documentación requerida. PowerMarket los revisa y coordina el pago y la emisión.</p></article>
         </div>
       </section>
       <section id="solicitud" className={styles.application}>
         <div className={styles.applicationIntro}>
-          <h2>Empezá tu solicitud.<br/><em>Sin compromiso.</em></h2>
-          <p>Verificá tu correo para continuar. Podrás seguir el estado de tu solicitud y recibir novedades desde Mi VERLO.</p>
+          <h2>Cotizá tu caución.<br/><em>Sin compromiso.</em></h2>
+          <p>Primero te cotizamos. Verificá tu correo únicamente cuando quieras avanzar y seguí la solicitud desde Mi VERLO.</p>
           <p className={styles.privacy}>Tus datos se comparten únicamente con el equipo autorizado para evaluar y gestionar tu caución.</p>
         </div>
         <div className={styles.formWrap}><SoloCaucionPanel view="tenant" publicPage/></div>
@@ -67,3 +67,4 @@ export default function CaucionPage() {
     <VerloPublicFooter/>
   </>
 }
+

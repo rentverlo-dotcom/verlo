@@ -2979,8 +2979,8 @@ export default function PageDePrueba() {
         }
       }
 
-      if (!data.meta_lead_suppressed) trackMetaLead(
-        eventId,
+      if (!data.meta_lead_suppressed && typeof data.event_id === "string") trackMetaLead(
+        data.event_id,
         {
           path,
 
@@ -4703,3 +4703,4 @@ export default function PageDePrueba() {
     </main>
   )
 }
+

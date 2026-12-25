@@ -87,7 +87,7 @@ async function getSupabaseData() {
   }
 }
 
-async function getMetaData(window: ReturnType<typeof reportWindow>) {
+async function getMetaData(window: ReturnType<typeof reportWindow>, level: "campaign"|"ad" = "campaign") {
   const adAccountId = process.env.META_AD_ACCOUNT_ID?.trim()
   const token = process.env.META_MARKETING_ACCESS_TOKEN?.trim()
   const graphVersion = process.env.META_GRAPH_VERSION || "v21.0"
@@ -95,8 +95,8 @@ async function getMetaData(window: ReturnType<typeof reportWindow>) {
   if (!adAccountId || !token || !/^(act_)?[0-9]+$/.test(adAccountId) || !/^v[0-9]+\.[0-9]+$/.test(graphVersion)) return unavailable
   const account=adAccountId.startsWith("act_")?adAccountId:"act_"+adAccountId
   const params=new URLSearchParams({
-    level:"campaign",time_range:JSON.stringify({since:window.since,until:window.until}),
-    fields:"campaign_id,campaign_name,spend,impressions,clicks,ctr,cpc,cpm,actions,cost_per_action_type",
+    level,time_range:JSON.stringify({since:window.since,until:window.until}),
+    fields:(level==="ad"?"ad_id,ad_name,adset_id,adset_name,":"")+"campaign_id,campaign_name,spend,impressions,clicks,ctr,cpc,cpm,actions,cost_per_action_type",
     limit:"100"
   })
   const rows:any[]=[]
@@ -119,6 +119,29 @@ async function getMetaData(window: ReturnType<typeof reportWindow>) {
     }
     return unavailable
   }catch{return unavailable}
+}
+
+async function getActiveMetaAds() {
+  const accountId=process.env.META_AD_ACCOUNT_ID?.trim()
+  const token=process.env.META_MARKETING_ACCESS_TOKEN?.trim()
+  const version=process.env.META_GRAPH_VERSION||"v21.0"
+  if(!accountId||!token||!/^(act_)?[0-9]+$/.test(accountId)||!/^v[0-9]+\.[0-9]+$/.test(version))return null
+  const account=accountId.startsWith("act_")?accountId:"act_"+accountId
+  const params=new URLSearchParams({fields:"id,name,effective_status,campaign_id,adset_id",limit:"100"})
+  const rows:{id:string;name:string;effective_status:string;campaign_id:string;adset_id:string}[]=[]
+  try{
+    for(let page=0;page<20;page++){
+      const res=await fetch("https://graph.facebook.com/"+version+"/"+account+"/ads?"+params,{headers:{Authorization:"Bearer "+token},cache:"no-store",signal:AbortSignal.timeout(8500),redirect:"error"})
+      const data=await res.json()
+      if(!res.ok||data.error||!Array.isArray(data.data))return null
+      rows.push(...data.data)
+      if(!data.paging?.next)return rows.filter(r=>r.effective_status==="ACTIVE")
+      const after=data.paging?.cursors?.after
+      if(typeof after!=="string"||!after)return null
+      params.set("after",after)
+    }
+  }catch{}
+  return null
 }
 
 function money(value: number) {
@@ -505,10 +528,19 @@ async function LaunchPanel({params}:{params:{token?:string; period?:string; days
   const href=(period?:LaunchPeriod)=>"/control?"+new URLSearchParams({token:params.token||"",...(params.days?{days:params.days}:{}),...(period?{tab:"mvp",period}:{})})
   const url=process.env.NEXT_PUBLIC_SUPABASE_URL
   const key=process.env.SUPABASE_SERVICE_ROLE_KEY
-  const [report,meta]=await Promise.all([
+  const [report,meta,adMeta,activeAds]=await Promise.all([
     url&&key?getLaunchData(createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false}}),window).catch((error:unknown)=>{console.error("MVP control:",error instanceof Error?error.message:"error");return null}):Promise.resolve(null),
-    getMetaData(window)
+    getMetaData(window),getMetaData(window,"ad"),getActiveMetaAds()
   ])
+  const adRows=report&&activeAds!==null?activeAds.map(ad=>{
+    const matchesAd=(g:{adId:string;campaignId:string;adsetId:string})=>g.adId===ad.id&&(!g.campaignId||g.campaignId===ad.campaign_id)&&(!g.adsetId||g.adsetId===ad.adset_id)
+    const matched=report.adAttribution.groups.filter(matchesAd)
+    const quotes=report.initialQuoteAttribution?.groups.filter(matchesAd).reduce((n,g)=>n+g.tenant,0)??"Sin dato"
+    const applications=report.soloApplicationAttribution?.groups.filter(matchesAd).reduce((n,g)=>n+g.tenant,0)??"Sin dato"
+    const owner=matched.reduce((n,g)=>n+g.owner,0),tenant=matched.reduce((n,g)=>n+g.tenant,0)
+    const m=adMeta.rows.find(r=>r.ad_id===ad.id),spend=adMeta.ok?Number(m?.spend||0):null
+    return {name:ad.name,id:ad.id,adset:m?.adset_name||ad.adset_id,campaign:m?.campaign_name||ad.campaign_id,owner,tenant,quotes,applications,spend:spend===null?"Sin dato":money(spend),metaLeads:adMeta.ok?Number(m?.actions?.find((a:any)=>a.action_type==="lead")?.value||0):"Sin dato",cpl:spend!==null&&owner>0?money(spend/owner):"—"}
+  }):null
   const metrics=(items:[string,string|number][])=> <section style={grid4}>{items.map(([label,value])=><Metric key={label} label={label} value={value}/>)}</section>
   const funnel=(items:[string,string|number][])=> <Table rows={items.map(([hito,total])=>({hito,total}))} columns={[["hito","Hito"],["total","Total"]]}/>
   return <main style={page}><section style={shell}>
@@ -528,6 +560,11 @@ async function LaunchPanel({params}:{params:{token?:string; period?:string; days
       </section>
       <section style={sectionBlock}><SectionHeader kicker="META ADS · SOLO LECTURA" title="Adquisición y atribución"/>
         {metrics([["Inversión cuenta Meta",meta.ok?money(meta.spend):"Sin dato"],["Leads atribuidos por Meta",meta.ok?meta.metaLeads:"Sin dato"],["CPL Meta",meta.ok&&meta.metaLeads>0?money(meta.spend/meta.metaLeads):"—"],["Gasto / persona nueva (no CAC)",meta.ok&&report.newPeople>0?money(meta.spend/report.newPeople):"—"],["Personas con señal publicitaria",report.paidPeople],["Formularios con señal publicitaria",report.paidForms],["Formularios sin señal publicitaria",report.unknownForms],["Clicks Meta",meta.ok?meta.clicks:"Sin dato"]])}
+        <Panel title="Anuncios activos · costo por propietario real">
+          {adRows===null?<p>No se pudo verificar la lista de anuncios activos. No se atribuyen resultados por nombre ni se inventan costos.</p>:<Table rows={adRows} columns={[["name","Anuncio"],["id","ID anuncio"],["adset","Conjunto"],["campaign","Campaña"],["spend","Gasto"],["metaLeads","Lead Meta"],["owner","Propietarios únicos"],["tenant","Inquilinos únicos"],["quotes","Cotizaciones caución"],["applications","Solicitudes caución"],["cpl","Costo / propietario"]]}/>}
+          <p style={subtitle}>Primer formulario por email y rol del período, con ID exacto del anuncio. No se reasigna a otro anuncio si el primer formulario carece de ID. {report.adAttribution.noId} personas/rol sin ID; {report.adAttribution.conflicts} con IDs contradictorios. {adRows!==null?report.adAttribution.owners+report.adAttribution.tenants-report.adAttribution.noId-report.adAttribution.conflicts-adRows.reduce((n,r)=>n+r.owner+r.tenant,0):"—"} con ID sin correspondencia activa verificada. El costo es gasto por propietario atribuido directamente, no costo de adquisición total ni por evento.</p>
+          {report.ledgerCounts?<p style={subtitle}>CAPI Lead desde la instalación del registro: {report.ledgerCounts.sent} recibidos, {report.ledgerCounts.failed} fallidos, {report.ledgerCounts.pending} pendientes, {report.ledgerCounts.skipped} omitidos. Formularios del corte sin registro de entrega (incluye históricos): {Math.max(0,report.forms-Object.values(report.ledgerCounts).reduce((n,v)=>n+v,0))}. Recibido no equivale a atribuido por Meta.</p>:<p>Registro de entrega CAPI no disponible.</p>}
+        </Panel>
         <Panel title="Campañas · registros reales de VERLO"><Table rows={report.campaigns.map(r=>({...r,nombre:meta.rows.find(m=>String(m.campaign_id)===r.id)?.campaign_name||r.id}))} columns={[["nombre","Campaña"],["id","ID/UTM"],["people","Personas"],["forms","Formularios"],["tenant","Inquilinos (forms)"],["owner","Propietarios (forms)"]]}/></Panel>
         <Panel title="Reporte de Meta · todas las campañas de la cuenta">{meta.ok?<Table rows={meta.rows.map(r=>({...r,leads:r.actions?.find((a:any)=>a.action_type==="lead")?.value??0}))} columns={[["campaign_name","Campaña"],["spend","Gasto ARS"],["leads","Leads Meta"],["clicks","Clicks"],["impressions","Impresiones"]]}/>:<p>Meta no disponible. Los datos de Supabase siguen siendo reales.</p>}</Panel>
         <p style={subtitle}>Sin señal publicitaria no significa orgánico. Meta informa sus conversiones atribuidas, no personas únicas en Supabase. El gasto es de cuenta y puede incluir otras campañas del período; no se modifica ninguna.</p>
@@ -945,4 +982,5 @@ const locked: React.CSSProperties = {
   placeItems: "center",
   textAlign: "center",
 }
+
 

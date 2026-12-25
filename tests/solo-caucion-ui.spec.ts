@@ -1,8 +1,8 @@
 import {test,expect,type Page} from '@playwright/test'
 test.use({serviceWorkers:'block'})
-test.beforeEach(async({page,baseURL})=>{
+test.beforeEach(async({page,baseURL},testInfo)=>{
  test.skip(baseURL!=='http://127.0.0.1:3017','Only isolated mock server')
- await page.addInitScript(()=>{
+ if(!testInfo.title.startsWith('anonymous visitor')) await page.addInitScript(()=>{
    const exp=Math.floor(Date.now()/1000)+86400
    const token=['eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9',btoa(JSON.stringify({sub:'qa-user',exp,aud:'authenticated'})).replace(/=/g,''),'fake'].join('.')
    localStorage.setItem('sb-mock-auth-token',JSON.stringify({access_token:token,refresh_token:'mock-refresh',expires_at:exp,expires_in:86400,token_type:'bearer',user:{id:'qa-user',aud:'authenticated',role:'authenticated',email:'tenant@example.com',app_metadata:{},user_metadata:{source:'solo_caucion'}}}))
@@ -26,11 +26,12 @@ test('solo application submits with precontract and never creates an intake or m
  })
  await page.goto('/caucion')
  await expect(page.getByRole('heading',{name:'Solicitá tu caución'})).toBeVisible()
- for(const [label,value] of [['Nombre y apellido','QA Solo Caución'],['Teléfono','1112345678'],['DNI','12345678'],['CUIT/CUIL (11 dígitos)','20123456786'],['Dirección y localidad del alquiler','Domicilio QA'],['Alquiler mensual (ARS)','500000'],['Ingresos mensuales (ARS)','1500000']])await page.getByLabel(label,{exact:true}).fill(value)
+ for(const [label,value] of [['Nombre y apellido','QA Solo Caución'],['Email','tenant@example.com'],['Teléfono (con código de área)','1112345678'],['DNI','12345678'],['CUIT/CUIL (11 dígitos)','20123456786'],['Dirección y localidad del alquiler','Domicilio QA'],['Alquiler mensual (ARS)','500000'],['Ingresos mensuales (ARS)','1500000']])await page.getByLabel(label,{exact:true}).fill(value)
  const pdf={name:'qa.pdf',mimeType:'application/pdf',buffer:Buffer.from('%PDF-1.4\nQA only')}
- await page.getByLabel('Precontrato de alquiler externo (obligatorio)').setInputFiles(pdf)
- await page.getByLabel('Comprobante de ingresos (obligatorio)').setInputFiles(pdf)
- await page.getByRole('checkbox').check()
+ await page.getByText('¿Tenés documentación? Podés adjuntarla ahora.').click()
+ await page.getByLabel('Precontrato de alquiler externo',{exact:true}).setInputFiles(pdf)
+ await page.getByLabel('Comprobante de ingresos',{exact:true}).setInputFiles(pdf)
+ await page.getByRole('checkbox').first().check()
  await page.getByRole('button',{name:'Enviar solicitud de caución'}).click()
  await expect(page.getByText('Solicitud recibida',{exact:true})).toBeVisible()
  expect(submitted).toBe(true)
@@ -43,7 +44,7 @@ test('same PowerMarket dashboard shows standalone requests separately; actions u
  await page.route('**/api/caucion',route=>{patch=route.request().postDataJSON();row={...row,status:'prequalified',revision:1,approved_total_ars:600000} as any;return route.fulfill({json:{ok:true,request:row}})})
  await page.goto('/powermarket')
  await expect(page.getByText('QA Flujo tradicional',{exact:true})).toBeVisible()
- const section=page.locator('section').filter({has:page.getByRole('heading',{name:'Solo caución · alquileres externos'})})
+ const section=page.locator('section').filter({has:page.getByRole('heading',{name:'Caución externa · /caucion'})})
  await expect(section.getByText('QA Solo Caución',{exact:true})).toBeVisible()
  await section.getByRole('button',{name:'Ver ficha'}).click()
  await section.getByRole('button',{name:'Precalificar',exact:true}).click()
@@ -58,7 +59,7 @@ test('control shows real standalone commission without inflating the match dashb
  await page.route('**/api/caucion?view=control',route=>route.fulfill({json:reply([{...sample,status:'issued',premium_ars:300000,net_premium_ars:200000,payment_confirmed_at:now,issued_at:now}])}))
  await page.goto('/control/seguimiento')
  await expect(page.getByRole('heading',{name:'Seguimiento comercial',exact:true})).toBeVisible()
- await expect(page.getByRole('heading',{name:'Solo caución · operaciones independientes'})).toBeVisible()
+ await expect(page.getByRole('heading',{name:'Caución externa · /caucion'})).toBeVisible()
  await expect(page.getByText('QA Solo Caución',{exact:true})).toBeVisible()
  await expect(page.getByText('Comisión estimada al 50%')).toBeVisible()
  await expect(page.locator('.cards article').filter({hasText:'Matches activos'})).toHaveText(/^\s*0\s*Matches activos\s*$/)
@@ -71,4 +72,20 @@ test('Mi VERLO without a rental profile still displays its standalone operation'
  await expect(page.getByRole('heading',{name:'Solo caución',exact:true})).toBeVisible()
  await expect(page.getByText('Solicitud recibida',{exact:true})).toBeVisible()
  await expect(page.getByText('Todavía no tenés Mi Verlo')).not.toBeVisible()
+})
+
+
+test('anonymous visitor can request an indicative quote without authentication',async({page})=>{
+ let quote:any=null
+ let accessRequests=0
+ await page.route('**/api/caucion/access',route=>{accessRequests++;return route.fulfill({json:{ok:true}})})
+ await page.route('**/api/caucion/quote',route=>{quote=route.request().postDataJSON();return route.fulfill({status:201,json:{ok:true}})})
+ await page.goto('/caucion')
+ await expect(page.getByRole('heading',{name:'Cotizá sin registrarte'})).toBeVisible()
+ for(const [label,value] of [['Alquiler mensual (ARS)','500000'],['Nombre y apellido','QA Cotización'],['Email','qa-quote@example.com'],['Teléfono con código de área','1112345678']])await page.getByLabel(label,{exact:true}).fill(value)
+ await page.getByRole('checkbox').first().check()
+ await page.getByRole('button',{name:'Pedir cotización',exact:true}).click()
+ await expect(page.getByRole('heading',{name:'Recibimos tu consulta'})).toBeVisible()
+ expect(quote).toMatchObject({email:'qa-quote@example.com',rent:'500000',months:'24',consent:true})
+ expect(accessRequests).toBe(0)
 })
