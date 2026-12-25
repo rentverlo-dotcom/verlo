@@ -158,9 +158,9 @@ export async function getLaunchData(db:any,w:Window) {
     read("solo_caucion_quote_requests","id,email,created_at,marketing_attribution,application_id",history).catch(()=>null),
     read("solo_caucion_requests","id,email,created_at,marketing_attribution",period("created_at")).catch(()=>null),
   ])
-  const ledgerCounts=ledger===null?null:Object.fromEntries(["pending","sent","failed","skipped"].map(status=>[status,ledger.filter(r=>r.status===status).length]))
+  const ledgerCounts=ledger===null?null:{pending:ledger.filter(r=>r.status==="pending").length,sent:ledger.filter(r=>r.status==="sent").length,failed:ledger.filter(r=>r.status==="failed").length,skipped:ledger.filter(r=>r.status==="skipped").length}
   const toCaucionRows=(rows:Row[])=>rows.filter(r=>!testEmail(r.email)).map(r=>({...r,...(r.marketing_attribution&&typeof r.marketing_attribution==="object"?r.marketing_attribution:{}),role:"tenant"}))
-  const quoteByApplication=new Map((initialQuotes||[]).filter(r=>r.application_id).map(r=>[r.application_id,r]))
+  const quoteByApplication=new Map<unknown,Row>((initialQuotes||[]).filter(r=>r.application_id).map(r=>[r.application_id,r]))
   const initialQuoteAttribution=initialQuotes===null?null:realAdCounts(toCaucionRows(initialQuotes.filter(r=>Date.parse(s(r.created_at))>=Date.parse(w.start)&&Date.parse(s(r.created_at))<Date.parse(w.end))))
   const soloApplicationAttribution=soloApplications===null?null:realAdCounts(toCaucionRows(soloApplications.map(r=>({...r,marketing_attribution:r.marketing_attribution||quoteByApplication.get(r.id)?.marketing_attribution}))))
   return {...summarizeLaunch(w,{leads,media,matches,contracts,payments,signatures,profiles,identities,applications,caucionEvents,quotes,policies,push,outbox,subscriptions,tenantLinks,ownerLinks,tempDemands,tempProperties,tempMatches,tempReservations,tempContracts,tempSignatures}),ledgerCounts,initialQuoteAttribution,soloApplicationAttribution}

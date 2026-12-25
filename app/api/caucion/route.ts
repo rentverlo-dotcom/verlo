@@ -35,6 +35,13 @@ export async function GET(req:NextRequest){
       initialQuotes.push(...data)
       if(data.length<200)break
     }
+    if(view!=='tenant'){
+      for(let offset=0;offset<initialQuotes.length;offset+=100){
+        const batch=initialQuotes.slice(offset,offset+100)
+        const {data:emails,error}=await db.from('verlo_email_outbox').select('event_key,status').in('event_key',batch.map(r=>'solo-caucion-initial-quote:'+r.id))
+        for(const r of batch)r.quote_email_status=error?'unavailable':emails?.find(e=>e.event_key==='solo-caucion-initial-quote:'+r.id)?.status||'not_queued'
+      }
+    }
     return json({ok:true,requests:rows.map(r=>publicRow(r,view)),initialQuotes,source:user.user_metadata?.source==='solo_caucion',email:user.email})
   }catch{console.error('Solo caución list failed');return json({error:'No pudimos consultar las solicitudes'},503)}
 }
