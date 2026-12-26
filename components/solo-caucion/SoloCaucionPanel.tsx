@@ -6,10 +6,11 @@ import { actionsFor,statuses,money,terminal,documentsReady,validEmail,type Row,t
 import {trackPostHog} from '@/lib/posthog-client'
 import {currentAttribution,clearAttribution} from '@/lib/solo-caucion/attribution'
 import styles from './SoloCaucion.module.css'
+import { InitialQuoteForm,InitialQuoteList,type InitialQuoteRow } from './InitialQuote'
 export const soloEnabled=process.env.NEXT_PUBLIC_SOLO_CAUCION_ENABLED==='true'
 type View='tenant'|'partner'|'control'
 type RequestRow=Row&{marketing_attribution?:Record<string,string|number>|null;application_purpose?:'external_rental'|'prequalification';full_name:string;email:string;phone:string;dni?:string;cuit_cuil?:string;property_address?:string|null;income_ars?:number;employment_type?:string;co_income_ars?:number;duration_months:number;partner_note?:string;payment_confirmed_at?:string;payment_reference?:string;issued_at?:string;insurer_name?:string;policy_number?:string;created_at:string;updated_at:string;documents?:Record<string,boolean>}
-type Payload={ok:boolean;requests:RequestRow[];source:boolean;email:string}
+type Payload={ok:boolean;requests:RequestRow[];source:boolean;email:string;initialQuotes?:InitialQuoteRow[]}
 const employment:Record<string,string>={salary_receipt:'Recibo de sueldo',monotributo:'Monotributo',self_employed:'Autónomo',other_formal:'Otros ingresos demostrables',none:'Sin comprobante de ingresos'}
 const docLabels:Record<string,string>={precontract:'Precontrato externo',proof:'Comprobante de ingresos',supplemental:'Documentación adicional',policy:'Póliza emitida'}
 const actionLabels:Record<Action,string>={review:'Iniciar evaluación',request_info:'Pedir documentación',prequalify:'Precalificar',reject:'No aprobar',quote:'Enviar cotización',accept:'Aceptar cotización',decline:'Rechazar cotización',request_payment:'Solicitar pago',confirm_payment:'Confirmar cobro',issue:'Registrar emisión',record_net:'Registrar prima neta',resubmit:'Enviar documentación',complete_documents:'Completar datos y documentación del alquiler',withdraw:'Retirar solicitud'}
@@ -31,8 +32,8 @@ async function document(row:RequestRow,kind:string,view:View){
   const result=await request('/api/caucion/document',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:row.id,kind,view})})
   const a=window.document.createElement('a'); a.href=result.url;a.rel='noopener noreferrer';a.referrerPolicy='no-referrer';a.download='';a.click()
 }
-function ApplicationForm({verifiedEmail,initialEmail,onDone}:{verifiedEmail:string;initialEmail:string;onDone:()=>void}){
-  const [busy,setBusy]=useState(false),[error,setError]=useState(''),[employmentType,setEmployment]=useState('salary_receipt'),[purpose,setPurpose]=useState<'external_rental'|'prequalification'>('external_rental')
+function ApplicationForm({verifiedEmail,initialEmail,initialQuote,onDone}:{verifiedEmail:string;initialEmail:string;initialQuote?:InitialQuoteRow;onDone:()=>void}){
+  const [busy,setBusy]=useState(false),[error,setError]=useState(''),[employmentType,setEmployment]=useState('salary_receipt'),[purpose,setPurpose]=useState<'external_rental'|'prequalification'>(initialQuote?.purpose||'external_rental')
   const [enteredEmail,setEnteredEmail]=useState(initialEmail),[verificationBusy,setVerificationBusy]=useState(false),[verificationSent,setVerificationSent]=useState(''),[verificationError,setVerificationError]=useState('')
   const normalizedEmail=enteredEmail.trim().toLowerCase()
   const needsVerification=validEmail(normalizedEmail)&&normalizedEmail!==verifiedEmail.trim().toLowerCase()
@@ -67,7 +68,7 @@ function ApplicationForm({verifiedEmail,initialEmail,onDone}:{verifiedEmail:stri
     }catch(e){setError(e instanceof Error?e.message:'No pudimos enviar la solicitud')}finally{setBusy(false)}
   }
   return <form onSubmit={submit} className="ph-no-capture ph-mask" data-ph-no-capture data-ph-mask>
-    <h2>Solicitá tu caución</h2><p>Podés comenzar sin adjuntar documentación. No se genera ninguna búsqueda ni contrato VERLO.</p>
+    <h2>Solicitá tu caución</h2>{initialQuote?.status==="quoted"&&<p>Cotización orientativa: {money(initialQuote.premium_ars)} · Vigencia: {initialQuote.quote_valid_until}. Sujeta a evaluación y confirmación del broker.</p>}<p>Podés comenzar sin adjuntar documentación. No se genera ninguna búsqueda ni contrato VERLO.</p>
     <fieldset className={styles.formGroup}>
       <legend>¿En qué etapa estás?</legend>
       <div className={styles.purposeChoices}>
@@ -77,19 +78,19 @@ function ApplicationForm({verifiedEmail,initialEmail,onDone}:{verifiedEmail:stri
     </fieldset>
     <fieldset className={styles.formGroup}><legend>Tus datos</legend>
     <div className={styles.grid}>
-      <label>Nombre y apellido<input required name="full_name" minLength={3} maxLength={150} autoComplete="name"/></label>
+      <label>Nombre y apellido<input required name="full_name" defaultValue={initialQuote?.full_name} minLength={3} maxLength={150} autoComplete="name"/></label>
       <div><label>Email<input required name="email" type="email" maxLength={254} autoComplete="email" value={enteredEmail} onChange={e=>{setEnteredEmail(e.target.value);setVerificationError('');setError('')}}/></label>
       {needsVerification&&<div className={styles.buttons} style={{marginTop:8}}>{verificationSent===normalizedEmail?<small role="status">Revisá tu correo y abrí el enlace para continuar.</small>:<button type="button" disabled={verificationBusy||busy} onClick={()=>void verifyEmail()}>{verificationBusy?'Enviando…':'Verificar email'}</button>}{verificationError&&<small role="alert" className={styles.error}>{verificationError}</small>}</div>}</div>
-      <label>Teléfono (con código de área)<input required name="phone" type="tel" minLength={8} maxLength={30} autoComplete="tel"/></label>
+      <label>Teléfono (con código de área)<input required name="phone" defaultValue={initialQuote?.phone} type="tel" minLength={8} maxLength={30} autoComplete="tel"/></label>
       <label>DNI<input name="dni" required inputMode="numeric" pattern="[0-9]{6,9}" maxLength={9}/></label>
       <label>CUIT/CUIL (11 dígitos)<input required name="cuit_cuil" inputMode="numeric" pattern="[0-9]{11}" maxLength={11}/></label>
     </div></fieldset>
     <fieldset className={styles.formGroup}><legend>Tu alquiler y tus ingresos</legend>
     <div className={styles.grid}>
       {purpose==='external_rental'&&<label>Dirección y localidad del alquiler<input required name="address" minLength={5} maxLength={250}/></label>}
-      <label>{purpose==='prequalification'?'Alquiler mensual estimado (ARS)':'Alquiler mensual (ARS)'}<input required name="rent" inputMode="decimal" type="number" min="1" step="0.01"/></label>
-      <label>{purpose==='prequalification'?'Expensas estimadas (ARS)':'Expensas mensuales (ARS)'}<input required name="expenses" inputMode="decimal" type="number" min="0" step="0.01" defaultValue="0"/></label>
-      <label>Plazo en meses<input required name="months" type="number" min="1" max="120" step="1" defaultValue="24"/></label>
+      <label>{purpose==='prequalification'?'Alquiler mensual estimado (ARS)':'Alquiler mensual (ARS)'}<input required name="rent" defaultValue={initialQuote?.rent_ars} inputMode="decimal" type="number" min="1" step="0.01"/></label>
+      <label>{purpose==='prequalification'?'Expensas estimadas (ARS)':'Expensas mensuales (ARS)'}<input required name="expenses" inputMode="decimal" type="number" min="0" step="0.01" defaultValue={initialQuote?.expenses_ars??0}/></label>
+      <label>Plazo en meses<input required name="months" type="number" min="1" max="120" step="1" defaultValue={initialQuote?.duration_months??24}/></label>
       <label>Ingresos mensuales (ARS)<input required name="income" type="number" min="0.01" step="0.01"/></label>
       <label>Tipo de ingresos<select name="employment" value={employmentType} onChange={e=>setEmployment(e.target.value)}>{Object.entries(employment).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label>
       <label>Ingresos del co-inquilino, si corresponde (ARS)<input name="co_income" type="number" min="0" step="0.01"/></label>
@@ -192,6 +193,8 @@ function Detail({row,view,onDone}:{row:RequestRow;view:View;onDone:()=>void}){
 }
 export default function SoloCaucionPanel({view,publicPage=false,showEntry=false,missingProfile=false,fallback}:{view:View;publicPage?:boolean;showEntry?:boolean;missingProfile?:boolean;fallback?:ReactNode}){
   const [data,setData]=useState<Payload|null>(null),[loading,setLoading]=useState(soloEnabled),[error,setError]=useState(''),[login,setLogin]=useState(false),[sent,setSent]=useState(false),[email,setEmail]=useState(''),[busy,setBusy]=useState(false),[selected,setSelected]=useState<string|null>(null),[query,setQuery]=useState(''),[filter,setFilter]=useState('all'),[newForm,setNewForm]=useState(false)
+  const [continueQuote,setContinueQuote]=useState(false)
+  useEffect(()=>{if(publicPage&&new URLSearchParams(window.location.search).get('continuar')==='1')setContinueQuote(true)},[publicPage])
   const serial=useRef(0)
   const freshVerification=useRef<string|null>(null)
   const load=useCallback(async()=>{
@@ -229,17 +232,19 @@ export default function SoloCaucionPanel({view,publicPage=false,showEntry=false,
   if(!publicPage&&login)return null
   if(loading&&!publicPage&&!missingProfile&&!data&&view==='tenant')return null
   const rows=data?.requests||[],active=rows.some(row=>!terminal(row.status)),visible=rows.filter(r=>(filter==='all'||r.status===filter)&&[r.full_name,r.email,r.phone].join(' ').toLowerCase().includes(query.toLowerCase()))
+  const initialQuote=data?.initialQuotes?.find(r=>r.status!=='converted')
   const current=rows.find(r=>r.id===selected)
   const paid=rows.filter(r=>r.payment_confirmed_at),issued=rows.filter(r=>r.issued_at)
   const net=paid.filter(r=>r.net_premium_ars!=null).reduce((s,r)=>s+Number(r.net_premium_ars),0)
   return <section className={styles.panel+' ph-no-capture ph-mask'} data-ph-no-capture data-ph-mask>
     <div className={styles.bar}><h2>{view==='tenant'?'Solo caución':'Caución externa · /caucion'}</h2>{data&&<div className={styles.buttons}>{(!publicPage||rows.length>0)&&<button type="button" disabled={loading} onClick={()=>void load()}>Actualizar</button>}{(missingProfile||publicPage&&rows.length>0&&(active||!newForm))&&<button type="button" onClick={async()=>{await supabase.auth.signOut({scope:'local'});window.location.assign('/caucion')}}>Cerrar sesión</button>}</div>}</div>
-    {loading?<p>Cargando…</p>:login&&publicPage?<form onSubmit={send}><p>Confirmá tu correo para iniciar la solicitud y seguirla desde Mi VERLO.</p><label>Email<input type="email" value={email} onChange={e=>setEmail(e.target.value)} maxLength={254} required autoComplete="email"/></label><div className={styles.buttons} style={{marginTop:12}}><button type="submit" disabled={busy} className={styles.primary}>{busy?'Enviando…':'Recibir acceso por email'}</button></div>{sent&&<p className={styles.success} role="status">Te enviamos un acceso. Abrí el último correo recibido (revisá Spam) para volver a este formulario.</p>}</form>:error?<><p role="alert" className={styles.error}>{error}</p><button onClick={()=>void load()}>Reintentar</button></>:data&&view==='tenant'?<>
+    {loading?<p>Cargando…</p>:login&&publicPage?<>{!continueQuote&&<InitialQuoteForm/>}<div className={styles.divider}/>{!continueQuote?<button type="button" onClick={()=>setContinueQuote(true)}>Ya recibí una cotización / continuar solicitud</button>:<form onSubmit={send}><p>Verificá tu correo para avanzar con la solicitud y seguirla desde Mi VERLO.</p><label>Email<input type="email" value={email} onChange={e=>setEmail(e.target.value)} maxLength={254} required autoComplete="email"/></label><div className={styles.buttons} style={{marginTop:12}}><button type="submit" disabled={busy} className={styles.primary}>{busy?'Enviando…':'Recibir acceso por email'}</button></div>{sent&&<p className={styles.success} role="status">Te enviamos un acceso. Abrí el último correo recibido (revisá Spam) para volver a este formulario.</p>}<button type="button" onClick={()=>setContinueQuote(false)} style={{marginTop:12}}>Volver a pedir cotización</button></form>}</>:error?<><p role="alert" className={styles.error}>{error}</p><button onClick={()=>void load()}>Reintentar</button></>:data&&view==='tenant'?<>
       {rows.map(row=><Detail key={row.id+':'+row.revision} row={row} view={view} onDone={()=>void load()}/>)}
       {rows.length>0&&<PushConsent/>}
-      {!active&&(publicPage&&(rows.length===0||newForm)?<ApplicationForm key={data.email} verifiedEmail={data.email} initialEmail={freshVerification.current?data.email:''} onDone={()=>{freshVerification.current=null;setNewForm(false);void load()}}/>:publicPage?<button className={styles.primary} onClick={()=>setNewForm(true)}>Nueva solicitud</button>:<div><p>{rows.length?'Podés iniciar otra solicitud si ya tenés un nuevo alquiler.':'Si conseguiste una vivienda por fuera de VERLO, podés solicitar el seguro de caución sin contratar el contrato.'}</p><a className={styles.button+' '+styles.primary} href="/caucion">{rows.length?'Nueva solicitud':'Solicitar solo caución'}</a></div>)}
+      {!active&&(publicPage&&(rows.length===0||newForm)?<ApplicationForm key={data.email} verifiedEmail={data.email} initialEmail={freshVerification.current||initialQuote?data.email:''} initialQuote={initialQuote} onDone={()=>{freshVerification.current=null;setNewForm(false);void load()}}/>:publicPage?<button className={styles.primary} onClick={()=>setNewForm(true)}>Nueva solicitud</button>:<div><p>{rows.length?'Podés iniciar otra solicitud si ya tenés un nuevo alquiler.':'Si conseguiste una vivienda por fuera de VERLO, podés solicitar el seguro de caución sin contratar el contrato.'}</p><a className={styles.button+' '+styles.primary} href="/caucion">{rows.length?'Nueva solicitud':'Solicitar solo caución'}</a></div>)}
       {publicPage&&<p><a href="/mi-verlo">Volver a Mi VERLO</a></p>}
     </>:data&&<>
+      <InitialQuoteList rows={data.initialQuotes||[]} partner={view==='partner'} send={request} onDone={()=>void load()}/>
       <p>Solicitudes recibidas desde /caucion · todo el historial. No generan matches ni contratos VERLO.</p>
       <div className={styles.grid}>{[['Solicitudes',rows.length],['Pendientes',rows.filter(r=>!terminal(r.status)).length],['Cobros confirmados',paid.length],['Pólizas emitidas',issued.length],...(view==='control'?[['Prima neta registrada',money(net)],['Comisión estimada al 50%',money(net/2)],['Cobros sin prima neta',paid.filter(r=>r.net_premium_ars==null).length]]:[])].map(([label,value])=><div key={label} className={styles.metric}><strong>{value}</strong>{label}</div>)}</div>
       {view==='control'&&<p>Comisión devengada estimada sobre la prima neta registrada por PowerMarket. No acredita liquidación ni cobro por VERLO.</p>}
@@ -250,3 +255,4 @@ export default function SoloCaucionPanel({view,publicPage=false,showEntry=false,
     {error&&login&&<p className={styles.error} role="alert">{error}</p>}
   </section>
 }
+

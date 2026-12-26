@@ -143,6 +143,7 @@ export async function sendMetaCapiLead(input: MetaCapiLeadInput) {
         "Content-Type": "application/json",
       },
       body: JSON.stringify(body),
+      signal: AbortSignal.timeout(5000),
     })
 
     const responseBody = await res.json().catch(() => null)
@@ -170,3 +171,4 @@ export async function sendMetaCapiLead(input: MetaCapiLeadInput) {
     }
   }
 }
+

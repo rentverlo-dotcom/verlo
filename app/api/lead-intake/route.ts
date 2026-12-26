@@ -4173,6 +4173,110 @@ if (
 
 
 }
+const isolatedQaIntake =
+  (process.env.VERCEL_GIT_COMMIT_REF === 'qa/verlo-e2e' && process.env.NEXT_PUBLIC_SUPABASE_URL === 'https://anptswspguyotnasoacq.supabase.co' && isAutomatedTestEmail(email)) ||
+  (process.env.VERCEL_ENV === 'preview' && process.env.ATOMIC_LEAD_INTAKE_ENABLED === 'true' && isAutomatedTestEmail(email))
+
+// Attribution is supplemental: never fail a successful intake for tracking.
+const attributionKeys = ["utm_source","utm_medium","utm_campaign","utm_content","utm_term","fbclid","meta_campaign_id","meta_adset_id","meta_ad_id"] as const
+const attribution: Record<string,string> = {}
+let sourceParams: URLSearchParams | null = null
+try { sourceParams = new URL(String(body.event_source_url || "")).searchParams } catch {}
+for (const key of attributionKeys) {
+  const value = String(body[key] || sourceParams?.get(key) || "").trim().slice(0,500)
+  if (value) attribution[key] = value
+}
+for (const [canonical, utm] of [["meta_campaign_id","utm_campaign"],["meta_adset_id","utm_term"],["meta_ad_id","utm_content"]]) {
+  if (!attribution[canonical] && /^\d{5,30}$/.test(attribution[utm] || "")) attribution[canonical] = attribution[utm]
+}
+if (Object.keys(attribution).length && leadRecord?.id) {
+  const {error: attributionError} = await supabaseAdmin.from("lead_intake").update(attribution).eq("id",leadRecord.id)
+  if (attributionError) console.error("lead attribution persistence failed", attributionError.code)
+}
+
+    // Keep the browser's existing ID for in-flight clients; the persisted ledger claims it once.
+    const browserEventId = clean(body.event_id)
+    const eventId = /^[a-zA-Z0-9_-]{1,160}$/.test(browserEventId) ? browserEventId : `verlo_lead_${leadRecord.id}`
+
+    const forwardedFor =
+      req.headers.get(
+        "x-forwarded-for"
+      )
+
+    const clientIpAddress =
+      forwardedFor
+        ?.split(",")[0]
+        ?.trim() ||
+      null
+
+    const clientUserAgent =
+      req.headers.get(
+        "user-agent"
+      ) ||
+      null
+
+    const fbp =
+      clean(
+        body.fbp
+      ) ||
+      null
+
+    const fbc =
+      clean(
+        body.fbc
+      ) ||
+      null
+
+    const eventSourceUrl =
+      clean(
+        body.event_source_url
+      ) ||
+      req.headers.get(
+        "referer"
+      ) ||
+      "https://verlo.lat"
+
+    // Suppress commercial conversions for known internal test accounts only.
+    const suppressMetaLead = isolatedQaIntake || isAutomatedTestEmail(email) ||
+      ["juanoddone29@gmail.com","juancho12oddone@gmail.com"].includes(String(email || "").trim().toLowerCase())
+    // Only the server claims a stored lead for conversion. A missing ledger is not a successful send.
+    const shouldTrack = !suppressMetaLead
+    const claim = shouldTrack ? await supabaseAdmin.from("lead_meta_events").insert({
+      lead_id: leadRecord.id, event_id: eventId, status: "pending"
+    }) : null
+    const trackingClaimed = shouldTrack && !claim?.error
+    if (claim?.error) console.error("meta ledger claim failed", claim.error.code)
+    const meta = trackingClaimed ? await sendMetaCapiLead({
+        eventId,
+
+        eventSourceUrl,
+
+        email,
+        phone,
+
+        fullName:
+          full_name,
+
+        clientIpAddress,
+        clientUserAgent,
+
+        fbp,
+        fbc,
+
+        role,
+        intent,
+        zone,
+      }) : {ok:suppressMetaLead,skipped:true,reason:suppressMetaLead?"isolated_preview_qa":"ledger_claim_failed",error:undefined}
+    if (trackingClaimed) {
+      const response = "response" in meta ? meta.response as {events_received?:number}|null : null
+      const status = meta.skipped ? "skipped" : meta.ok && response?.events_received === 1 ? "sent" : "failed"
+      const {error: ledgerError} = await supabaseAdmin.from("lead_meta_events").update({
+        status,completed_at:new Date().toISOString(),http_status:"status" in meta ? meta.status : null
+      }).eq("lead_id",leadRecord.id)
+      if (ledgerError) console.error("meta ledger update failed",ledgerError.code)
+      if (status === "failed") console.error("meta capi delivery failed")
+    }
+
     const matchResult =
       await createLeadMatches({
         supabaseAdmin,
@@ -4224,25 +4328,6 @@ if (
         matchResult
       )
     }
-
-const isolatedQaIntake =
-  (process.env.VERCEL_GIT_COMMIT_REF === 'qa/verlo-e2e' && process.env.NEXT_PUBLIC_SUPABASE_URL === 'https://anptswspguyotnasoacq.supabase.co' && isAutomatedTestEmail(email)) ||
-  (process.env.VERCEL_ENV === 'preview' && process.env.ATOMIC_LEAD_INTAKE_ENABLED === 'true' && isAutomatedTestEmail(email))
-
-// Attribution is supplemental: never fail a successful intake for tracking.
-const attributionKeys = ["utm_source","utm_medium","utm_campaign","utm_content","utm_term","fbclid","meta_campaign_id","meta_adset_id","meta_ad_id"] as const
-const attribution: Record<string,string> = {}
-try {
-  const url = new URL(String(body.event_source_url || ""))
-  for (const key of attributionKeys) {
-    const value = String(body[key] || url.searchParams.get(key) || "").trim().slice(0,500)
-    if (value) attribution[key] = value
-  }
-} catch {}
-if (Object.keys(attribution).length && leadRecord?.id) {
-  const {error: attributionError} = await supabaseAdmin.from("lead_intake").update(attribution).eq("id",leadRecord.id)
-  if (attributionError) console.error("lead attribution persistence failed", attributionError.code)
-}
 
 const pushEvents = {
   intake:
@@ -4594,88 +4679,6 @@ if (!isolatedQaIntake) {
         role,
       })
 
-    const eventId =
-      clean(
-        body.event_id
-      ) ||
-      `lead_${Date.now()}_${Math.random()
-        .toString(36)
-        .slice(2)}`
-
-    const forwardedFor =
-      req.headers.get(
-        "x-forwarded-for"
-      )
-
-    const clientIpAddress =
-      forwardedFor
-        ?.split(",")[0]
-        ?.trim() ||
-      null
-
-    const clientUserAgent =
-      req.headers.get(
-        "user-agent"
-      ) ||
-      null
-
-    const fbp =
-      clean(
-        body.fbp
-      ) ||
-      null
-
-    const fbc =
-      clean(
-        body.fbc
-      ) ||
-      null
-
-    const eventSourceUrl =
-      clean(
-        body.event_source_url
-      ) ||
-      req.headers.get(
-        "referer"
-      ) ||
-      "https://verlo.lat"
-
-    // Suppress commercial conversions for known internal test accounts only.
-    const suppressMetaLead = isolatedQaIntake || isAutomatedTestEmail(email) ||
-      ["juanoddone29@gmail.com","juancho12oddone@gmail.com"].includes(String(email || "").trim().toLowerCase())
-    const meta = suppressMetaLead
-      ? { ok: true, skipped: true, reason: "isolated_preview_qa", error: undefined as string | undefined }
-      : await sendMetaCapiLead({
-        eventId,
-
-        eventSourceUrl,
-
-        email,
-        phone,
-
-        fullName:
-          full_name,
-
-        clientIpAddress,
-        clientUserAgent,
-
-        fbp,
-        fbc,
-
-        role,
-        intent,
-        zone,
-      })
-
-   if (
-  !meta.ok
-) {
-  console.error(
-    "meta capi error:",
-    meta.error
-  )
-}
-
 const qaGeoResult = isolatedQaIntake && leadRecord
   ? await supabaseAdmin.from("lead_neighborhoods")
       .select("province_id,municipality_id,locality_id,geo_key")
@@ -4690,7 +4693,7 @@ return NextResponse.json({
   ...(isolatedQaIntake ? { qa_persisted_georef: qaGeoResult?.data || [] } : {}),
 
   meta,
-  meta_lead_suppressed: suppressMetaLead,
+  meta_lead_suppressed: !trackingClaimed,
 
   tags,
 
@@ -4731,3 +4734,4 @@ return NextResponse.json({
     )
   }
 }
+
