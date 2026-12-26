@@ -1091,6 +1091,7 @@ export default function PropietariosPage() {
       <nav className="nav">
         <div className="container nav-inner">
           <VerloBrand
+            href="#cargar"
             width={34}
           />
 
@@ -1767,6 +1768,7 @@ export default function PropietariosPage() {
         <div className="container footer-inner">
           <div className="footer-brand">
             <VerloBrand
+              href="#cargar"
               width={86}
             />
 
