@@ -506,6 +506,9 @@ export default function MatchesPage() {
       router.push("/mi-verlo")
       return
     }
+    // The same informed acknowledgment used in Mi VERLO is mandatory here.
+    // Never create a billable identity declaration before the user agrees.
+    if (!window.confirm("Vas a validar tu identidad en el sitio seguro de Signatura y después volverás a Mi VERLO. ¿Continuar?")) return
     let signingUrl: unknown = null
     if (status.status === "not_started") {
       const res = await fetch("/api/signatura/identity-start", {
