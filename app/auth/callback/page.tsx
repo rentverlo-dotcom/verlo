@@ -15,6 +15,7 @@ import {
 
 import VerloBrand from "@/components/VerloBrand"
 import { isPowerMarketPartnerIdentity } from "@/lib/powermarket/login-destination"
+import { commercialLoginDestination } from "@/lib/admin/commercial-login-destination"
 
 const styles = `
   .auth-root {
@@ -275,6 +276,19 @@ export default function AuthCallbackPage() {
           if (isPowerMarketPartnerIdentity(session.user)) {
             try { window.localStorage.removeItem("verlo_post_login_next") } catch {}
             router.replace("/powermarket")
+            return
+          }
+
+          // The explicitly requested commercial destination is honored only
+          // for Juan and Alejandro after the Auth user has been verified.
+          // All normal lead/rental and PowerMarket paths remain unchanged.
+          let commercialNext: string | null = null
+          try {
+            commercialNext = commercialLoginDestination(session.user, window.localStorage.getItem("verlo_post_login_next"))
+          } catch { /* storage unavailable: preserve normal destination */ }
+          if (commercialNext) {
+            try { window.localStorage.removeItem("verlo_post_login_next") } catch {}
+            router.replace(commercialNext)
             return
           }
 
