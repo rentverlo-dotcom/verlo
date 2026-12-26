@@ -1100,298 +1100,27 @@ export default function PropietariosPage() {
 
       <section className="hero">
         <div className="container hero-grid">
-          <div>
+          <div className="hero-intro">
             <p className="eyebrow">
               Propietarios / Verlo
             </p>
 
             <h1>
-              Hay inquilinos buscando alquilar directo.
-              <span className="hero-title-second">Tu propiedad puede matchear.</span>
+              VERLO es un imán de inquilinos.
+              <span className="hero-title-second">Subí tu propiedad en 1 minuto.</span>
             </h1>
 
             <p className="hero-copy">
-              Hay muchos inquilinos entrando a Verlo porque alquilar directo es muchísimo más barato que pagar comisión inmobiliaria.
+              Publicá gratis y conectá con inquilinos compatibles. Verlo te avisa cuando hay match.
             </p>
 
-            <p className="hero-copy secondary">
-              Si tenés una propiedad, podés revisar gratis si matchea con búsquedas activas. Cargá los datos principales. No publicamos tu domicilio exacto.
+            <p className="hero-reassurance">
+              Sin comisión para propietarios. No publicamos tu domicilio exacto.
             </p>
-
-            <div className="hero-actions">
-              <a
-                href="#cargar"
-                className="primary-btn"
-              >
-                Ver si mi propiedad matchea
-              </a>
-
-              <a
-                href="#como-funciona"
-                className="secondary-btn"
-              >
-                Conocer el proceso
-              </a>
-            </div>
-
-            <div className="trust-row">
-              <span>
-                No pedimos domicilio exacto
-              </span>
-
-              <span>
-                Cargá solo los datos principales
-              </span>
-
-              <span>
-                El propietario no paga nada
-              </span>
-
-              <span>
-                Contrato y renovación ordenados
-              </span>
-            </div>
-          </div>
-
-          <aside className="hero-card">
-            <div className="hero-card-top">
-              <p>
-                Demanda por zona
-              </p>
-
-              <strong>
-                Objetivo de búsquedas
-              </strong>
-            </div>
-
-            <div className="mini-demand-list">
-              {DEMAND
-                .slice(
-                  0,
-                  4
-                )
-                .map(
-                  (
-                    item
-                  ) => (
-                    <div
-                      className="mini-demand-item"
-                      key={
-                        item.neighborhood
-                      }
-                    >
-                      <span>
-                        {
-                          item.neighborhood
-                        }
-                      </span>
-
-                      <strong>
-                        {
-                          item.leads
-                        }
-                      </strong>
-                    </div>
-                  )
-                )}
-            </div>
-
-            <div className="hero-note">
-              Con los datos principales podemos revisar compatibilidad con inquilinos activos. Si hay interés real, después podés completar más información de la propiedad.
-            </div>
-          </aside>
-        </div>
-      </section>
-
-      <section
-        id="demanda"
-        className="section"
-      >
-        <div className="container">
-          <div className="section-head">
-            <p className="eyebrow">
-              Demanda
-            </p>
-
-            <h2>
-              Nuestra meta de búsquedas por zona
-            </h2>
-
-            <p>
-              Verlo concentra búsquedas de personas que quieren alquilar directo porque es muchísimo más barato que entrar por inmobiliaria. Primero revisamos compatibilidad; después avanzamos.
-            </p>
-          </div>
-
-          <div className="demand-grid">
-            {DEMAND.map(
-              (
-                item
-              ) => (
-                <article
-                  className="demand-card"
-                  key={
-                    item.neighborhood
-                  }
-                >
-                  <span>
-                    {
-                      item.neighborhood
-                    }
-                  </span>
-
-                  <strong>
-                    {
-                      item.leads
-                    }
-                  </strong>
-
-                  {/*<p>búsquedas activas</p>*/}
-
-                  <small>
-                    {
-                      item.detail
-                    }
-                  </small>
-                </article>
-              )
-            )}
-          </div>
-        </div>
-      </section>
-
-      <section
-        id="como-funciona"
-        className="section soft-section"
-      >
-        <div className="container">
-          <div className="section-head">
-            <p className="eyebrow">
-              Proceso
-            </p>
-
-            <h2>
-              Así funciona Verlo, de la publicación al contrato.
-            </h2>
-
-            <p>
-              Cargás los datos principales de tu propiedad y Verlo se ocupa de buscar coincidencias, validar a los interesados y acompañar el proceso hasta el contrato. No publicamos tu dirección exacta y el propietario no paga nada.
-            </p>
-          </div>
-
-          <div className="steps-grid">
-            <article>
-              <b>
-                1
-              </b>
-
-              <h3>
-                Publicás
-              </h3>
-
-              <p>
-                Cargás barrio, tipo, ambientes, precio estimado, disponibilidad y fotos o videos.
-              </p>
-            </article>
-
-            <article>
-              <b>
-                2
-              </b>
-
-              <h3>
-                Verlo hace el match
-              </h3>
-
-              <p>
-                Buscamos coincidencias compatibles entre tu propiedad y personas que están buscando alquilar.
-              </p>
-            </article>
-
-            <article>
-              <b>
-                3
-              </b>
-
-              <h3>
-                Validamos antes de molestarte
-              </h3>
-
-              <p>
-                El inquilino muestra interés y completa su validación antes de que tengas que intervenir.
-              </p>
-            </article>
-
-            <article>
-              <b>
-                4
-              </b>
-
-              <h3>
-                Si ambos quieren seguir, avanzan
-              </h3>
-
-              <p>
-                Se habilita el contacto, coordinan la visita y después ambos confirman si quieren continuar.
-              </p>
-            </article>
-
-            <article>
-              <b>
-                5
-              </b>
-
-              <h3>
-                Verlo genera el contrato
-              </h3>
-
-              <p>
-                Completan los datos finales, Verlo genera el contrato y ambas partes lo aceptan.
-              </p>
-            </article>
-          </div>
-
-          <div className="process-alert">
-            <strong>
-              Te avisamos nosotros
-            </strong>
-
-            <span>
-              Cuando haya un nuevo match o cualquier avance importante, Verlo te avisa por notificación y por email. No hace falta que estés entrando todo el tiempo. Si no ves nuestro email, revisá también Spam o Promociones.
-            </span>
-          </div>
-        </div>
-      </section>
-
-      <section
-        id="cargar"
-        className="section form-section"
-      >
-        <div className="container form-grid">
-          <div>
-            <p className="eyebrow">
-              Revisar compatibilidad
-            </p>
-
-            <h2>
-              Decinos lo necesario para ver si hay match
-            </h2>
-
-            <p>
-              Cargá los datos principales y fotos o videos de la propiedad. No publicamos tu domicilio exacto.
-            </p>
-
-            <div className="promise-card">
-              <strong>
-                El propietario no paga nada
-              </strong>
-
-              <span>
-                Si hay compatibilidad, Verlo te avisa y después podés completar más información, fotos y videos para seguir avanzando.
-              </span>
-            </div>
           </div>
 
           <form
+            id="cargar"
             className="owner-form"
             onSubmit={
               handleSubmit
@@ -1745,6 +1474,213 @@ export default function PropietariosPage() {
               </p>
             ) : null}
           </form>
+
+          <aside className="hero-card">
+            <div className="hero-card-top">
+              <p>
+                Demanda por zona
+              </p>
+
+              <strong>
+                Objetivo de búsquedas
+              </strong>
+            </div>
+
+            <div className="mini-demand-list">
+              {DEMAND
+                .slice(
+                  0,
+                  4
+                )
+                .map(
+                  (
+                    item
+                  ) => (
+                    <div
+                      className="mini-demand-item"
+                      key={
+                        item.neighborhood
+                      }
+                    >
+                      <span>
+                        {
+                          item.neighborhood
+                        }
+                      </span>
+
+                      <strong>
+                        {
+                          item.leads
+                        }
+                      </strong>
+                    </div>
+                  )
+                )}
+            </div>
+
+            <div className="hero-note">
+              Con los datos principales podemos revisar compatibilidad con inquilinos activos. Si hay interés real, después podés completar más información de la propiedad.
+            </div>
+          </aside>
+        </div>
+      </section>
+
+      <section
+        id="demanda"
+        className="section"
+      >
+        <div className="container">
+          <div className="section-head">
+            <p className="eyebrow">
+              Demanda
+            </p>
+
+            <h2>
+              Nuestra meta de búsquedas por zona
+            </h2>
+
+            <p>
+              Verlo concentra búsquedas de personas que quieren alquilar directo porque es muchísimo más barato que entrar por inmobiliaria. Primero revisamos compatibilidad; después avanzamos.
+            </p>
+          </div>
+
+          <div className="demand-grid">
+            {DEMAND.map(
+              (
+                item
+              ) => (
+                <article
+                  className="demand-card"
+                  key={
+                    item.neighborhood
+                  }
+                >
+                  <span>
+                    {
+                      item.neighborhood
+                    }
+                  </span>
+
+                  <strong>
+                    {
+                      item.leads
+                    }
+                  </strong>
+
+                  {/*<p>búsquedas activas</p>*/}
+
+                  <small>
+                    {
+                      item.detail
+                    }
+                  </small>
+                </article>
+              )
+            )}
+          </div>
+        </div>
+      </section>
+
+      <section
+        id="como-funciona"
+        className="section soft-section"
+      >
+        <div className="container">
+          <div className="section-head">
+            <p className="eyebrow">
+              Proceso
+            </p>
+
+            <h2>
+              Así funciona Verlo, de la publicación al contrato.
+            </h2>
+
+            <p>
+              Cargás los datos principales de tu propiedad y Verlo se ocupa de buscar coincidencias, validar a los interesados y acompañar el proceso hasta el contrato. No publicamos tu dirección exacta y el propietario no paga nada.
+            </p>
+          </div>
+
+          <div className="steps-grid">
+            <article>
+              <b>
+                1
+              </b>
+
+              <h3>
+                Publicás
+              </h3>
+
+              <p>
+                Cargás barrio, tipo, ambientes, precio estimado, disponibilidad y fotos o videos.
+              </p>
+            </article>
+
+            <article>
+              <b>
+                2
+              </b>
+
+              <h3>
+                Verlo hace el match
+              </h3>
+
+              <p>
+                Buscamos coincidencias compatibles entre tu propiedad y personas que están buscando alquilar.
+              </p>
+            </article>
+
+            <article>
+              <b>
+                3
+              </b>
+
+              <h3>
+                Validamos antes de molestarte
+              </h3>
+
+              <p>
+                El inquilino muestra interés y completa su validación antes de que tengas que intervenir.
+              </p>
+            </article>
+
+            <article>
+              <b>
+                4
+              </b>
+
+              <h3>
+                Si ambos quieren seguir, avanzan
+              </h3>
+
+              <p>
+                Se habilita el contacto, coordinan la visita y después ambos confirman si quieren continuar.
+              </p>
+            </article>
+
+            <article>
+              <b>
+                5
+              </b>
+
+              <h3>
+                Verlo genera el contrato
+              </h3>
+
+              <p>
+                Completan los datos finales, Verlo genera el contrato y ambas partes lo aceptan.
+              </p>
+            </article>
+          </div>
+
+          <div className="process-alert">
+            <strong>
+              Te avisamos nosotros
+            </strong>
+
+            <span>
+              Cuando haya un nuevo match o cualquier avance importante, Verlo te avisa por notificación y por email. No hace falta que estés entrando todo el tiempo. Si no ves nuestro email, revisá también Spam o Promociones.
+            </span>
+          </div>
         </div>
       </section>
 
@@ -1845,14 +1781,39 @@ const styles = `
   }
 
   .hero {
-    padding: 88px 0 76px;
+    padding: 32px 0 48px;
   }
 
   .hero-grid {
     display: grid;
-    grid-template-columns: 1.04fr 0.96fr;
-    gap: 56px;
-    align-items: center;
+    grid-template-columns: .92fr 1.08fr;
+    grid-template-areas:
+      "intro form"
+      "demand form";
+    grid-template-rows: auto 1fr;
+    gap: 24px 40px;
+    align-items: start;
+  }
+
+  .hero-intro {
+    grid-area: intro;
+  }
+
+  .hero-intro .hero-reassurance {
+    margin: 12px 0 0;
+    color: rgba(5,0,2,.65);
+    font-size: 14px;
+    line-height: 1.4;
+    font-weight: 750;
+  }
+
+  .hero-grid > .owner-form {
+    grid-area: form;
+    scroll-margin-top: 90px;
+  }
+
+  .hero-grid > .hero-card {
+    grid-area: demand;
   }
 
   .eyebrow {
@@ -2497,8 +2458,14 @@ const styles = `
       grid-template-columns: 1fr;
     }
 
+    .hero-grid {
+      grid-template-areas: "intro" "form" "demand";
+      grid-template-rows: auto;
+      gap: 20px;
+    }
+
     .hero {
-      padding-top: 58px;
+      padding-top: 24px;
     }
 
     .hero-card {
@@ -2530,9 +2497,29 @@ const styles = `
     }
 
     h1 {
-      font-size: clamp(34px, 8.5vw, 44px);
-      line-height: 1.12;
-      letter-spacing: -.025em;
+      margin-top: 8px;
+      font-size: clamp(28px, 7.8vw, 36px);
+      line-height: 1.08;
+      letter-spacing: -.035em;
+    }
+
+    .hero {
+      padding-top: 16px;
+    }
+
+    .hero-grid {
+      gap: 16px;
+    }
+
+    .hero-intro .hero-copy {
+      margin-top: 12px;
+      font-size: 16px;
+      line-height: 1.4;
+    }
+
+    .hero-intro .hero-reassurance {
+      font-size: 13px;
+      margin-top: 8px;
     }
 
     h2 {
