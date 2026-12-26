@@ -387,40 +387,24 @@ async function uploadOwnerFileToR2(
 
 const DEMAND = [
   {
-    neighborhood: "Belgrano",
-    leads: "+180",
-    detail:
-      "Búsquedas activas de inquilinos",
+    neighborhood: "CABA",
+    leads: "+300",
+    detail: "Objetivo de búsquedas por zona",
   },
   {
-    neighborhood: "Palermo",
-    leads: "+240",
-    detail:
-      "Búsquedas activas de inquilinos",
+    neighborhood: "GBA Norte",
+    leads: "+400",
+    detail: "Objetivo de búsquedas por zona",
   },
   {
-    neighborhood: "Flores",
-    leads: "+120",
-    detail:
-      "Búsquedas activas de inquilinos",
+    neighborhood: "GBA Sur",
+    leads: "+200",
+    detail: "Objetivo de búsquedas por zona",
   },
   {
-    neighborhood: "Colegiales",
-    leads: "+95",
-    detail:
-      "Búsquedas activas de inquilinos",
-  },
-  {
-    neighborhood: "Almagro",
-    leads: "+140",
-    detail:
-      "Búsquedas activas de inquilinos",
-  },
-  {
-    neighborhood: "Caballito",
-    leads: "+170",
-    detail:
-      "Búsquedas activas de inquilinos",
+    neighborhood: "GBA Oeste",
+    leads: "+200",
+    detail: "Objetivo de búsquedas por zona",
   },
 ]
 
@@ -1172,11 +1156,11 @@ export default function PropietariosPage() {
           <aside className="hero-card">
             <div className="hero-card-top">
               <p>
-                Demanda activa
+                Demanda por zona
               </p>
 
               <strong>
-                Búsquedas activas
+                Objetivo de búsquedas
               </strong>
             </div>
 
@@ -1230,7 +1214,7 @@ export default function PropietariosPage() {
             </p>
 
             <h2>
-              Inquilinos buscando en zonas activas
+              Nuestra meta de búsquedas por zona
             </h2>
 
             <p>
@@ -2062,7 +2046,7 @@ const styles = `
 
   .demand-grid {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 14px;
   }
 
