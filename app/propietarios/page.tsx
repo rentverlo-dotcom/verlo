@@ -388,23 +388,23 @@ async function uploadOwnerFileToR2(
 const DEMAND = [
   {
     neighborhood: "CABA",
-    leads: "+300",
-    detail: "Objetivo de búsquedas por zona",
+    leads: "3.110",
+    detail: "Preferencias de ubicación registradas",
   },
   {
     neighborhood: "GBA Norte",
-    leads: "+400",
-    detail: "Objetivo de búsquedas por zona",
+    leads: "375",
+    detail: "Preferencias de ubicación registradas",
   },
   {
     neighborhood: "GBA Sur",
-    leads: "+200",
-    detail: "Objetivo de búsquedas por zona",
+    leads: "39",
+    detail: "Preferencias de ubicación registradas",
   },
   {
     neighborhood: "GBA Oeste",
-    leads: "+200",
-    detail: "Objetivo de búsquedas por zona",
+    leads: "66",
+    detail: "Preferencias de ubicación registradas",
   },
 ]
 
@@ -1081,7 +1081,7 @@ export default function PropietariosPage() {
 
           <div className="nav-links">
             <a href="#demanda">
-              Demanda activa
+              Demanda de alquiler
             </a>
 
             <a href="#como-funciona">
@@ -1482,7 +1482,7 @@ export default function PropietariosPage() {
               </p>
 
               <strong>
-                Objetivo de búsquedas
+                Búsquedas por zona
               </strong>
             </div>
 
@@ -1518,6 +1518,8 @@ export default function PropietariosPage() {
                 )}
             </div>
 
+            <p className="demand-count-note">Preferencias de ubicación registradas. Una búsqueda puede incluir varias localidades.</p>
+
             <div className="hero-note">
               Con los datos principales podemos revisar compatibilidad con inquilinos activos. Si hay interés real, después podés completar más información de la propiedad.
             </div>
@@ -1536,11 +1538,11 @@ export default function PropietariosPage() {
             </p>
 
             <h2>
-              Nuestra meta de búsquedas por zona
+              Inquilinos buscando alquiler directo
             </h2>
 
             <p>
-              Verlo concentra búsquedas de personas que quieren alquilar directo porque es muchísimo más barato que entrar por inmobiliaria. Primero revisamos compatibilidad; después avanzamos.
+              Publicá gratis y conectá con la demanda de alquiler. Los valores muestran preferencias de ubicación registradas por inquilinos; cada búsqueda puede incluir varias localidades.
             </p>
           </div>
 
@@ -1972,6 +1974,14 @@ const styles = `
     color: var(--pink-dark);
     font-size: 20px;
     font-weight: 950;
+  }
+
+  .demand-count-note {
+    margin: 12px 0 16px;
+    color: rgba(5,0,2,.62);
+    font-size: 12px;
+    line-height: 1.4;
+    font-weight: 650;
   }
 
   .hero-note {
