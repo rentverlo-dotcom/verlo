@@ -15,6 +15,7 @@ import {
 
 import VerloBrand from "@/components/VerloBrand"
 import { isPowerMarketPartnerEmail, isPowerMarketPartnerIdentity } from "@/lib/powermarket/login-destination"
+import { commercialLoginDestination, requestedCommercialLogin } from "@/lib/admin/commercial-login-destination"
 
 const POST_LOGIN_NEXT_KEY =
   "verlo_post_login_next"
@@ -564,7 +565,9 @@ export default function LoginPage() {
           if (cancelled || verified.error || !verified.data.user) return
           const next = isPowerMarketPartnerIdentity(verified.data.user) ? "/powermarket" : getNext()
           clearLoginNext()
-          router.replace(next)
+          router.replace(requestedCommercialLogin(next)
+            ? commercialLoginDestination(verified.data.user, next) ?? "/mi-verlo"
+            : next)
         } catch {
           // A cached session is not proof of a valid login. Keep the form usable.
         } finally {
