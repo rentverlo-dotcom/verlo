@@ -64,7 +64,7 @@ export async function finalizeOwnerConversion({
         : null)
       const result = await send({
         eventId,
-        eventName: "OwnerLead",
+        eventName: "Lead",
         eventSourceUrl: headers.get("referer") || "https://verlo.lat/propietarios",
         email: owner.email,
         phone: owner.phone,

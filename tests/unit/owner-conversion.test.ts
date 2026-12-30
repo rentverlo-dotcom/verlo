@@ -55,13 +55,14 @@ test("no media means no conversion or ledger claim", async () => {
   assert.equal(ledger.calls(), 0)
 })
 
-test("media persisted; only one OwnerLead even with concurrent retries", async () => {
+test("media persisted; only one owner-filtered Lead even with concurrent retries", async () => {
   const ledger = mockLedger(pending())
   let sends = 0
   const send = async (event: any) => {
     sends++
-    assert.equal(event.eventName, "OwnerLead")
+    assert.equal(event.eventName, "Lead")
     assert.equal(event.role, "owner")
+    assert.equal(event.intent, "owner_new_listing")
     assert.equal(event.eventId, ownerConversionEventId(owner.id))
     assert.equal(event.fbp, "fb.1.123.test")
     assert.equal(event.fbc, "fb.1.1798632000000.qa-click")
