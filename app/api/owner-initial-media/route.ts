@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server"
 import { createClient } from "@supabase/supabase-js"
+import { sendMetaCapiLead } from "@/lib/meta/capi"
+import { finalizeOwnerConversion } from "@/lib/meta/owner-conversion"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -201,7 +203,13 @@ export async function POST(
         .select(`
           id,
           role,
-          intent
+          intent,
+          email,
+          phone,
+          full_name,
+          zone,
+          fbclid,
+          created_at
         `)
         .eq(
           "id",
@@ -509,7 +517,19 @@ export async function POST(
       ).length
 
     // =========================================================
-    // 9. RESPONSE
+    // 9. CONVERSION: only after a complete, persisted owner listing.
+    // Attribution is supplemental and must never fail the publication.
+    // =========================================================
+    await finalizeOwnerConversion({
+      supabase,
+      owner,
+      mediaCount: totalMedia.length,
+      headers: request.headers,
+      send: sendMetaCapiLead,
+    })
+
+    // =========================================================
+    // 10. RESPONSE
     // =========================================================
 
     return NextResponse.json({

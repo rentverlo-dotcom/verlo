@@ -2,6 +2,7 @@ import { signCaucionLead } from "@/lib/powermarket/lead-token"
 import { NextRequest, NextResponse } from "next/server"
 import { createClient } from "@supabase/supabase-js"
 import { sendMetaCapiLead } from "@/lib/meta/capi"
+import { isDeferredOwnerConversion, ownerConversionEventId } from "@/lib/meta/owner-conversion"
 import { takeLeadIntakeRateSlot } from "@/lib/security/lead-intake-rate-limit"
 
 export const runtime = "nodejs"
@@ -4196,7 +4197,8 @@ if (Object.keys(attribution).length && leadRecord?.id) {
 
     // Keep the browser's existing ID for in-flight clients; the persisted ledger claims it once.
     const browserEventId = clean(body.event_id)
-    const eventId = /^[a-zA-Z0-9_-]{1,160}$/.test(browserEventId) ? browserEventId : `verlo_lead_${leadRecord.id}`
+    const deferOwnerConversion = isDeferredOwnerConversion(role, intent)
+    const eventId = deferOwnerConversion ? ownerConversionEventId(leadRecord.id) : /^[a-zA-Z0-9_-]{1,160}$/.test(browserEventId) ? browserEventId : `verlo_lead_${leadRecord.id}`
 
     const forwardedFor =
       req.headers.get(
@@ -4246,7 +4248,7 @@ if (Object.keys(attribution).length && leadRecord?.id) {
     }) : null
     const trackingClaimed = shouldTrack && !claim?.error
     if (claim?.error) console.error("meta ledger claim failed", claim.error.code)
-    const meta = trackingClaimed ? await sendMetaCapiLead({
+    const meta = trackingClaimed && !deferOwnerConversion ? await sendMetaCapiLead({
         eventId,
 
         eventSourceUrl,
@@ -4266,8 +4268,8 @@ if (Object.keys(attribution).length && leadRecord?.id) {
         role,
         intent,
         zone,
-      }) : {ok:suppressMetaLead,skipped:true,reason:suppressMetaLead?"isolated_preview_qa":"ledger_claim_failed",error:undefined}
-    if (trackingClaimed) {
+      }) : {ok:suppressMetaLead || (trackingClaimed && deferOwnerConversion),skipped:true,reason:suppressMetaLead?"isolated_preview_qa":trackingClaimed && deferOwnerConversion?"awaiting_owner_media":"ledger_claim_failed",error:undefined}
+    if (trackingClaimed && !deferOwnerConversion) {
       const response = "response" in meta ? meta.response as {events_received?:number}|null : null
       const status = meta.skipped ? "skipped" : meta.ok && response?.events_received === 1 ? "sent" : "failed"
       const {error: ledgerError} = await supabaseAdmin.from("lead_meta_events").update({
@@ -4693,7 +4695,7 @@ return NextResponse.json({
   ...(isolatedQaIntake ? { qa_persisted_georef: qaGeoResult?.data || [] } : {}),
 
   meta,
-  meta_lead_suppressed: !trackingClaimed,
+  meta_lead_suppressed: !trackingClaimed || deferOwnerConversion,
 
   tags,
 

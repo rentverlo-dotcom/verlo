@@ -3,6 +3,7 @@ import crypto from "crypto"
 
 type MetaCapiLeadInput = {
   eventId: string
+  eventName?: "Lead" | "OwnerLead"
   eventSourceUrl?: string | null
   email?: string | null
   phone?: string | null
@@ -112,7 +113,7 @@ export async function sendMetaCapiLead(input: MetaCapiLeadInput) {
   const body: Record<string, unknown> = {
     data: [
       {
-        event_name: "Lead",
+        event_name: input.eventName || "Lead",
         event_time: Math.floor(Date.now() / 1000),
         event_id: input.eventId,
         action_source: "website",
