@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react"
 import VerloBrand from "@/components/VerloBrand"
+import VerloPublicFooter from "@/components/VerloPublicFooter"
 import PushNotificationCTA from "@/components/PushNotificationCTA"
 
 // Isolated, illustrative owner journey. No account, database, permission request,
@@ -123,7 +124,8 @@ export default function DemoPage() {
     go(0)
   }
 
-  return <main className="demo-root">
+  return <>
+  <main className="demo-root">
     <style>{styles}</style>
     <div className="demo-header">
       <div className="demo-header-inner"><VerloBrand width={42}/><PublishLink /></div>
@@ -260,6 +262,8 @@ export default function DemoPage() {
       </div>
     </div>
   </main>
+  <VerloPublicFooter />
+  </>
 }
 
 const styles = `
