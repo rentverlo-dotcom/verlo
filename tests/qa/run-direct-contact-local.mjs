@@ -10,6 +10,7 @@ try{
  await db.exec(readFileSync("tests/qa/direct-contact-local-schema.sql","utf8"))
  await db.exec(readFileSync("supabase/migrations/20261231120000_direct_contact.sql","utf8"))
  await db.exec(readFileSync("supabase/migrations/20261231123000_direct_contact_eligibility.sql","utf8"))
+ await db.exec(readFileSync("supabase/migrations/20261231133000_direct_contact_demand_and_followup.sql","utf8"))
  await db.exec(readFileSync("tests/qa/direct-contact-local-fixtures.sql","utf8"))
  const {rows} = await db.query("select count(*)::integer as leads from public.lead_intake")
  if(rows[0].leads!==0)throw new Error("Local fixture did not roll back")

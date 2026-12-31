@@ -26,8 +26,24 @@ begin
  if (r->>'own_consent')::boolean is distinct from true then raise exception 'owner consent missing';end if;
  r:=public.verlo_direct_contact(mid,o,'whatsapp');
  if r->>'error'<>'contact_not_ready' then raise exception 'unverified tenant exposed';end if;
+ -- Cost gate: neither a login nor mere status lookup may start an identity.
+ r:=public.verlo_direct_contact(mid,t,'identity_gate');
+ if (r->>'allowed')::boolean then raise exception 'identity charged before request';end if;
+ r:=public.verlo_direct_contact(mid,o,'request');
+ r:=public.verlo_direct_contact(mid,t,'identity_gate');
+ if (r->>'allowed')::boolean then raise exception 'owner started tenant identity';end if;
+ r:=public.verlo_direct_contact(mid,t,'request');
+ r:=public.verlo_direct_contact(mid,t,'identity_gate');
+ if not (r->>'allowed')::boolean then raise exception 'valid explicit request blocked';end if;
+ if exists(select 1 from public.verlo_direct_ready_matches(mid)) then raise exception 'notified before verification';end if;
+ r:=public.verlo_direct_contact(mid,t,'help');
+ if r->>'help_requested' is null then raise exception 'help not recorded';end if;
+ if public.verlo_direct_insurance_request(tl,stranger) is not null then raise exception 'insurance IDOR';end if;
+ if public.verlo_direct_insurance_request(tl,t) is null then raise exception 'insurance request missing';end if;
  insert into public.signatura_tenant_identity_bindings(tenant_user_id,verification_status,verified_at,signatura_document_id,signatura_signature_id)
  values(t,'verified',now(),'qa-doc-'||t,'qa-sig-'||t);
+ if not exists(select 1 from public.verlo_direct_ready_matches(mid)) then raise exception 'ready notice missing';end if;
+ if not exists(select 1 from public.verlo_direct_verified_tenants(array[tl])) then raise exception 'canonical identity absent';end if;
  r:=public.verlo_direct_contact(mid,t,'whatsapp');
  if r->>'phone'<>'5491100000002' then raise exception 'tenant phone not released';end if;
  r:=public.verlo_direct_contact(mid,o,'whatsapp');

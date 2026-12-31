@@ -41,6 +41,16 @@ type Stage = {
 }
 
 type Counterpart = {
+  desired_property_types?: string[] | null
+  income_range?: string | null
+  income_proof_type?: string | null
+  guarantee_types?: string[] | null
+  accepted_income_proof_types?: string[] | null
+  accepted_guarantee_types?: string[] | null
+  min_income_ratio?: number | null
+  expenses_amount?: number | null
+  identity_verified?: boolean
+
   id?: string
 
   zone?: string | null
@@ -164,6 +174,7 @@ type MatchItem = {
 
 type DashboardData = {
   ok: true
+  insurance_requested_at?:string|null
 
   user: {
     id: string
@@ -1520,6 +1531,16 @@ const styles = `
       650;
   }
 
+  .mv-profile{display:grid;gap:10px;margin:14px 0 16px}
+  .mv-profile-identity{font-size:12px;font-weight:800;background:#f2eeee;color:#685b60;border-radius:12px;padding:9px 12px}
+  .mv-profile-identity.verified{background:#e3f1f7;color:#17638c}
+  .mv-profile-section{background:#fffaf8;border:1px solid #e5d9dc;border-radius:15px;padding:14px}
+  .mv-profile-section h4{font-size:14px;font-weight:900;margin:0 0 10px;letter-spacing:-.02em}
+  .mv-profile-section dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:0}
+  .mv-profile-section dl>div{min-width:0}
+  .mv-profile-section dt{font-size:11px;font-weight:700;color:#72656b;line-height:1.3;margin-bottom:4px}
+  .mv-profile-section dd{font-size:13px;line-height:1.4;font-weight:800;overflow-wrap:anywhere;margin:0}
+  .mv-profile-note{font-size:12px;line-height:1.5;color:#72656b;margin:0}
   .mv-mini-grid {
     display:
       grid;
@@ -2023,6 +2044,18 @@ function humanize(
       property_guarantee: "Garantía propietaria",
       surety_insurance: "Seguro de caución",
       salary_guarantors: "Garantes con recibo de sueldo",
+      salary_receipt: "Recibo de sueldo",
+      monotributo: "Monotributo",
+      self_employed: "Autónomo",
+      other_formal: "Otros ingresos comprobables",
+      any: "Cualquier modalidad",
+      none: "Sin declarar",
+      caucion: "Seguro de caución",
+      insurance: "Seguro de caución",
+      available_now: "Disponible ahora",
+      available: "Disponible",
+      immediate: "Inmediata",
+
     }
 
   if (
@@ -2150,6 +2183,55 @@ function getCardTitle(
     : "Inquilino compatible"
 }
 
+function InsuranceEnquiry({leadId,role,requested}:{leadId:string;role:string;requested?:string|null}) {
+  const [sent,setSent]=useState(Boolean(requested))
+  const [busy,setBusy]=useState(false)
+  const [error,setError]=useState("")
+  async function ask(){
+    setBusy(true);setError("")
+    try{
+      const {data:{session}}=await supabase.auth.getSession()
+      if(!session)throw new Error("Ingresá nuevamente a Mi VERLO.")
+      const r=await fetch("/api/direct-contact",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+session.access_token},body:JSON.stringify({action:"insurance_lead",lead_id:leadId})})
+      const result=await r.json()
+      if(!r.ok||!result.ok)throw new Error(result.error||"No pudimos registrar tu consulta.")
+      setSent(true)
+    }catch(e){setError(e instanceof Error?e.message:"Intentá de nuevo.")}
+    finally{setBusy(false)}
+  }
+  return <section className="mv-profile-section" style={{margin:"0 0 16px"}}>
+    <h4>{role==="owner"?"¿Requerís algún seguro para tu propiedad?":"¿Necesitás otros seguros?"}</h4>
+    <p style={{fontSize:13,margin:"0 0 10px"}}>{role==="owner"?"Consultanos por incendio, hogar y otras coberturas.":"Consultanos por seguros de hogar, responsabilidad civil y otras coberturas."} Pedí una cotización sin compromiso.</p>
+    <button type="button" className="mv-action" disabled={sent||busy} onClick={()=>void ask()}>{sent?"Solicitud de cotización registrada ✓":busy?"Registrando…":"Pedir cotización de otros seguros"}</button>
+    {error&&<p role="alert">{error}</p>}
+  </section>
+}
+
+function MatchDetails({item}:{item:MatchItem}) {
+  const c=item.counterpart
+  if(!c)return null
+  const tenant=item.role==="tenant"
+  const pretty=(xs?:string[]|null)=>xs?.filter(Boolean).map(humanize).join(" · ")||"No informado"
+  const range=(v?:string|null)=>{if(!v)return "No informado";const parts=v.match(/^(\d+)-(\d+|plus)$/);return parts?parts[2]==="plus"?"Más de "+money(Number(parts[1])-1):Number(parts[1])===0?"Hasta "+money(Number(parts[2])):money(Number(parts[1]))+" a "+money(Number(parts[2])):v};
+  const show=(v?:string|number|null)=>v===null||v===undefined||v===""?"No informado":String(v)
+  const zone=c.neighborhood_labels?.filter(Boolean).join(" · ")||c.zone||c.area_macro||"No informada"
+  const sections=tenant?[
+    {title:"La propiedad",facts:[["Ubicación",zone],["Tipo",humanize(c.property_type)],["Ambientes",show(c.property_rooms)],["Disponibilidad",humanize(c.availability_status)]]},
+    {title:"Costo mensual",facts:[["Alquiler",c.approx_price||money(c.approx_price_number)],["Expensas",c.expenses_amount==null?"A consultar":money(c.expenses_amount)],["Total informado",c.approx_price_number!=null&&c.expenses_amount!=null?money(Number(c.approx_price_number)+Number(c.expenses_amount)):"A confirmar"]]},
+    {title:"Requisitos del propietario",facts:[["Garantías aceptadas",pretty(c.accepted_guarantee_types)],["Comprobantes de ingresos",pretty(c.accepted_income_proof_types)],["Relación ingresos / alquiler requerida",c.min_income_ratio?c.min_income_ratio+" veces el alquiler":"No informada"]]},
+  ]:[
+    {title:"Búsqueda del candidato",facts:[["Zonas de interés",zone],["Tipos de inmueble",c.desired_property_types?.length?pretty(c.desired_property_types):humanize(c.desired_property_type)],["Ambientes",show(c.desired_rooms)],["Cuándo necesita mudarse",humanize(c.move_timing)]]},
+    {title:"Perfil económico",facts:[["Presupuesto de alquiler",c.budget_max!=null?money(c.budget_max):show(c.budget_range)],["Rango de ingresos declarado",range(c.income_range)],["Comprobante de ingresos declarado",humanize(c.income_proof_type)],["Garantías disponibles",pretty(c.guarantee_types)]]},
+  ]
+  return <div className="mv-profile">
+    {!tenant&&<div className={"mv-profile-identity "+(c.identity_verified?"verified":"")}>{c.identity_verified?"✓ Identidad validada":"Identidad pendiente de validación"}</div>}
+    {sections.map(section=><section className="mv-profile-section" key={section.title}>
+      <h4>{section.title}</h4><dl>{section.facts.map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value==="—"?"No informado":value}</dd></div>)}</dl>
+    </section>)}
+    <p className="mv-profile-note">{tenant?"La dirección exacta y las condiciones finales se coordinan con el propietario.":"Los datos económicos son declarados por el inquilino; la identidad validada no implica que los ingresos estén verificados."}</p>
+  </div>
+}
+
 function MatchCard({
   item,
 }: {
@@ -2209,7 +2291,7 @@ function MatchCard({
 
   return (
     <article className="mv-match-card">
-      {(
+      {(!item.direct_contact || isTenant) && (
         <>
           <div className="mv-media">
             {media?.url ? (
@@ -2347,7 +2429,7 @@ function MatchCard({
           : "Esta búsqueda coincide con los datos de tu propiedad."}
       </p>
 
-      <div className="mv-mini-grid">
+      {item.direct_contact?<MatchDetails item={item}/>:<div className="mv-mini-grid">
         <div className="mv-mini">
           <span>
             {isTenant
@@ -2395,7 +2477,7 @@ function MatchCard({
             }
           </strong>
         </div>
-      </div>
+      </div>}
 
       {item.direct_contact && (item.role === "owner" || item.role === "tenant") ? (
         <DirectContactActions matchId={item.id} role={item.role} />
@@ -2889,7 +2971,7 @@ export default function MiVerloPage() {
 
                 <div className="mv-how-step">
                   <b>3 · Validación</b>
-                  {DIRECT_CONTACT_ENABLED ? "El inquilino valida su identidad una sola vez." : "El inquilino muestra interés y completa su validación."}
+                  {DIRECT_CONTACT_ENABLED ? "El inquilino valida su identidad una sola vez, al solicitar el WhatsApp de un match." : "El inquilino muestra interés y completa su validación."}
                 </div>
 
                 <div className="mv-how-step">
@@ -2915,7 +2997,8 @@ export default function MiVerloPage() {
               </div>
             </section>
 
-            {(data.user.role === "tenant" || (DIRECT_CONTACT_ENABLED && data.matches.some(item => item.role === "tenant"))) && <div id="direct-tenant-identity"><MySignaturaIdentityStatus /></div>}
+            {(data.user.role === "tenant" || (DIRECT_CONTACT_ENABLED && data.matches.some(item => item.role === "tenant"))) && <div id="direct-tenant-identity"><MySignaturaIdentityStatus statusOnly={DIRECT_CONTACT_ENABLED} /></div>}
+            {DIRECT_CONTACT_ENABLED&&(data.user.role==="tenant"||data.user.role==="owner")&&<InsuranceEnquiry key={data.user.lead_id} leadId={data.user.lead_id} role={data.user.role} requested={data.insurance_requested_at}/>}
             <MySignaturaContractSigning contracts={[...data.matches,...data.operations].map(item=>item.contract).filter((c):c is NonNullable<typeof c>=>Boolean(c))} />
             <MyGuarantorPortal onLogout={logout} embedded hideWhenEmpty />
             {data.user.role === "owner" && <OwnerGuarantorReview />}

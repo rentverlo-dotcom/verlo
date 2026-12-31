@@ -93,15 +93,15 @@ function Candidate({ ready, onAdvance }: {ready: boolean; onAdvance: () => void}
     <div className="facts">
       <Fact label="Presupuesto" value="Hasta $900.000"/><Fact label="Mudanza" value="Ahora"/>
       <Fact label="Busca" value="Departamento"/><Fact label="Ambientes" value="2 ambientes"/>
-      <Fact label="Zona" value="Palermo, CABA"/><Fact label="Ingresos" value={ready ? "$2.500.000" : "Declarados"} />
+      <Fact label="Zona" value="Palermo, CABA"/><Fact label="Ingresos declarados" value="$2.500.000"/><Fact label="Comprobante" value="Recibo de sueldo"/><Fact label="Garantía" value="Caución o garante personal"/>
     </div>
     <div className="divider"/>
     <div className="demo-section-label">GARANTÍA</div><div className="chips"><span className="chip">Seguro de caución</span><span className="chip">Garantía personal</span></div>
     {ready ? <>
       <div className="divider"/><Verified />
       <div className="status-list">{DIRECT_CONTACT_ENABLED ? <><div className="status-line active"><span>✓</span>Identidad del inquilino validada</div><div className="status-line active"><span>✓</span>Contacto autorizado por ambas partes</div></> : <><div className="status-line active"><span>✓</span>Quiere avanzar con tu propiedad</div><div className="status-line"><span>○</span>Falta tu OK</div></>}</div>
-      <button type="button" className="accept-button" onClick={onAdvance}>{DIRECT_CONTACT_ENABLED ? "Ver contacto" : "Quiero avanzar"}</button>
-    </> : <div className="waiting-box"><strong>Nuevo match</strong><span>{DIRECT_CONTACT_ENABLED ? "Encontramos una persona compatible. Te avisaremos cuando complete la validación de su identidad." : "Encontramos una persona compatible. Te avisaremos cuando complete su validación y quiera avanzar."}</span></div>}
+      <button type="button" className="accept-button" onClick={onAdvance}>{DIRECT_CONTACT_ENABLED ? "Contactar al inquilino" : "Quiero avanzar"}</button>
+    </> : <div className="waiting-box"><strong>Nuevo match</strong><span>{DIRECT_CONTACT_ENABLED ? "Encontramos una persona compatible. Te avisaremos cuando solicite el contacto y valide su identidad." : "Encontramos una persona compatible. Te avisaremos cuando complete su validación y quiera avanzar."}</span></div>}
   </article>
 }
 
@@ -205,7 +205,7 @@ export default function DemoPage() {
               <PropertyPreview next={()=>go(4)}/>
             </>}
             {step === 4 && <>
-              <p>{DIRECT_CONTACT_ENABLED ? "Un match es una compatibilidad. Cuando el inquilino valida su identidad y ambos autorizaron el contacto, pueden conversar por WhatsApp." : "Un match es una compatibilidad. Cuando el inquilino manifiesta su interés y valida su identidad, vos decidís si avanzás."}</p>
+              <p>{DIRECT_CONTACT_ENABLED ? "Un match es una compatibilidad. El inquilino valida su identidad una sola vez, cuando solicita contactar a un propietario. Después pueden conversar directamente por WhatsApp." : "Un match es una compatibilidad. Cuando el inquilino manifiesta su interés y valida su identidad, vos decidís si avanzás."}</p>
               <Candidate ready={false} onAdvance={()=>go(5)}/>
               <Candidate ready onAdvance={()=>go(5)}/>
             </>}
@@ -239,7 +239,7 @@ export default function DemoPage() {
                   <button className="demo-option" type="button" aria-pressed={guarantee==="caucion"} onClick={()=>setGuarantee("caucion")}>Seguro de caución</button>
                 </div>
                 {guarantee === "personal" ? <div className="demo-rows"><Row label="Documentación del garante" value="Para revisión"/><Row label="Tu aprobación" value="Requerida" state="pending"/></div> :
-                <div className="demo-rows"><Row label="PowerMarket" value="Evalúa la solicitud"/><Row label="Aprobación y pago" value="Pendientes" state="pending"/></div>}
+                <div className="demo-rows"><Row label="Caución VERLO" value="Evaluación de la solicitud"/><Row label="Aprobación y pago" value="Pendientes" state="pending"/></div>}
               </div>
               <Notice title="Los requisitos deben estar resueltos." text="El ejemplo muestra las dos modalidades posibles. VERLO no emite una garantía ni habilita la firma antes de los controles correspondientes."/>
               <button type="button" className="mv-action" onClick={()=>go(7)}>Ver cómo se completa el cierre</button>

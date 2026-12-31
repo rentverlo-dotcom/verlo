@@ -4,6 +4,7 @@ import type { SupabaseClient } from "@supabase/supabase-js"
 import { requireSignaturaTenant, getSignaturaBearer } from "@/lib/signatura/tenant-auth"
 import { getSignaturaDocument } from "@/lib/signatura/client"
 import { signaturaEnvironment } from "@/lib/signatura/availability"
+import { notifyDirectReady } from "@/lib/direct-contact/notify-ready"
 import { notifyLeadOnce } from "@/lib/lead-notifications"
 
 export const runtime = "nodejs"
@@ -36,7 +37,10 @@ async function presentVerifiedTenant(db: SupabaseClient, email: string, verified
         .is("tenant_verified_at", null)
       if (updateError) throw updateError
     }
-    if (DIRECT_CONTACT_ENABLED && process.env.VERLO_DIRECT_CONTACT_QA_NOTIFY !== "true") continue
+    if (DIRECT_CONTACT_ENABLED) {
+      try { await notifyDirectReady(db,{matchId:match.id}) } catch { console.error("direct_ready_check_failed",match.id) }
+      continue
+    }
     try {
       await notifyLeadOnce({
         eventKey: "signatura_tenant_verified:owner:" + match.id,

@@ -57,4 +57,23 @@ test.describe('direct flow isolation',()=>{
   expect(actions).not.toContain('name="push_opt_in" required')
   expect(readFileSync('app/api/lead-intake/route.ts','utf8')).toContain('body.direct_contact_consent !== true')
  })
+ test('identity spending requires a match request before reservation or provider invocation',()=>{
+  const route=readFileSync('app/api/signatura/identity-start/route.ts','utf8')
+  const gate=route.indexOf('p_action:"identity_gate"')
+  expect(gate).toBeGreaterThan(0)
+  expect(gate).toBeLessThan(route.indexOf('.insert({ tenant_user_id: user.id'))
+  expect(gate).toBeLessThan(route.indexOf('await createSignaturaIdentityInvitation('))
+  const migration=readFileSync('supabase/migrations/20261231133000_direct_contact_demand_and_followup.sql','utf8')
+  expect(migration).toContain("actor_role='tenant' and own_ok and other_ok and m.direct_tenant_requested_at is not null")
+  expect(migration).toContain("p_action='request' and actor_role='tenant'")
+ })
+ test('contact readiness is notified to each role and QA never dispatches to real customers',()=>{
+  const source=readFileSync('lib/direct-contact/notify-ready.ts','utf8')
+  expect(source).toContain('con el inquilino.')
+  expect(source).toContain('con el dueño de la propiedad.')
+  expect(source).toContain('["tenant","owner"]')
+  expect(source).toContain('endsWith("@example.com")')
+  expect(source).toContain('direct_contact_ready:"+m.match_id+":"+leadId')
+ })
+
 })

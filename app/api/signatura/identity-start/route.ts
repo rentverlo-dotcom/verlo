@@ -1,3 +1,4 @@
+import { DIRECT_CONTACT_ENABLED } from "@/lib/direct-contact/flow"
 import { NextRequest, NextResponse } from "next/server"
 import { requireSignaturaTenant, getSignaturaBearer } from "@/lib/signatura/tenant-auth"
 import { createQaIdentityDeclarationPdf, createProductionIdentityDeclarationPdf } from "@/lib/signatura/qa-identity-pdf"
@@ -34,6 +35,14 @@ export async function POST(request: NextRequest) {
     created: false,
     ...(existing.signatura_document_id ? {} : { note: "creation_in_progress_or_needs_review" }),
   })
+
+  // No paid declaration until this tenant asks for a real, currently usable match.
+  if (DIRECT_CONTACT_ENABLED) {
+    const matchId=String(body?.match_id??"")
+    if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(matchId)) return reply({ok:false,error:"contact_request_required"},403)
+    const {data:gate,error}=await db.rpc("verlo_direct_contact",{p_match_id:matchId,p_user_id:user.id,p_action:"identity_gate"})
+    if(error||gate?.allowed!==true) return reply({ok:false,error:"contact_request_required"},403)
+  }
 
   // A bad provider return host must fail before reserving a paid identity slot.
   let returnUrl: string

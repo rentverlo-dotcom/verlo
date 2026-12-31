@@ -21,7 +21,7 @@ function validatedSignaturaUrl(value: unknown): string {
   return url.toString()
 }
 
-export default function MySignaturaIdentityStatus() {
+export default function MySignaturaIdentityStatus({matchId,statusOnly=false}:{matchId?:string;statusOnly?:boolean}={}) {
   const [status, setStatus] = useState<Status | null>(null)
   const [opening, setOpening] = useState(false)
   const [openError, setOpenError] = useState<string | null>(null)
@@ -120,7 +120,7 @@ export default function MySignaturaIdentityStatus() {
       }
       const response = await fetch("/api/signatura/identity-start", {
         method: "POST", headers,
-        body: JSON.stringify({ acknowledged: true }), cache: "no-store",
+        body: JSON.stringify({ acknowledged: true, ...(matchId ? {match_id:matchId} : {}) }), cache: "no-store",
       })
       const result = await response.json().catch(() => ({}))
       if (!response.ok || !result.ok) {
@@ -155,7 +155,8 @@ export default function MySignaturaIdentityStatus() {
     }
   }
 
-  if (!status) return null
+  if (!status) return matchId ? <div><p style={{fontSize:13}}>Consultando tu identidad… Si no aparece la validación, actualizá el estado.</p><button type="button" className="mv-action" onClick={()=>void checkVerification()}>Reintentar consulta</button></div> : null
+  if (statusOnly && status === "not_started") return null
   const verified = status === "verified"
 
   return (
@@ -173,13 +174,13 @@ export default function MySignaturaIdentityStatus() {
         {verified ? "Tu identidad está verificada para solicitar visitas."
           : status === "pending" ? "Tu verificación de identidad está pendiente."
           : status === "failed" ? "No se pudo completar la verificación de identidad."
-          : "Todavía no activaste tu identidad VERLO."}
+          : matchId ? "Validá tu identidad una sola vez para acceder a este WhatsApp y a tus próximos matches compatibles." : "Todavía no activaste tu identidad VERLO."}
       </p>
-      {status === "not_started" && (
+      {status === "not_started" && !statusOnly && (
         <button type="button" onClick={beginIdentityDeclaration} disabled={opening}
           style={{ marginTop: 10, padding: "10px 14px", borderRadius: 9,
             border: "none", background: "#1d4ed8", color: "#fff" }}>
-          {opening ? "Preparando validación..." : "Validar mi identidad"}
+          {opening ? "Preparando validación..." : matchId ? "Validar identidad y continuar" : "Validar mi identidad"}
         </button>
       )}
       {status === "pending" && (

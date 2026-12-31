@@ -2648,7 +2648,7 @@ export default function ClosingPage() {
   }
 
   const partnerWaiting = Boolean(data?.caucion && !data.caucion.operation_approved)
-  const partnerWaitingCopy = "La operación de caución todavía está pendiente de aprobación por PowerMarket. VERLO te avisará por email y notificaciones cuando puedas continuar. No pagues ni aceptes el contrato todavía."
+  const partnerWaitingCopy = "La operación de caución todavía está pendiente de aprobación de la caución VERLO. VERLO te avisará por email y notificaciones cuando puedas continuar. No pagues ni aceptes el contrato todavía."
 
   async function startPayment() {
     if (partnerWaiting) { setError(partnerWaitingCopy); return }
@@ -5335,7 +5335,7 @@ if (json.both_agreed) {
                               else setError("Permití abrir ventanas para ver el certificado de caución.")
                             }catch(e){win?.close();setError(e instanceof Error?e.message:"Certificado no disponible")}
                           }}>VER CERTIFICADO DE CAUCIÓN</button>
-                        : <p role="status" style={{fontSize:13,color:"#66565b",margin:0}}>Certificado de caución pendiente. Te avisaremos cuando PowerMarket lo adjunte.</p>}
+                        : <p role="status" style={{fontSize:13,color:"#66565b",margin:0}}>Certificado de caución pendiente. Te avisaremos cuando esté disponible.</p>}
                       <p style={{fontSize:12,color:"#66565b",margin:0}}>Este documento se conserva como anexo de la documentación contractual y está disponible para ambas partes.</p>
                     </div>}
 
@@ -5364,7 +5364,7 @@ if (json.both_agreed) {
                               : data.contract_pricing?.discount_percent === 50
                                  ? "Tenés 50% de bonificación por tu caución confirmada en VERLO: el contrato cuesta $59.500 en lugar de $119.000."
                                  : partnerWaiting
-                                   ? "PowerMarket está gestionando tu caución. No tenés que pagar todavía. Cuando se apruebe, VERLO habilitará el pago con 50 % de bonificación ($59.500)."
+                                   ? "Estamos gestionando tu caución VERLO. No tenés que pagar todavía. Cuando se apruebe, VERLO habilitará el pago con 50 % de bonificación ($59.500)."
                                    : "Con un único pago de $119.000 accedés a todo lo que necesitás para cerrar y gestionar tu alquiler con Verlo."}
                           </p>
 
@@ -5429,7 +5429,7 @@ if (json.both_agreed) {
                           .match
                           .tenant_paid_at && (
                           <>
-                            {partnerWaiting && <p role="status" style={{background:"#f2ebec",padding:"14px 16px",borderRadius:14,lineHeight:1.6,marginBottom:14}}>{partnerWaitingCopy} Cuando PowerMarket apruebe, tendrás un 50 % de bonificación: pagarás $59.500 en lugar de $119.000.</p>}
+                            {partnerWaiting && <p role="status" style={{background:"#f2ebec",padding:"14px 16px",borderRadius:14,lineHeight:1.6,marginBottom:14}}>{partnerWaitingCopy} Cuando se apruebe la caución, tendrás un 50 % de bonificación: pagarás $59.500 en lugar de $119.000.</p>}
                             <button
                               type="button"
                               className="agree-button"

@@ -3,6 +3,7 @@ import { createHash, randomBytes } from 'node:crypto'
 import { NextRequest, NextResponse } from 'next/server'
 import { after } from 'next/server'
 import { supabaseAdmin } from '@/lib/supabase/admin'
+import { notifyDirectReady } from '@/lib/direct-contact/notify-ready'
 import { notifyLeadOnce } from '@/lib/lead-notifications'
 
 export const runtime = 'nodejs'
@@ -416,6 +417,9 @@ export async function GET(
   )
 
   try {
+    // Catch newly confirmed accounts or matches created after identity validation.
+    try { await notifyDirectReady(supabaseAdmin) } catch { console.error("direct_ready_digest_failed") }
+
     // ========================================================
     // DATE
     // ========================================================

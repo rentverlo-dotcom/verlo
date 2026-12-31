@@ -1,3 +1,4 @@
+import { notifyDirectReady } from "@/lib/direct-contact/notify-ready"
 import { type ClosingMatchRow, DIRECT_CONTACT_ENABLED, DIRECT_MATCH_SELECT, closingStarted } from "@/lib/direct-contact/flow"
 import {
   NextRequest,
@@ -997,7 +998,15 @@ export async function GET(
             property_rooms,
             approx_price,
             approx_price_number,
-            availability_status
+            availability_status,
+            desired_property_types,
+            income_range,
+            income_proof_type,
+            guarantee_types,
+            accepted_income_proof_types,
+            accepted_guarantee_types,
+            min_income_ratio,
+            expenses_amount
           `)
           .in(
             "id",
@@ -1600,6 +1609,15 @@ export async function GET(
     }
     const uniqueVisibleMatches=Array.from(selected.values())
 
+    const verifiedTenants=new Set<string>()
+    if(DIRECT_CONTACT_ENABLED&&uniqueVisibleMatches.length){
+      const ids=[...new Set(uniqueVisibleMatches.map(m=>m.tenant_lead_id))]
+      const {data:verified,error}=await supabaseAdmin.rpc("verlo_direct_verified_tenants",{p_lead_ids:ids})
+      if(!error)for(const v of verified??[])verifiedTenants.add(v.lead_id)
+    }
+    if(DIRECT_CONTACT_ENABLED&&process.env.VERLO_DIRECT_CONTACT_QA_NOTIFY==="true") {
+      for(const leadId of leadIds)try{await notifyDirectReady(supabaseAdmin,{leadId})}catch{console.error("direct_ready_dashboard_failed")}
+    }
     const dashboardMatches =
       uniqueVisibleMatches.map(
         (
@@ -1746,7 +1764,7 @@ export async function GET(
               match.reasons,
 
             direct_contact: directContact,
-            counterpart: DIRECT_CONTACT_ENABLED && counterpart ? {...counterpart,email:undefined,full_name:undefined} : counterpart,
+            counterpart: DIRECT_CONTACT_ENABLED && counterpart ? {...counterpart,email:undefined,full_name:undefined,identity_verified:role==="owner"&&verifiedTenants.has(match.tenant_lead_id)} : counterpart,
             visit_counterpart_first_name: !DIRECT_CONTACT_ENABLED && match.ready_to_connect_at
               ? clean(counterpart?.full_name).split(/\s+/)[0] || null
               : null,
@@ -1848,6 +1866,9 @@ export async function GET(
     // 11. RESPUESTA
     // =========================================================
 
+    const insuranceStatus=DIRECT_CONTACT_ENABLED
+      ? await supabaseAdmin.from("lead_intake").select("direct_insurance_requested_at").eq("id",lead.id).maybeSingle()
+      : null
     return NextResponse.json({
       ok: true,
 
@@ -1876,6 +1897,7 @@ export async function GET(
 
       intakes:
         leads,
+      insurance_requested_at:insuranceStatus?.data?.direct_insurance_requested_at??null,
 
       intake: {
         id:

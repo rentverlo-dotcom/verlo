@@ -13,7 +13,7 @@ const clients=[]
 try{
  await cluster.initialise();await cluster.start()
  const a=cluster.getPgClient(),b=cluster.getPgClient();clients.push(a,b);await Promise.all([a.connect(),b.connect()]);
- for(const file of ['tests/qa/direct-contact-local-schema.sql','supabase/migrations/20261231120000_direct_contact.sql','supabase/migrations/20261231123000_direct_contact_eligibility.sql','tests/qa/direct-contact-local-fixtures.sql'])await a.query(readFileSync(file,'utf8'))
+ for(const file of ['tests/qa/direct-contact-local-schema.sql','supabase/migrations/20261231120000_direct_contact.sql','supabase/migrations/20261231123000_direct_contact_eligibility.sql','supabase/migrations/20261231133000_direct_contact_demand_and_followup.sql','tests/qa/direct-contact-local-fixtures.sql'])await a.query(readFileSync(file,'utf8'))
  const [t,o,tl,ol,m]=Array.from({length:5},()=>randomUUID())
  await a.query('insert into auth.users(id,email,email_confirmed_at) values($1,$2,now()),($3,$4,now())',[t,`${t}@example.com`,o,`${o}@example.com`])
  await a.query(`insert into lead_intake(id,full_name,email,phone,role,intent,accepted_guarantee_types) values($1,'QA T',$2,'1100000001','tenant','tenant_search',null),($3,'QA O',$4,'1100000002','owner','owner_new_listing',array['any'])`,[tl,`${t}@example.com`,ol,`${o}@example.com`])

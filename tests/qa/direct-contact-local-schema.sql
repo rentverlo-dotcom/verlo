@@ -19,3 +19,4 @@ alter table lead_contract_access_tokens enable row level security;
 alter table signatura_tenant_identity_bindings enable row level security;
 
 create table public.rentals(id uuid primary key default gen_random_uuid(),owner_lead_id uuid not null references lead_intake,lead_match_id uuid not null references lead_matches,status text not null);
+create table if not exists public.lead_notification_events(event_key text primary key);

@@ -1,3 +1,4 @@
+import { notifyDirectReady } from "@/lib/direct-contact/notify-ready"
 import { DIRECT_CONTACT_ENABLED, CONTACT_CONSENT_VERSION } from "@/lib/direct-contact/flow"
 import { signCaucionLead } from "@/lib/powermarket/lead-token"
 import { NextRequest, NextResponse } from "next/server"
@@ -4336,6 +4337,10 @@ if (Object.keys(attribution).length && leadRecord?.id) {
           accepted_guarantee_types,
         },
       })
+
+    if (matchResult.ok) {
+      try { await notifyDirectReady(supabaseAdmin,{leadId:leadRecord.id}) } catch { console.error("direct_ready_intake_failed") }
+    }
 
     if (
       !matchResult.ok
