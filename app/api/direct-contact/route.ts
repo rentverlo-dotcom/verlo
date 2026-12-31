@@ -24,18 +24,10 @@ export async function POST(request: NextRequest) {
     const {data:{user},error:authError} = await auth.auth.getUser(token)
     if (authError || !user?.email_confirmed_at) return reply({ok:false,error:"Ingresá a Mi VERLO."},401)
     const body = await request.json()
-    if(body.action==="insurance_lead") {
-      const leadId=String(body.lead_id??"")
-      if(!/^[0-9a-f-]{36}$/i.test(leadId))return reply({ok:false,error:"Solicitud inválida."},400)
-      const db=createClient(url,secret,{auth:{persistSession:false,autoRefreshToken:false}})
-      const {data,error}=await db.rpc("verlo_direct_insurance_request",{p_lead_id:leadId,p_user_id:user.id})
-      if(error||!data)return reply({ok:false,error:"No pudimos registrar tu consulta."},403)
-      return reply({ok:true,requested_at:data})
-    }
     const matchId = String(body.match_id ?? "")
     const action = String(body.action ?? "")
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(matchId) ||
-        !["status","consent","whatsapp","start","request","help","insurance"].includes(action) ||
+        !["status","consent","whatsapp","start","request","help"].includes(action) ||
         (action === "consent" && body.accepted !== true) ||
         (action === "start" && (body.agreed_to_start !== true || !["personal","powermarket"].includes(body.guarantee_mode))))
       return reply({ok:false,error:"Solicitud inválida."},400)

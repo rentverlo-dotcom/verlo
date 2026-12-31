@@ -174,7 +174,6 @@ type MatchItem = {
 
 type DashboardData = {
   ok: true
-  insurance_requested_at?:string|null
 
   user: {
     id: string
@@ -2183,30 +2182,6 @@ function getCardTitle(
     : "Inquilino compatible"
 }
 
-function InsuranceEnquiry({leadId,role,requested}:{leadId:string;role:string;requested?:string|null}) {
-  const [sent,setSent]=useState(Boolean(requested))
-  const [busy,setBusy]=useState(false)
-  const [error,setError]=useState("")
-  async function ask(){
-    setBusy(true);setError("")
-    try{
-      const {data:{session}}=await supabase.auth.getSession()
-      if(!session)throw new Error("Ingresá nuevamente a Mi VERLO.")
-      const r=await fetch("/api/direct-contact",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+session.access_token},body:JSON.stringify({action:"insurance_lead",lead_id:leadId})})
-      const result=await r.json()
-      if(!r.ok||!result.ok)throw new Error(result.error||"No pudimos registrar tu consulta.")
-      setSent(true)
-    }catch(e){setError(e instanceof Error?e.message:"Intentá de nuevo.")}
-    finally{setBusy(false)}
-  }
-  return <section className="mv-profile-section" style={{margin:"0 0 16px"}}>
-    <h4>{role==="owner"?"¿Requerís algún seguro para tu propiedad?":"¿Necesitás otros seguros?"}</h4>
-    <p style={{fontSize:13,margin:"0 0 10px"}}>{role==="owner"?"Consultanos por incendio, hogar y otras coberturas.":"Consultanos por seguros de hogar, responsabilidad civil y otras coberturas."} Pedí una cotización sin compromiso.</p>
-    <button type="button" className="mv-action" disabled={sent||busy} onClick={()=>void ask()}>{sent?"Solicitud de cotización registrada ✓":busy?"Registrando…":"Pedir cotización de otros seguros"}</button>
-    {error&&<p role="alert">{error}</p>}
-  </section>
-}
-
 function MatchDetails({item}:{item:MatchItem}) {
   const c=item.counterpart
   if(!c)return null
@@ -2998,7 +2973,6 @@ export default function MiVerloPage() {
             </section>
 
             {(data.user.role === "tenant" || (DIRECT_CONTACT_ENABLED && data.matches.some(item => item.role === "tenant"))) && <div id="direct-tenant-identity"><MySignaturaIdentityStatus statusOnly={DIRECT_CONTACT_ENABLED} /></div>}
-            {DIRECT_CONTACT_ENABLED&&(data.user.role==="tenant"||data.user.role==="owner")&&<InsuranceEnquiry key={data.user.lead_id} leadId={data.user.lead_id} role={data.user.role} requested={data.insurance_requested_at}/>}
             <MySignaturaContractSigning contracts={[...data.matches,...data.operations].map(item=>item.contract).filter((c):c is NonNullable<typeof c>=>Boolean(c))} />
             <MyGuarantorPortal onLogout={logout} embedded hideWhenEmpty />
             {data.user.role === "owner" && <OwnerGuarantorReview />}

@@ -1866,9 +1866,6 @@ export async function GET(
     // 11. RESPUESTA
     // =========================================================
 
-    const insuranceStatus=DIRECT_CONTACT_ENABLED
-      ? await supabaseAdmin.from("lead_intake").select("direct_insurance_requested_at").eq("id",lead.id).maybeSingle()
-      : null
     return NextResponse.json({
       ok: true,
 
@@ -1897,7 +1894,6 @@ export async function GET(
 
       intakes:
         leads,
-      insurance_requested_at:insuranceStatus?.data?.direct_insurance_requested_at??null,
 
       intake: {
         id:

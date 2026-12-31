@@ -76,4 +76,15 @@ test.describe('direct flow isolation',()=>{
   expect(source).toContain('direct_contact_ready:"+m.match_id+":"+leadId')
  })
 
+ test('additional insurance offers are not exposed by QA interface or API',()=>{
+  const dashboard=readFileSync('app/mi-verlo/page.tsx','utf8')
+  const actions=readFileSync('components/DirectContactActions.tsx','utf8')
+  const api=readFileSync('app/api/direct-contact/route.ts','utf8')
+  expect(dashboard).not.toContain('InsuranceEnquiry')
+  expect(actions).not.toContain('Pedir cotización de seguros')
+  expect(api).not.toContain('insurance_lead')
+  expect(api).not.toContain('"help","insurance"')
+  expect(actions).toContain('Seguro de caución VERLO')
+ })
+
 })

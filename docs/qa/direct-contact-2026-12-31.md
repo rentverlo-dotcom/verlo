@@ -26,7 +26,10 @@ Verificar intake, sesión real por magic link y endpoints integrados en el entor
 
 ## Contact request, commercial follow-up and insurance
 - New identity creation requires an authenticated tenant, an eligible match, both saved contact permissions and a prior explicit request for WhatsApp. No global registration-triggered identity creation; reuse verified identities and in-progress reservations.
-- Both match cards expose existing relevant profile fields, without document images, exact private address or unrestricted contact data. Insurance enquiries also available without matches; recorded for manual follow-up.
-- Record first and latest authorized phone access per role; this is not proof that a WhatsApp message was sent. Follow-up queue proposes review after 24 hours if no closing, plus explicit help/insurance requests.
+- Both match cards expose existing relevant profile fields, without document images, exact private address or unrestricted contact data.
+- Record first and latest authorized phone access per role; this is not proof that a WhatsApp message was sent. Follow-up queue proposes review after 24 hours if no closing, plus explicit help requests.
 - Existing notification ledger is reused with a per-match/per-recipient key, role-specific text, and reconciliation hooks. QA notifications remain opt-in, synthetic recipients only. No paid identity, payment, signature or real notification is triggered by these checks.
 - Migration 20261231133000 applied only in QA; browser test requires a locally installed Chromium executable. Production release remains prohibited pending QA validation.
+
+## Corrección de alcance
+Se retiran las ofertas de seguros adicionales, sus CTA, endpoints públicos y seguimiento comercial hasta acordar el producto. Se conserva la caución existente. No se borran las columnas de QA ni se modifica la base de datos.

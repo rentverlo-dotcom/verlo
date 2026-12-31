@@ -5,8 +5,8 @@ import { supabase } from "@/lib/supabase/client"
 import { CONTACT_CONSENT_COPY } from "@/lib/direct-contact/flow"
 import MySignaturaIdentityStatus from "@/components/signatura/MySignaturaIdentityStatus"
 
-type Status = {own_consent:boolean;counterpart_consent:boolean;tenant_verified:boolean;has_phone:boolean;closing_started:boolean;can_personal:boolean;can_powermarket:boolean;identity_requested?:boolean;help_requested?:string|null;insurance_requested?:string|null;whatsapp_opened_at?:string|null}
-type Action="status"|"consent"|"whatsapp"|"start"|"request"|"help"|"insurance"
+type Status = {own_consent:boolean;counterpart_consent:boolean;tenant_verified:boolean;has_phone:boolean;closing_started:boolean;can_personal:boolean;can_powermarket:boolean;identity_requested?:boolean;help_requested?:string|null;whatsapp_opened_at?:string|null}
+type Action="status"|"consent"|"whatsapp"|"start"|"request"|"help"
 
 export default function DirectContactActions({matchId,role}:{matchId:string;role:"owner"|"tenant"}) {
   const [status,setStatus]=useState<Status|null>(null)
@@ -18,7 +18,6 @@ export default function DirectContactActions({matchId,role}:{matchId:string;role
   const [guarantee,setGuarantee]=useState<"personal"|"powermarket"|"">("")
   const [opened,setOpened]=useState(false)
   const [help,setHelp]=useState(false)
-  const [insurance,setInsurance]=useState(false)
   const ready=Boolean(status?.own_consent&&status?.counterpart_consent&&status?.tenant_verified)
 
   async function act(action:Action) {
@@ -52,14 +51,12 @@ export default function DirectContactActions({matchId,role}:{matchId:string;role
         tab?.close();setStatus(result)
         if(action==="request")setStarted(true)
         if(action==="help")setHelp(true)
-        if(action==="insurance")setInsurance(true)
       }
     }catch(e){tab?.close();setError(e instanceof Error?e.message:"Intentá nuevamente.")}
     finally{setBusy(false)}
   }
 
   const helpDone=help||Boolean(status?.help_requested)
-  const insuranceDone=insurance||Boolean(status?.insurance_requested)
   const contactLabel=role==="tenant"?"Contactar al propietario por WhatsApp":"Contactar al inquilino por WhatsApp"
   return <div className="ph-no-capture" style={{display:"grid",gap:10,marginTop:12}}>
     {!ready&&<button type="button" className="mv-action" disabled={busy} onClick={()=>void act("request")}>{busy?"Consultando…":contactLabel}</button>}
@@ -90,11 +87,6 @@ export default function DirectContactActions({matchId,role}:{matchId:string;role
         <button type="button" className="mv-action" disabled={busy||helpDone} onClick={()=>void act("help")}>{helpDone?"Ayuda solicitada ✓":"Pedir ayuda a VERLO"}</button>
       </div>
     </>}
-    <div style={{border:"1px solid #e6d8dc",background:"#fffaf8",borderRadius:12,padding:12}}>
-      <strong style={{fontSize:14}}>{role==="owner"?"¿Necesitás algún seguro para tu propiedad?":"¿Necesitás otros seguros?"}</strong>
-      <p style={{fontSize:12,margin:"5px 0 9px"}}>{role==="owner"?"Incendio, hogar u otras coberturas.":"Hogar, responsabilidad civil u otras coberturas."} Pedinos una cotización sin compromiso.</p>
-      <button type="button" className="mv-action" disabled={busy||insuranceDone} onClick={()=>void act("insurance")}>{insuranceDone?"Solicitud de cotización registrada ✓":"Pedir cotización de seguros"}</button>
-    </div>
     {error&&<p role="alert" style={{fontSize:13,color:"#a21c34",margin:0}}>{error}</p>}
   </div>
 }
