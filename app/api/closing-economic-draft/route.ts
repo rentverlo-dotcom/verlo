@@ -1,3 +1,4 @@
+import { readContractCaucion } from "@/lib/direct-contact/contract-caucion"
 import { NextRequest, NextResponse } from "next/server"
 import { createClient } from "@supabase/supabase-js"
 import { economicTermsComplete } from "@/lib/contracts/closing-guidance"
@@ -110,12 +111,7 @@ export async function POST(request: NextRequest) {
         // A saved draft is not a handoff. First finalize only, one event key.
         if (finalize && !current.owner_economic_finalized_at) {
           try {
-            const { data: caucionApplications, error: caucionError } = await db
-              .from("caucion_applications")
-              .select("id,status")
-              .eq("tenant_lead_id", contract.tenant_lead_id)
-              .not("status", "in", "(draft,withdrawn,expired)")
-              .order("created_at", { ascending: false }).limit(2)
+            const { data: caucionApplications, error: caucionError } = await readContractCaucion(db,contract.id,contract.tenant_lead_id,"id,status",{exclude:["draft","withdrawn","expired"]})
             if (caucionError) throw caucionError
             // If insurance selection is ambiguous, do not send a misleading
             // personal-guarantor CTA.

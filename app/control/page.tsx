@@ -1,3 +1,4 @@
+import { DIRECT_CONTACT_ENABLED } from "@/lib/direct-contact/flow"
 import { redirect } from 'next/navigation'
 import { createClient } from "@supabase/supabase-js"
 import { reportWindow } from "@/lib/admin/commercial-funnel"
@@ -379,6 +380,7 @@ export default async function ControlPage({
                 {step:"Propietarios captados",total:commercial.ownerLeads,attributed:commercial.ownerCostCount,cost:commercial.cplOwner},
                 {step:"Propietarios con ficha completada",total:commercial.allOwnerCompletions,attributed:commercial.ownerCompletionCostCount,cost:commercial.costOwnerCompletion},
                 {step:"Matches generados",total:commercial.allMatches,attributed:commercial.matches,cost:commercial.costMatch},
+                ...(DIRECT_CONTACT_ENABLED?[{step:"Matches consultados",total:commercial.directViewed,attributed:null,cost:null},{step:"Matches con clic de WhatsApp",total:commercial.directWhatsapp,attributed:null,cost:null},{step:"Cierres iniciados",total:commercial.directClosing,attributed:null,cost:null}]:[]),
                 {step:"Matches listos para conexión",total:commercial.allAccepted,attributed:commercial.accepted,cost:commercial.costAccepted},
                 {step:"Visitas con decisión posterior registrada",total:commercial.allVisits,attributed:commercial.visits,cost:commercial.costVisit},
                 {step:"Contratos con pago aprobado",total:commercial.allPaidContracts,attributed:commercial.paidContracts,cost:commercial.costContract},

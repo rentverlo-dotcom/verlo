@@ -1,3 +1,4 @@
+import { DIRECT_CONTACT_ENABLED, CONTACT_CONSENT_VERSION } from "@/lib/direct-contact/flow"
 import { signCaucionLead } from "@/lib/powermarket/lead-token"
 import { NextRequest, NextResponse } from "next/server"
 import { createClient } from "@supabase/supabase-js"
@@ -3910,6 +3911,14 @@ export async function POST(
         source,
       })
 
+    const directIntake = DIRECT_CONTACT_ENABLED && ["tenant_search","owner_new_listing"].includes(intent)
+    if (DIRECT_CONTACT_ENABLED && supabaseUrl !== "https://anptswspguyotnasoacq.supabase.co") {
+      return NextResponse.json({ok:false,error:"Flujo de prueba no habilitado."},{status:503})
+    }
+    if (directIntake && body.direct_contact_consent !== true) {
+      return NextResponse.json({ok:false,error:"Para conectar por WhatsApp, aceptá compartir tu número con usuarios compatibles."},{status:400})
+    }
+
     const normalizedMetadata =
       {
         ...metadata,
@@ -3944,6 +3953,7 @@ export async function POST(
         accepted_guarantee_types,
 
         match_notifications,
+        ...(directIntake ? {direct_push_requested: body.direct_push_requested === true} : {}),
       }
 
     const supabaseAdmin =
@@ -3973,6 +3983,11 @@ export async function POST(
 // =========================================================
 
 const leadPayload = {
+  ...(directIntake ? {
+    direct_contact_consent_at: new Date().toISOString(),
+    direct_contact_consent_version: CONTACT_CONSENT_VERSION,
+    direct_contact_consent_phone: (phone_normalized || phone).trim(),
+  } : {}),
   full_name,
   email,
 

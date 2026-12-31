@@ -1,3 +1,4 @@
+import { DIRECT_CONTACT_ENABLED } from "@/lib/direct-contact/flow"
 import {
   NextRequest,
   NextResponse,
@@ -38,6 +39,7 @@ function clean(
 export async function POST(
   request: NextRequest
 ) {
+  if (DIRECT_CONTACT_ENABLED) return new Response(JSON.stringify({ok:false,error:"Continuá desde Mi VERLO."}),{status:410,headers:{"Content-Type":"application/json"}})
   // Legacy self-uploaded DNI / selfie is never an identity verification in production.
   if (process.env.VERCEL_ENV === "production") {
     return NextResponse.json({ ok: false, error: "Validá tu identidad mediante Signatura desde Mi VERLO." }, { status: 410 })

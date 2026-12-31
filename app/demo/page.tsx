@@ -1,5 +1,6 @@
 "use client"
 
+import { DIRECT_CONTACT_ENABLED, CONTACT_CONSENT_COPY, PUSH_CONSENT_COPY } from "@/lib/direct-contact/flow"
 import { useEffect, useRef, useState } from "react"
 import VerloBrand from "@/components/VerloBrand"
 import VerloPublicFooter from "@/components/VerloPublicFooter"
@@ -13,7 +14,7 @@ const steps = [
   "Recibí las novedades",
   "Así ven tu propiedad",
   "Revisá tus matches",
-  "Coordiná la visita",
+  DIRECT_CONTACT_ENABLED ? "Contactá por WhatsApp" : "Coordiná la visita",
   "Entrá al cierre",
   "Contrato y firmas",
 ] as const
@@ -88,7 +89,7 @@ function PropertyPreview({ next }: {next: () => void}) {
 function Candidate({ ready, onAdvance }: {ready: boolean; onAdvance: () => void}) {
   return <article className="candidate-card">
     <div className="candidate-top"><div><span className="candidate-number">MATCH {ready ? "02" : "01"}</span><h3>{ready ? "Martina" : "Candidato compatible"}</h3><p className="candidate-date">Ejemplo de coincidencia</p></div><div className="score"><span>COMPATIBILIDAD</span><strong>{ready ? "95%" : "92%"}</strong></div></div>
-    <div className={"match-status" + (ready ? " action" : "")}><span className="status-dot" />{ready ? "Esperando tu decisión" : "Nuevo match"}</div>
+    <div className={"match-status" + (ready ? " action" : "")}><span className="status-dot" />{ready ? (DIRECT_CONTACT_ENABLED ? "Contacto habilitado" : "Esperando tu decisión") : "Nuevo match"}</div>
     <div className="facts">
       <Fact label="Presupuesto" value="Hasta $900.000"/><Fact label="Mudanza" value="Ahora"/>
       <Fact label="Busca" value="Departamento"/><Fact label="Ambientes" value="2 ambientes"/>
@@ -98,15 +99,16 @@ function Candidate({ ready, onAdvance }: {ready: boolean; onAdvance: () => void}
     <div className="demo-section-label">GARANTÍA</div><div className="chips"><span className="chip">Seguro de caución</span><span className="chip">Garantía personal</span></div>
     {ready ? <>
       <div className="divider"/><Verified />
-      <div className="status-list"><div className="status-line active"><span>✓</span>Quiere avanzar con tu propiedad</div><div className="status-line"><span>○</span>Falta tu OK</div></div>
-      <button type="button" className="accept-button" onClick={onAdvance}>Quiero avanzar</button>
-    </> : <div className="waiting-box"><strong>Nuevo match</strong><span>Encontramos una persona compatible. Te avisaremos cuando complete su validación y quiera avanzar.</span></div>}
+      <div className="status-list">{DIRECT_CONTACT_ENABLED ? <><div className="status-line active"><span>✓</span>Identidad del inquilino validada</div><div className="status-line active"><span>✓</span>Contacto autorizado por ambas partes</div></> : <><div className="status-line active"><span>✓</span>Quiere avanzar con tu propiedad</div><div className="status-line"><span>○</span>Falta tu OK</div></>}</div>
+      <button type="button" className="accept-button" onClick={onAdvance}>{DIRECT_CONTACT_ENABLED ? "Ver contacto" : "Quiero avanzar"}</button>
+    </> : <div className="waiting-box"><strong>Nuevo match</strong><span>{DIRECT_CONTACT_ENABLED ? "Encontramos una persona compatible. Te avisaremos cuando complete la validación de su identidad." : "Encontramos una persona compatible. Te avisaremos cuando complete su validación y quiera avanzar."}</span></div>}
   </article>
 }
 
 export default function DemoPage() {
   const [step, setStep] = useState<Step>(0)
   const [activated, setActivated] = useState(false)
+  const [demoContact, setDemoContact] = useState(false)
   const [guarantee, setGuarantee] = useState<"personal" | "caucion">("personal")
   const heading = useRef<HTMLHeadingElement>(null)
 
@@ -163,7 +165,7 @@ export default function DemoPage() {
               <Notice title="No tenés que buscar candidatos uno por uno." text="VERLO cruza las condiciones de tu propiedad con las búsquedas registradas." icon="✓"/>
             </>}
             {step === 1 && <>
-              <p>Una vez que completes el formulario real, activá los avisos desde la confirmación o en Mi VERLO.</p>
+              <p>{DIRECT_CONTACT_ENABLED ? "Al cargar tu propiedad, autorizás el contacto con inquilinos de identidad validada y elegís activar las notificaciones." : "Una vez que completes el formulario real, activá los avisos desde la confirmación o en Mi VERLO."}</p>{DIRECT_CONTACT_ENABLED && <div className="demo-panel"><p>☑ {CONTACT_CONSENT_COPY.owner}</p><p>☑ {PUSH_CONSENT_COPY}</p></div>}
               <article className="mv-intake-card">
                 <div className="mv-intake-top"><h3 className="mv-intake-title">Propiedad activa</h3><span className="mv-pill black">ACTIVO</span></div>
                 <div className="demo-photos">{photos.map((src,n)=><img key={src} src={src} alt={"Foto ilustrativa "+(n+1)}/>)}</div>
@@ -203,11 +205,16 @@ export default function DemoPage() {
               <PropertyPreview next={()=>go(4)}/>
             </>}
             {step === 4 && <>
-              <p>Un match es una compatibilidad. Cuando el inquilino manifiesta su interés y valida su identidad, vos decidís si avanzás.</p>
+              <p>{DIRECT_CONTACT_ENABLED ? "Un match es una compatibilidad. Cuando el inquilino valida su identidad y ambos autorizaron el contacto, pueden conversar por WhatsApp." : "Un match es una compatibilidad. Cuando el inquilino manifiesta su interés y valida su identidad, vos decidís si avanzás."}</p>
               <Candidate ready={false} onAdvance={()=>go(5)}/>
               <Candidate ready onAdvance={()=>go(5)}/>
             </>}
-            {step === 5 && <>
+            {step === 5 && DIRECT_CONTACT_ENABLED && <>
+              <p>Martina validó su identidad. Ambos autorizaron compartir sus números.</p>
+              <div className="demo-panel"><Verified/><div className="ready-box"><strong>Contacto habilitado</strong><span>Conversen y coordinen la visita por WhatsApp.</span></div><button type="button" className="accept-button" onClick={()=>setDemoContact(true)}>Contactar por WhatsApp</button>{demoContact && <p role="status">En el VERLO real se abre WhatsApp. Esta demo no comparte números ni envía mensajes.</p>}<button type="button" className="mv-action" onClick={()=>go(6)}>Ya conversamos · Formalizar alquiler</button></div>
+              <Notice title="Sin doble OK comercial" text="Cuando acuerden el alquiler, cualquiera de las partes puede iniciar la formalización. Ambos deberán aceptar y firmar el contrato."/>
+            </>}
+            {step === 5 && !DIRECT_CONTACT_ENABLED && <>
               <p>Martina quiere avanzar y vos diste OK. Ahora pueden ponerse en contacto y coordinar la visita.</p>
               <div className="demo-panel">
                 <Verified />
@@ -222,7 +229,7 @@ export default function DemoPage() {
               </div>
             </>}
             {step === 6 && <>
-              <p>Los dos confirmaron después de la visita. Completá las condiciones definitivas y revisá la garantía que presenta el inquilino.</p>
+              <p>{DIRECT_CONTACT_ENABLED ? "Ya acordaron alquilar. Completá las condiciones definitivas y revisá la garantía acordada." : "Los dos confirmaron después de la visita. Completá las condiciones definitivas y revisá la garantía que presenta el inquilino."}</p>
               <div className="demo-panel">
                 <h3>Condiciones del alquiler</h3>
                 <div className="demo-fields"><Field label="Alquiler mensual" value={property.price}/><Field label="Depósito" value="$700.000"/><Field label="Duración" value="24 meses"/><Field label="Ajuste" value="Trimestral por IPC"/></div>

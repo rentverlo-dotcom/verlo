@@ -1,3 +1,4 @@
+import { readContractCaucion } from "@/lib/direct-contact/contract-caucion"
 import type { SupabaseClient } from "@supabase/supabase-js"
 import { getPowerMarketOperationApproval } from "@/lib/powermarket/operation-approval"
 
@@ -12,8 +13,9 @@ type CaucionStatus = SigningApproval & { applicationId?: string }
 export async function checkPowerMarketCaucionEligibility(
   db: SupabaseClient,
   tenantLeadId: string,
+  contractId?: string,
 ): Promise<CaucionStatus> {
-  const { data: applications, error } = await db.from("caucion_applications")
+  const { data: applications, error } = contractId ? await readContractCaucion(db,contractId,tenantLeadId,"id,status,decision_expires_at",{exclude:["draft"]}) : await db.from("caucion_applications")
     .select("id,status,decision_expires_at")
     .eq("tenant_lead_id", tenantLeadId)
     .neq("status", "draft")
@@ -48,7 +50,7 @@ export async function checkPowerMarketSigningApproval(
   if (!params.contractId || !params.tenantLeadId || !params.contractContent)
     return { allowed: false, reason: "contract_not_available" }
 
-  const eligibility = await checkPowerMarketCaucionEligibility(db, params.tenantLeadId)
+  const eligibility = await checkPowerMarketCaucionEligibility(db, params.tenantLeadId, params.contractId)
   if (!eligibility.allowed || eligibility.reason === "no_caucion") return eligibility
   if (!eligibility.applicationId) return { allowed: false, reason: "caucion_lookup_unavailable" }
 

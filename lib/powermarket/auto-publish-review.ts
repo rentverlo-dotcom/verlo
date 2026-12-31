@@ -1,3 +1,4 @@
+import { readContractCaucion } from "@/lib/direct-contact/contract-caucion"
 import { createHash } from "node:crypto"
 import type { SupabaseClient } from "@supabase/supabase-js"
 import { createCaucionContractPdf } from "./contract-pdf"
@@ -10,13 +11,11 @@ export async function autoPublishPowerMarketReview(
  params: { tenantLeadId: string; contractId: string; contractContent: string }
 ): Promise<Outcome> {
   // Do not touch contracts or notifications for users without a submitted caucion.
-  const { data: applications, error: lookupError } = await db.from("caucion_applications")
-    .select("id,status").eq("tenant_lead_id", params.tenantLeadId)
-    .in("status", ["under_review", "prequalified", "alternative_offered"])
-    .order("created_at", { ascending: false }).limit(2)
+  const { data: applications, error: lookupError } = await readContractCaucion(db,params.contractId,params.tenantLeadId,"id,status",{include:["under_review","prequalified","alternative_offered"]})
   if (lookupError) return { status: "failed", detail: "application_lookup_failed" }
   if (!applications?.length) return { status: "not_applicable" }
   // Avoid choosing an unrelated or ambiguous application.
+  if(applications.length===1&&!["under_review","prequalified","alternative_offered"].includes(applications[0].status)) return {status:"failed",detail:"application_not_ready"}
   if (applications.length !== 1) return { status: "failed", detail: "ambiguous_applications" }
   if (process.env.POWERMARKET_CONTRACT_REVIEW_AUTO_PUBLISH_ENABLED !== "true")
     return { status: "disabled" }

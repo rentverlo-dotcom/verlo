@@ -1,3 +1,4 @@
+import { DIRECT_CONTACT_ENABLED, type ClosingMatchRow, DIRECT_MATCH_SELECT, closingOpened, closingStarted } from "@/lib/direct-contact/flow"
 import { signaturaEnvironment } from "@/lib/signatura/availability"
 import {loadApprovedAnnexes,annexManifest,annexDescription,type AnnexMeta} from "@/lib/contracts/guarantor-annexes"
 import { resolveVerifiedTenantDni } from "@/lib/signatura/verified-tenant-document"
@@ -1383,8 +1384,8 @@ export async function POST(
         .from(
           "lead_matches"
         )
-        .select(`
-          id,
+        .select<string, ClosingMatchRow>(`
+          id${DIRECT_MATCH_SELECT},
           tenant_lead_id,
           owner_lead_id,
           status,
@@ -1416,8 +1417,7 @@ export async function POST(
     }
 
     if (
-      !match
-        .ready_to_connect_at
+      !closingOpened(match)
     ) {
       return NextResponse.json(
         {
@@ -1453,13 +1453,7 @@ export async function POST(
       )
     }
 
-    const secondDoubleOk =
-      match
-        .tenant_post_visit_decision ===
-        "yes" &&
-      match
-        .owner_post_visit_decision ===
-        "yes"
+    const secondDoubleOk = closingStarted(match)
 
     if (
       !secondDoubleOk
@@ -2195,6 +2189,16 @@ export async function POST(
           )
         : "Los consumos y servicios derivados del uso del inmueble estarán a cargo de EL LOCATARIO, salvo aquellos que por acuerdo expreso o disposición aplicable correspondan a EL LOCADOR."
 
+    // A direct closing fixes the chosen guarantee to this operation. The
+    // existing owner review and signer validation still run below.
+    let directMode: string | null = null
+    if (DIRECT_CONTACT_ENABLED && match.direct_closing_started_at) {
+      const {data: selection,error: selectionError}=await supabase.from("lead_contracts")
+        .select("direct_guarantee_mode").eq("id",contract.id).single()
+      if(selectionError || !selection) throw new Error("No pudimos consultar la garantía elegida.")
+      directMode=selection.direct_guarantee_mode
+    }
+
     let guaranteeClause = "La garantía de la operación será la presentada por el inquilino y aceptada por el propietario antes de la firma."
 
     // Contractual guarantors are kept separate from rental leads.
@@ -2215,6 +2219,10 @@ export async function POST(
         ok:false,error:"Hay más de un garante registrado. Requiere revisión."
       },{status:409})
       const signer = signers?.[0]
+      if (directMode === "personal" && !signer)
+        return NextResponse.json({ok:false,error:"El garante debe completar su participación y ser aprobado por el propietario."},{status:409})
+      if (directMode === "powermarket" && signer)
+        return NextResponse.json({ok:false,error:"La garantía elegida es caución; hay un garante incompatible registrado. Requiere revisión."},{status:409})
       if (signer) {
         if (signer.status !== "accepted" || !signer.auth_user_id)
           return NextResponse.json({ok:false,error:"El garante debe activar su cuenta y aceptar su participación antes de generar el contrato."},{status:409})
@@ -2252,6 +2260,14 @@ Domicilio: ${signer.legal_address || "pendiente de ratificación"}
 Email: ${signer.email}
 La obligación del garante sólo se formaliza mediante su firma sobre la versión contractual definitiva.`
       }
+    }
+
+    if (directMode === "personal" && !guarantorQaEnabled)
+      return NextResponse.json({ok:false,error:"La validación de garantes no está habilitada."},{status:409})
+    if (directMode === "powermarket") {
+      finalGuaranteeType = "Seguro de caución"
+      finalGuaranteeDetails = "Caución seleccionada para esta operación, sujeta a aprobación de PowerMarket."
+      guaranteeClause = "La garantía acordada para esta operación será el seguro de caución gestionado mediante VERLO y PowerMarket, sujeto a la aprobación correspondiente antes de la firma."
     }
 
     const petsClause =

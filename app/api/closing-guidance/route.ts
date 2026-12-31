@@ -1,3 +1,4 @@
+import { readContractCaucion } from "@/lib/direct-contact/contract-caucion"
 import { NextRequest, NextResponse } from "next/server"
 import { createHash } from "node:crypto"
 import { getPowerMarketOperationApproval } from "@/lib/powermarket/operation-approval"
@@ -47,12 +48,7 @@ async function context(token: string) {
   if (guarantorError) throw new Error("Guarantor state unavailable")
   // Select the real, active insurance application for this contract's tenant.
   // Never infer insurance from an owner form or from a generic guarantee string.
-  const {data:caucionApplications,error:caucionError} = await db
-    .from("caucion_applications")
-    .select("id,status,decision_expires_at")
-    .eq("tenant_lead_id", contract.tenant_lead_id)
-    .not("status","in","(draft,withdrawn,expired)")
-    .order("created_at",{ascending:false}).limit(2)
+  const {data:caucionApplications,error:caucionError} = await readContractCaucion(db,contract.id,contract.tenant_lead_id,"id,status,decision_expires_at",{exclude:["draft","withdrawn","expired"]})
   if(caucionError) throw new Error("Caucion status unavailable")
   if ((caucionApplications || []).length > 1)
     throw new Error("Ambiguous active caucion applications")

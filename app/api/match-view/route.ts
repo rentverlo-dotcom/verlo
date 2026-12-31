@@ -1,3 +1,4 @@
+import { DIRECT_CONTACT_ENABLED } from "@/lib/direct-contact/flow"
 import { NextRequest, NextResponse } from "next/server"
 import { createClient } from "@supabase/supabase-js"
 
@@ -17,6 +18,7 @@ function clean(value: unknown) {
 export async function GET(
   req: NextRequest
 ) {
+  if (DIRECT_CONTACT_ENABLED) return new Response(JSON.stringify({ok:false,error:"Continuá desde Mi VERLO."}),{status:410,headers:{"Content-Type":"application/json"}})
   try {
     const supabaseUrl =
       process.env.NEXT_PUBLIC_SUPABASE_URL

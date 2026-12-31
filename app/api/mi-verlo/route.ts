@@ -1,3 +1,4 @@
+import { type ClosingMatchRow, DIRECT_CONTACT_ENABLED, DIRECT_MATCH_SELECT, closingStarted } from "@/lib/direct-contact/flow"
 import {
   NextRequest,
   NextResponse,
@@ -51,6 +52,7 @@ function isExpired(
 }
 
 type MatchRow = {
+  direct_closing_started_at?: string | null
   id: string
   created_at: string
   tenant_lead_id: string
@@ -213,6 +215,12 @@ function getMatchStage(
     }
   }
 
+  if (DIRECT_CONTACT_ENABLED && match.direct_closing_started_at) {
+    return {key:"closing",label:"CIERRE INICIADO",action:"ENTRAR AL CIERRE"}
+  }
+  if (DIRECT_CONTACT_ENABLED && !closingStarted(match)) {
+    return {key:"direct_contact",label:"MATCH COMPATIBLE",action:"VER CONTACTO"}
+  }
   const tenantPostVisit =
     match
       .tenant_post_visit_decision
@@ -767,7 +775,7 @@ export async function GET(
         .from(
           "lead_matches"
         )
-        .select(`
+        .select<string, ClosingMatchRow>(`
           id,
           created_at,
           tenant_lead_id,
@@ -783,7 +791,7 @@ export async function GET(
           tenant_post_visit_decision,
           tenant_post_visit_decided_at,
           owner_post_visit_decision,
-          owner_post_visit_decided_at
+          owner_post_visit_decided_at${DIRECT_MATCH_SELECT}
         `)
         .or(
           `tenant_lead_id.in.(${leadFilter}),owner_lead_id.in.(${leadFilter})`
@@ -1657,6 +1665,11 @@ export async function GET(
               role
             )
 
+          const directContact = DIRECT_CONTACT_ENABLED && !rental &&
+            !closingStarted(match) && (!contract || contract.status === "draft") &&
+            ["new","reviewed","contacted"].includes(match.status) &&
+            match.tenant_post_visit_decision !== "no" && match.owner_post_visit_decision !== "no"
+
           let actionUrl:
             string | null =
             null
@@ -1666,6 +1679,8 @@ export async function GET(
           ) {
             actionUrl =
               "/mi-alquiler"
+          } else if (directContact) {
+            actionUrl = null
           } else if (
             contract
           ) {
@@ -1730,8 +1745,9 @@ export async function GET(
             reasons:
               match.reasons,
 
-            counterpart,
-            visit_counterpart_first_name: match.ready_to_connect_at
+            direct_contact: directContact,
+            counterpart: DIRECT_CONTACT_ENABLED && counterpart ? {...counterpart,email:undefined,full_name:undefined} : counterpart,
+            visit_counterpart_first_name: !DIRECT_CONTACT_ENABLED && match.ready_to_connect_at
               ? clean(counterpart?.full_name).split(/\s+/)[0] || null
               : null,
             visit_monthly_rent: match.ready_to_connect_at
@@ -1811,11 +1827,7 @@ export async function GET(
         (
           item
         ) =>
-          !item.contract &&
-          !item.rental &&
-          !item
-            .interest
-            .ready
+          item.direct_contact || (!item.contract && !item.rental && !item.interest.ready)
       )
 
     const operations =
@@ -1823,7 +1835,7 @@ export async function GET(
         (
           item
         ) =>
-          Boolean(
+          !item.direct_contact && Boolean(
             item.contract ||
             item.rental ||
             item

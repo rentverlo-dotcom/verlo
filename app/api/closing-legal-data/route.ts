@@ -1,3 +1,4 @@
+import { type ClosingMatchRow, DIRECT_MATCH_SELECT, closingOpened, closingStarted } from "@/lib/direct-contact/flow"
 import {
   NextRequest,
   NextResponse,
@@ -371,11 +372,13 @@ export async function POST(
         .from(
           "lead_matches"
         )
-        .select(`
-          id,
+        .select<string, ClosingMatchRow>(`
+          id${DIRECT_MATCH_SELECT},
           tenant_lead_id,
           owner_lead_id,
           ready_to_connect_at,
+          tenant_post_visit_decision,
+          owner_post_visit_decision,
           tenant_verified_at
         `)
         .eq(
@@ -402,8 +405,7 @@ export async function POST(
     }
 
     if (
-      !match
-        .ready_to_connect_at
+      !closingOpened(match)
     ) {
       return NextResponse.json(
         {

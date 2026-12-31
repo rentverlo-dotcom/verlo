@@ -22,6 +22,8 @@ import PushSubscribeButton from "@/components/PushSubscribeButton"
 import MyCaucionStatus from "@/components/powermarket/MyCaucionStatus"
 import SoloCaucionPanel from "@/components/solo-caucion/SoloCaucionPanel"
 import MySignaturaContractSigning from "@/components/signatura/MySignaturaContractSigning"
+import DirectContactActions from "@/components/DirectContactActions"
+import { DIRECT_CONTACT_ENABLED } from "@/lib/direct-contact/flow"
 import MySignaturaIdentityStatus from "@/components/signatura/MySignaturaIdentityStatus"
 import MyGuarantorPortal from "@/components/guarantors/MyGuarantorPortal"
 import MyGuarantorInvite from "@/components/guarantors/MyGuarantorInvite"
@@ -91,6 +93,7 @@ type MatchMedia = {
 }
 
 type MatchItem = {
+  direct_contact?: boolean
   visit_counterpart_first_name?: string | null
   visit_monthly_rent?: number | null
   caucion_prequalification?: "prequalified" | "alternative_offered" | null
@@ -2323,7 +2326,7 @@ function MatchCard({
         )}
       </h3>
 
-      {item.interest.ready && (!item.contract || item.contract.status === "draft") && !item.rental &&
+      {!DIRECT_CONTACT_ENABLED && item.interest.ready && (!item.contract || item.contract.status === "draft") && !item.rental &&
         item.post_visit.tenant !== "yes" && item.post_visit.owner !== "yes" && (
           <VisitMomentSavings
             counterpartName={item.visit_counterpart_first_name}
@@ -2394,7 +2397,9 @@ function MatchCard({
         </div>
       </div>
 
-      {item.action_url ? (
+      {item.direct_contact && (item.role === "owner" || item.role === "tenant") ? (
+        <DirectContactActions matchId={item.id} role={item.role} />
+      ) : item.action_url ? (
         <a
           href={
             item.action_url
@@ -2884,12 +2889,12 @@ export default function MiVerloPage() {
 
                 <div className="mv-how-step">
                   <b>3 · Validación</b>
-                  El inquilino muestra interés y completa su validación.
+                  {DIRECT_CONTACT_ENABLED ? "El inquilino valida su identidad una sola vez." : "El inquilino muestra interés y completa su validación."}
                 </div>
 
                 <div className="mv-how-step">
-                  <b>4 · Ambos avanzan</b>
-                  Se habilita el contacto, la visita y la confirmación.
+                  <b>{DIRECT_CONTACT_ENABLED ? "4 · WhatsApp" : "4 · Ambos avanzan"}</b>
+                  {DIRECT_CONTACT_ENABLED ? "Ambos pueden conversar y acordar la visita directamente." : "Se habilita el contacto, la visita y la confirmación."}
                 </div>
 
                 <div className="mv-how-step">
@@ -2905,11 +2910,12 @@ export default function MiVerloPage() {
 
                 <span>
                   Cuando haya un match o cualquier avance importante, Verlo te avisa por notificación y por email. No hace falta que estés entrando todo el tiempo.
+                  {DIRECT_CONTACT_ENABLED && " Activá las notificaciones desde el botón de arriba y revisá también tu email y la carpeta de correo no deseado."}
                 </span>
               </div>
             </section>
 
-            {data.user.role === "tenant" && <MySignaturaIdentityStatus />}
+            {(data.user.role === "tenant" || (DIRECT_CONTACT_ENABLED && data.matches.some(item => item.role === "tenant"))) && <div id="direct-tenant-identity"><MySignaturaIdentityStatus /></div>}
             <MySignaturaContractSigning contracts={[...data.matches,...data.operations].map(item=>item.contract).filter((c):c is NonNullable<typeof c>=>Boolean(c))} />
             <MyGuarantorPortal onLogout={logout} embedded hideWhenEmpty />
             {data.user.role === "owner" && <OwnerGuarantorReview />}

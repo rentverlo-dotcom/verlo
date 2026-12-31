@@ -1,3 +1,5 @@
+import { readContractCaucion } from "@/lib/direct-contact/contract-caucion"
+import { type ClosingMatchRow, DIRECT_MATCH_SELECT, closingOpened, closingStarted } from "@/lib/direct-contact/flow"
 import { signaturaEnvironment } from "@/lib/signatura/availability"
 import { checkPowerMarketSigningApproval } from "@/lib/powermarket/signing-approval"
 import { getPowerMarketOperationApproval } from "@/lib/powermarket/operation-approval"
@@ -345,8 +347,8 @@ export async function POST(
         .from(
           "lead_matches"
         )
-        .select(`
-          id,
+        .select<string, ClosingMatchRow>(`
+          id${DIRECT_MATCH_SELECT},
           tenant_lead_id,
           owner_lead_id,
           ready_to_connect_at,
@@ -403,8 +405,7 @@ export async function POST(
     }
 
     if (
-      !match
-        .ready_to_connect_at
+      !closingOpened(match)
     ) {
       return NextResponse.json(
         {
@@ -433,8 +434,7 @@ export async function POST(
       "yes"
 
     if (
-      !tenantPostVisitYes ||
-      !ownerPostVisitYes
+      !closingStarted(match)
     ) {
       return NextResponse.json(
         {
@@ -1318,12 +1318,7 @@ export async function POST(
     // signature is already available merely because both accepted.
     let caucionWaiting = false
     if (becameBothAgreed) {
-      const { data: cauciones, error: caucionError } = await supabase
-        .from("caucion_applications")
-        .select("id,status")
-        .eq("tenant_lead_id", contract.tenant_lead_id)
-        .in("status", ["under_review","prequalified","alternative_offered"])
-        .limit(2)
+      const { data: cauciones, error: caucionError } = await readContractCaucion(supabase,contract.id,contract.tenant_lead_id,"id,status",{include:["under_review","prequalified","alternative_offered"]})
       if (caucionError) throw caucionError
       if ((cauciones || []).length > 1)
         throw new Error("Multiple active caucion applications")

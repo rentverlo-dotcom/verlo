@@ -1,5 +1,7 @@
 "use client"
 
+import { closingStarted } from "@/lib/direct-contact/flow"
+
 import {
   FormEvent,
   useEffect,
@@ -149,6 +151,7 @@ type ClosingData = {
   }
 
   match: {
+    direct_closing_started_at?: string | null
     id:
       string
 
@@ -2816,15 +2819,7 @@ export default function ClosingPage() {
       return
     }
 
-    const secondDoubleOk =
-      data
-        .match
-        .tenant_post_visit_decision ===
-        "yes" &&
-      data
-        .match
-        .owner_post_visit_decision ===
-        "yes"
+    const secondDoubleOk = closingStarted(data.match)
 
     if (
       !secondDoubleOk
@@ -3149,15 +3144,7 @@ if (json.both_agreed) {
           .match
           .tenant_post_visit_decision
 
-  const secondDoubleOk =
-    data
-      .match
-      .tenant_post_visit_decision ===
-      "yes" &&
-    data
-      .match
-      .owner_post_visit_decision ===
-      "yes"
+  const secondDoubleOk = closingStarted(data.match)
 
   const myLegalComplete =
     isOwner
@@ -3413,13 +3400,13 @@ if (json.both_agreed) {
 
         <section className="closing-hero no-print">
           <span className="eyebrow">CIERRE DEL ALQUILER</span>
-          <h1>{secondDoubleOk ? "Los dos quieren avanzar." : "Coordiná el siguiente paso."}</h1>
-          <p>{secondDoubleOk
+          <h1>{data.match.direct_closing_started_at ? "Formalizá tu alquiler." : secondDoubleOk ? "Los dos quieren avanzar." : "Coordiná el siguiente paso."}</h1>
+          <p>{data.match.direct_closing_started_at ? "Completá las condiciones, elegí la garantía y firmá el contrato." : secondDoubleOk
             ? "La visita quedó confirmada por ambas partes."
             : "Después de la visita, confirmá si querés continuar con esta operación."}</p>
           {secondDoubleOk && (
             <nav className="closing-progress" aria-label="Progreso del cierre">
-              <span className="closing-progress-step complete">✓ Visita confirmada</span>
+              <span className="closing-progress-step complete">{data.match.direct_closing_started_at ? "✓ Cierre iniciado" : "✓ Visita confirmada"}</span>
               <span className={data.legal.completeness.all ? "closing-progress-step complete" : "closing-progress-step current"}>Condiciones</span>
               <span className={contractGenerated ? "closing-progress-step complete" : "closing-progress-step"}>Contrato</span>
               <span className={data.contract.status === "signed" ? "closing-progress-step complete" : "closing-progress-step"}>Firma</span>

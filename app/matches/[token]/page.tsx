@@ -1,5 +1,7 @@
 "use client"
 
+import { DIRECT_CONTACT_ENABLED } from "@/lib/direct-contact/flow"
+
 import {
   useEffect,
   useState,
@@ -225,6 +227,14 @@ function humanize(
 }
 
 export default function MatchesPage() {
+  if (DIRECT_CONTACT_ENABLED) return <DirectContactRedirect />
+  return <LegacyMatchesPage />
+}
+function DirectContactRedirect() {
+  useEffect(()=>{window.location.replace("/mi-verlo")},[])
+  return <p>Ingresá a Mi VERLO para ver tus coincidencias. <a href="/mi-verlo">Continuar</a></p>
+}
+function LegacyMatchesPage() {
   const params =
     useParams<{
       token: string

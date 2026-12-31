@@ -7,6 +7,7 @@ import {
   useState,
 } from "react"
 import VerloBrand from "@/components/VerloBrand"
+import { DIRECT_CONTACT_ENABLED } from "@/lib/direct-contact/flow"
 import IntakePushActions from "@/components/IntakePushActions"
 import { beginIntakePushPermission, finishIntakePushActivation } from "@/lib/push-intake-client"
 import ArgentinaLocationSelector from "@/components/ArgentinaLocationSelector"
@@ -843,6 +844,8 @@ export default function PropietariosPage() {
       ).trim()
 
     const payload = {
+      direct_contact_consent: formData.get("direct_contact_consent") === "on",
+      direct_push_requested: formData.get("push_opt_in") === "on",
       ...getOwnerAttribution(),
       full_name:
         fullName,
@@ -890,7 +893,7 @@ export default function PropietariosPage() {
         availabilityStatus,
 
       source:
-        "verlo_propietarios",
+        DIRECT_CONTACT_ENABLED ? "qa_e2e_direct_propietarios" : "verlo_propietarios",
 
       metadata: {
         page:
@@ -919,7 +922,7 @@ export default function PropietariosPage() {
       },
     }
 
-    const pushPermission = beginIntakePushPermission((event.nativeEvent as SubmitEvent).submitter)
+    const pushPermission = !DIRECT_CONTACT_ENABLED ? beginIntakePushPermission((event.nativeEvent as SubmitEvent).submitter) : null
 
     try {
       const res =
@@ -973,74 +976,82 @@ export default function PropietariosPage() {
         )
       }
 
-      setUploadProgress(
-        `Optimizando y subiendo 0 de ${ownerFiles.length}...`
-      )
-
-      const uploadedMedia =
-        await uploadOwnerFilesFast(
-          ownerFiles,
-          ownerLeadId,
-          (
-            completed,
-            total
-          ) => {
-            setUploadProgress(
-              `Subiendo ${completed} de ${total}...`
-            )
-          }
+      if (DIRECT_CONTACT_ENABLED) {
+        const fixture = await fetch("/api/qa/tradicionales/media", {
+          method: "POST", headers: {"Content-Type": "application/json"},
+          body: JSON.stringify({owner_lead_id: ownerLeadId}),
+        })
+        if (!fixture.ok) throw new Error("No se pudo preparar la foto ficticia de QA.")
+      } else {
+        setUploadProgress(
+          `Optimizando y subiendo 0 de ${ownerFiles.length}...`
         )
 
-      setUploadProgress(
-        "Guardando publicación..."
-      )
-
-      const mediaResponse =
-        await fetch(
-          "/api/owner-initial-media",
-          {
-            method:
-              "POST",
-
-            headers: {
-              "Content-Type":
-                "application/json",
-            },
-
-            body:
-              JSON.stringify({
-                owner_lead_id:
-                  ownerLeadId,
-
-                media:
-                  uploadedMedia,
-
-                dispatch_matches:
-                  false,
-              }),
-          }
-        )
-
-      const mediaData =
-        await mediaResponse
-          .json()
-          .catch(
-            () =>
-              null
+        const uploadedMedia =
+          await uploadOwnerFilesFast(
+            ownerFiles,
+            ownerLeadId,
+            (
+              completed,
+              total
+            ) => {
+              setUploadProgress(
+                `Subiendo ${completed} de ${total}...`
+              )
+            }
           )
 
-      if (
-        !mediaResponse.ok ||
-        !mediaData?.ok
-      ) {
-        throw new Error(
-          mediaData?.error ||
-            "La propiedad se creó pero no pudimos registrar sus fotos y videos."
+        setUploadProgress(
+          "Guardando publicación..."
         )
+
+        const mediaResponse =
+          await fetch(
+            "/api/owner-initial-media",
+            {
+              method:
+                "POST",
+
+              headers: {
+                "Content-Type":
+                  "application/json",
+              },
+
+              body:
+                JSON.stringify({
+                  owner_lead_id:
+                    ownerLeadId,
+
+                  media:
+                    uploadedMedia,
+
+                  dispatch_matches:
+                    false,
+                }),
+            }
+          )
+
+        const mediaData =
+          await mediaResponse
+            .json()
+            .catch(
+              () =>
+                null
+            )
+
+        if (
+          !mediaResponse.ok ||
+          !mediaData?.ok
+        ) {
+          throw new Error(
+            mediaData?.error ||
+              "La propiedad se creó pero no pudimos registrar sus fotos y videos."
+          )
+        }
       }
 
 
-      await finishIntakePushActivation(pushPermission, ownerLeadId, "owner")
+      if (pushPermission) await finishIntakePushActivation(pushPermission, ownerLeadId, "owner")
 
       window.location.href =
         `/success?role=owner&lead=${encodeURIComponent(
@@ -1068,6 +1079,7 @@ export default function PropietariosPage() {
 
   return (
     <main className="owners-root">
+      {DIRECT_CONTACT_ENABLED && <div style={{background:"#fff1c7",color:"#201600",padding:"12px 20px",fontWeight:700,textAlign:"center"}}>VERLO-QA · Solo datos ficticios (correo @example.com). Fotos de prueba, sin notificaciones ni cobros reales.</div>}
       <style>
         {styles}
       </style>
@@ -1454,6 +1466,7 @@ export default function PropietariosPage() {
             </div>
 
             <IntakePushActions
+                contactRole={"owner"}
               action="Ver si mi propiedad matchea"
               loading={status === "loading"}
               loadingLabel={uploadProgress || "Guardando..."}

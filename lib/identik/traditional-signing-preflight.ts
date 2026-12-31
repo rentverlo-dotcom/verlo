@@ -1,3 +1,4 @@
+import { DIRECT_CONTACT_ENABLED, type ClosingMatchRow, DIRECT_MATCH_SELECT, closingOpened, closingStarted } from "@/lib/direct-contact/flow"
 import type { SupabaseClient } from "@supabase/supabase-js"
 import { checkPowerMarketSigningApproval } from "@/lib/powermarket/signing-approval"
 
@@ -22,15 +23,13 @@ export async function checkTraditionalSigningReadiness(
     return { allowed: false, reason: "both_parties_not_agreed" }
 
   const matchResult = await db.from("lead_matches")
-    .select("id,tenant_lead_id,owner_lead_id,ready_to_connect_at,tenant_paid_at,tenant_post_visit_decision,owner_post_visit_decision")
+    .select<string, ClosingMatchRow>(`id,tenant_lead_id,owner_lead_id,ready_to_connect_at,tenant_paid_at,tenant_post_visit_decision,owner_post_visit_decision${DIRECT_MATCH_SELECT}`)
     .eq("id", contract.lead_match_id).maybeSingle()
   if (matchResult.error) return { allowed: false, reason: "match_lookup_failed" }
   const match = matchResult.data
   if (!match || match.tenant_lead_id !== contract.tenant_lead_id ||
       match.owner_lead_id !== contract.owner_lead_id ||
-      !match.ready_to_connect_at || !match.tenant_paid_at ||
-      match.tenant_post_visit_decision !== "yes" ||
-      match.owner_post_visit_decision !== "yes")
+      !closingOpened(match) || !match.tenant_paid_at || !closingStarted(match))
     return { allowed: false, reason: "match_not_eligible" }
 
   // The match timestamp alone is insufficient proof of a paid VERLO contract.
@@ -70,7 +69,15 @@ export async function checkTraditionalSigningReadiness(
   // document simply because its invited guarantor record is missing.
   const guaranteeLabel = String(contract.terms_json?.guarantee_type || "").normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "").toLowerCase()
-  const needsPersonalGuarantor = /garantia propietaria|garante|recibo de sueldo/.test(guaranteeLabel)
+  let directMode: string|null=null
+  if (DIRECT_CONTACT_ENABLED && match.direct_closing_started_at) {
+    const {data:selection,error}=await db.from("lead_contracts").select("direct_guarantee_mode").eq("id",contract.id).maybeSingle()
+    if (error || !selection) return {allowed:false,reason:"guarantee_lookup_unavailable"}
+    directMode=selection.direct_guarantee_mode
+  }
+  if (directMode === "powermarket" && guarantors?.length)
+    return {allowed:false,reason:"conflicting_guarantee"}
+  const needsPersonalGuarantor = directMode === "personal" || /garantia propietaria|garante|recibo de sueldo/.test(guaranteeLabel)
   if (needsPersonalGuarantor && guarantors?.length !== 1)
     return { allowed: false, reason: "guarantor_acceptance_pending" }
 

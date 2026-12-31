@@ -1,3 +1,5 @@
+import { readContractCaucion } from "@/lib/direct-contact/contract-caucion"
+import { type ClosingMatchRow, DIRECT_MATCH_SELECT, closingOpened, closingStarted } from "@/lib/direct-contact/flow"
 import {
   NextRequest,
   NextResponse,
@@ -535,8 +537,8 @@ export async function GET(
         .from(
           "lead_matches"
         )
-        .select(`
-          id,
+        .select<string, ClosingMatchRow>(`
+          id${DIRECT_MATCH_SELECT},
           score,
           status,
           tenant_lead_id,
@@ -576,8 +578,7 @@ export async function GET(
     }
 
     if (
-      !match
-        .ready_to_connect_at
+      !closingOpened(match)
     ) {
       return NextResponse.json(
         {
@@ -1683,11 +1684,7 @@ const reviewAssetsReady =
 
     // Both contract parties can see the status of a caucion application,
     // never the private applicant documents or underwriting details.
-    const {data:insuranceApplications,error:insuranceError}=await supabase
-      .from("caucion_applications").select("id,status,decision_expires_at")
-      .eq("tenant_lead_id",contract.tenant_lead_id)
-      .not("status","in","(draft,withdrawn,expired)")
-      .order("created_at",{ascending:false}).limit(2)
+    const {data:insuranceApplications,error:insuranceError}=await readContractCaucion(supabase,contract.id,contract.tenant_lead_id,"id,status,decision_expires_at",{exclude:["draft","withdrawn","expired"]})
     if(insuranceError) throw insuranceError
     const insurance = insuranceApplications?.length === 1 ? insuranceApplications[0] : null
     const caucionStatus = insurance
@@ -1809,6 +1806,7 @@ const reviewAssetsReady =
       },
 
       match: {
+        direct_closing_started_at: (match as {direct_closing_started_at?:string|null}).direct_closing_started_at || null,
         id:
           match.id,
 

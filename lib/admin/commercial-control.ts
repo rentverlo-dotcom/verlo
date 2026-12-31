@@ -1,3 +1,4 @@
+import { DIRECT_CONTACT_ENABLED } from "@/lib/direct-contact/flow"
 import { createClient } from "@supabase/supabase-js"
 import { reportWindow, summarizeCommercial, type Row } from "./commercial-funnel"
 
@@ -23,10 +24,11 @@ export async function getCommercialData(window: Window, metaRows: Row[], metaOk:
   }
   const period=(column:string)=>(q:any)=>q.gte(column,window.start).lt(column,window.end)
   const milestones=["created_at","owner_completed_at","ready_to_connect_at","tenant_post_visit_decided_at","owner_post_visit_decided_at"]
+  if(DIRECT_CONTACT_ENABLED)milestones.push("direct_tenant_viewed_at","direct_owner_viewed_at","direct_tenant_whatsapp_at","direct_owner_whatsapp_at","direct_closing_started_at")
   try{
     const [leads,matches,payments,legacyPolicies,accounting,quotes,applications,identities,signatures]=await Promise.all([
       read("lead_intake","id,role,meta_campaign_id",period("created_at")),
-      read("lead_matches","id,tenant_lead_id,owner_lead_id,created_at,owner_completed_at,ready_to_connect_at,tenant_post_visit_decided_at,owner_post_visit_decided_at",
+      read("lead_matches","id,tenant_lead_id,owner_lead_id,created_at,owner_completed_at,ready_to_connect_at,tenant_post_visit_decided_at,owner_post_visit_decided_at"+(DIRECT_CONTACT_ENABLED?",direct_tenant_viewed_at,direct_owner_viewed_at,direct_tenant_whatsapp_at,direct_owner_whatsapp_at,direct_closing_started_at":""),
         q=>q.or(milestones.map(c=>"and("+c+".gte."+window.start+","+c+".lt."+window.end+")").join(","))),
       read("lead_payments","id,lead_contract_id,lead_match_id,tenant_lead_id,provider_payment_id,status,currency,amount,approved_at",q=>period("approved_at")(q).eq("status","approved")),
       read("caucion_policies","id,application_id,lead_contract_id,payment_confirmed_at,issued_at",q=>q.or("payment_confirmed_at.lt."+window.end+",issued_at.lt."+window.end)),

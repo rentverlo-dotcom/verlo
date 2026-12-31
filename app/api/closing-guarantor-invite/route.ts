@@ -1,3 +1,4 @@
+import { readContractCaucion } from "@/lib/direct-contact/contract-caucion"
 import { createHash, randomBytes } from "node:crypto"
 import { NextRequest, NextResponse } from "next/server"
 import { createClient } from "@supabase/supabase-js"
@@ -9,7 +10,7 @@ const reply=(v:object,s=200)=>NextResponse.json(v,{status:s,headers:{"Cache-Cont
 const QA_URL="https://anptswspguyotnasoacq.supabase.co"
 function allowed(){
  const qa=process.env.VERCEL_ENV==="preview" &&
-  process.env.VERCEL_GIT_COMMIT_REF==="feature/signatura-qa-integration" &&
+  (process.env.VERCEL_GIT_COMMIT_REF==="feature/signatura-qa-integration" || (process.env.VERCEL_GIT_COMMIT_REF==="qa/verlo-e2e" && process.env.NEXT_PUBLIC_VERLO_DIRECT_CONTACT==="true")) &&
   process.env.NEXT_PUBLIC_SUPABASE_URL===QA_URL
  const prod=process.env.VERCEL_ENV==="production" &&
   process.env.VERLO_GUARANTOR_INVITES_LIVE==="true" &&
@@ -35,9 +36,7 @@ async function getTenantContract(token:string){
   .select("id,tenant_lead_id,owner_lead_id,status,tenant_agreed_at,owner_agreed_at")
   .eq("id",access.contract_id).maybeSingle()
  if(error||!contract||contract.tenant_lead_id!==access.lead_id)return null
- const {data:insurance,error:insuranceError}=await db.from("caucion_applications")
-   .select("id,status").eq("tenant_lead_id",contract.tenant_lead_id)
-   .not("status","in","(draft,withdrawn,expired)").limit(2)
+ const {data:insurance,error:insuranceError}=await readContractCaucion(db,contract.id,contract.tenant_lead_id,"id,status",{exclude:["draft","withdrawn","expired"]})
  if(insuranceError||(insurance||[]).length>1)return null
  const hasCaucion=Boolean(insurance?.length)
  const {data:tenant}=await db.from("lead_intake").select("email").eq("id",access.lead_id).maybeSingle()

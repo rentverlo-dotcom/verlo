@@ -189,12 +189,35 @@ export async function middleware(request: NextRequest) {
     return NextResponse.redirect(new URL('/propietarios', request.url), 307)
   }
 
+  // Direct-contact rehearsal: only the isolated QA preview and its existing
+  // authenticated/token-protected contract routes. No payment or mail gateway.
+  if (verified && process.env.VERCEL_ENV === 'preview' &&
+      process.env.NEXT_PUBLIC_VERLO_DIRECT_CONTACT === 'true') {
+    if (request.method === 'GET' && path === '/') {
+      return NextResponse.redirect(new URL('/permanentes' + request.nextUrl.search, request.url), 307)
+    }
+    const directQa: Record<string, string[]> = {
+      '/api/direct-contact': ['POST'],
+      '/api/closing-view': ['GET'],
+      '/api/closing-guidance': ['GET', 'POST'],
+      '/api/closing-economic-draft': ['POST'],
+      '/api/closing-legal-data': ['POST'],
+      '/api/closing-generate': ['POST'],
+      '/api/closing-agree': ['POST'],
+      '/api/closing-reopen-guarantee': ['POST'],
+      '/api/closing-final-status': ['POST'],
+      '/api/closing-guarantor-invite': ['GET', 'POST'],
+    }
+    if (directQa[path]?.includes(request.method)) return NextResponse.next()
+  }
+
   if (path === '/api/qa/status') {
     return NextResponse.json({
       ok: verified,
       branch: process.env.VERCEL_GIT_COMMIT_REF === 'qa/verlo-e2e',
       database: process.env.NEXT_PUBLIC_SUPABASE_URL === QA_URL,
       commit: process.env.VERCEL_GIT_COMMIT_SHA || null,
+      directContact: verified && process.env.NEXT_PUBLIC_VERLO_DIRECT_CONTACT === 'true',
     }, { status: verified ? 200 : 503 })
   }
 

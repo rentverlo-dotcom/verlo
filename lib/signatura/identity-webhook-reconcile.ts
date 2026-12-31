@@ -1,3 +1,4 @@
+import { DIRECT_CONTACT_ENABLED } from "@/lib/direct-contact/flow"
 import { createClient } from "@supabase/supabase-js"
 import { getSignaturaDocument } from "@/lib/signatura/client"
 import { signaturaEnvironment } from "@/lib/signatura/availability"
@@ -51,10 +52,11 @@ export async function reconcileSignaturaIdentityWebhook(documentId: string): Pro
   if (leadsError) throw leadsError
   const ids = (tenantLeads||[]).map(l=>l.id)
   if (!ids.length) return
-  const { data: matches, error: matchError } = await db.from("lead_matches")
+  const matchQuery = db.from("lead_matches")
     .select("id,tenant_lead_id,owner_lead_id,tenant_verified_at")
-    .in("tenant_lead_id",ids).not("tenant_interest_at","is",null)
+    .in("tenant_lead_id",ids)
     .in("status",["new","reviewed","contacted"])
+  const {data:matches,error:matchError}=await (DIRECT_CONTACT_ENABLED ? matchQuery : matchQuery.not("tenant_interest_at","is",null))
   if (matchError) throw matchError
   for (const match of matches||[]) {
     if (!match.tenant_verified_at) {
@@ -64,13 +66,14 @@ export async function reconcileSignaturaIdentityWebhook(documentId: string): Pro
         .is("tenant_verified_at",null)
       if (error) throw error
     }
+    if (DIRECT_CONTACT_ENABLED && process.env.VERLO_DIRECT_CONTACT_QA_NOTIFY !== "true") continue
     try {
       await notifyLeadOnce({
         eventKey:"signatura_tenant_verified:owner:"+match.id,
         eventType:"tenant_verification_submitted",
         leadId:match.owner_lead_id,entityType:"match",entityId:match.id,
         title:"VERLO · Candidato validado",
-        body:"Un inquilino validó su identidad con Signatura. Entrá a Mi VERLO para revisar su interés.",
+        body:DIRECT_CONTACT_ENABLED ? "Un inquilino compatible validó su identidad. Entrá a Mi VERLO para ver el estado del contacto por WhatsApp." : "Un inquilino validó su identidad con Signatura. Entrá a Mi VERLO para revisar su interés.",
         url:"https://verlo.lat/mi-verlo",
       })
     } catch (error) {

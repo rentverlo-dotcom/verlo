@@ -8,6 +8,7 @@ import {
   useState,
 } from "react"
 import VerloBrand from "@/components/VerloBrand"
+import { DIRECT_CONTACT_ENABLED } from "@/lib/direct-contact/flow"
 import IntakePushActions from "@/components/IntakePushActions"
 import { beginIntakePushPermission, finishIntakePushActivation } from "@/lib/push-intake-client"
 import ArgentinaLocationSelector from "@/components/ArgentinaLocationSelector"
@@ -2552,6 +2553,8 @@ export default function PageDePrueba() {
           : renewalNeighborhood
 
     const payload = {
+      direct_contact_consent: formData.get("direct_contact_consent") === "on",
+      direct_push_requested: formData.get("push_opt_in") === "on",
       full_name:
         String(
           formData.get(
@@ -2730,7 +2733,7 @@ export default function PageDePrueba() {
         getMetaFbc(),
 
       source:
-        "verlo_home",
+        DIRECT_CONTACT_ENABLED ? "qa_e2e_direct_permanentes" : "verlo_home",
 
       neighborhood_labels:
         path === "tenant"
@@ -2797,7 +2800,7 @@ export default function PageDePrueba() {
       },
     }
 
-    const pushPermission = beginIntakePushPermission((e.nativeEvent as SubmitEvent).submitter)
+    const pushPermission = !DIRECT_CONTACT_ENABLED ? beginIntakePushPermission((e.nativeEvent as SubmitEvent).submitter) : null
 
     try {
       const res =
@@ -2858,70 +2861,78 @@ export default function PageDePrueba() {
         const ownerLeadId =
           leadId
 
-        setOwnerUploadProgress(
-          `Optimizando y subiendo 0 de ${ownerFiles.length}...`
-        )
-
-        const uploadedMedia =
-          await uploadOwnerFilesFast(
-            ownerFiles,
-            ownerLeadId,
-            (
-              completed,
-              total
-            ) => {
-              setOwnerUploadProgress(
-                `Subiendo ${completed} de ${total}...`
-              )
-            }
+        if (DIRECT_CONTACT_ENABLED) {
+          const fixture = await fetch("/api/qa/tradicionales/media", {
+            method: "POST", headers: {"Content-Type": "application/json"},
+            body: JSON.stringify({owner_lead_id: ownerLeadId}),
+          })
+          if (!fixture.ok) throw new Error("No se pudo preparar la foto ficticia de QA.")
+        } else {
+          setOwnerUploadProgress(
+            `Optimizando y subiendo 0 de ${ownerFiles.length}...`
           )
 
-        setOwnerUploadProgress(
-          "Guardando publicación..."
-        )
-
-        const mediaResponse =
-          await fetch(
-            "/api/owner-initial-media",
-            {
-              method:
-                "POST",
-
-              headers: {
-                "Content-Type":
-                  "application/json",
-              },
-
-              body:
-                JSON.stringify({
-                  owner_lead_id:
-                    ownerLeadId,
-
-                  media:
-                    uploadedMedia,
-
-                  dispatch_matches:
-                    false,
-                }),
-            }
-          )
-
-        const mediaData =
-          await mediaResponse
-            .json()
-            .catch(
-              () =>
-                null
+          const uploadedMedia =
+            await uploadOwnerFilesFast(
+              ownerFiles,
+              ownerLeadId,
+              (
+                completed,
+                total
+              ) => {
+                setOwnerUploadProgress(
+                  `Subiendo ${completed} de ${total}...`
+                )
+              }
             )
 
-        if (
-          !mediaResponse.ok ||
-          !mediaData?.ok
-        ) {
-          throw new Error(
-            mediaData?.error ||
-              "La propiedad se creó pero no pudimos registrar sus fotos y videos."
+          setOwnerUploadProgress(
+            "Guardando publicación..."
           )
+
+          const mediaResponse =
+            await fetch(
+              "/api/owner-initial-media",
+              {
+                method:
+                  "POST",
+
+                headers: {
+                  "Content-Type":
+                    "application/json",
+                },
+
+                body:
+                  JSON.stringify({
+                    owner_lead_id:
+                      ownerLeadId,
+
+                    media:
+                      uploadedMedia,
+
+                    dispatch_matches:
+                      false,
+                  }),
+              }
+            )
+
+          const mediaData =
+            await mediaResponse
+              .json()
+              .catch(
+                () =>
+                  null
+              )
+
+          if (
+            !mediaResponse.ok ||
+            !mediaData?.ok
+          ) {
+            throw new Error(
+              mediaData?.error ||
+                "La propiedad se creó pero no pudimos registrar sus fotos y videos."
+            )
+          }
         }
 
         setOwnerUploadProgress("")
@@ -2990,7 +3001,7 @@ export default function PageDePrueba() {
         }
       )
 
-      await finishIntakePushActivation(pushPermission, leadId, payload.role)
+      if (pushPermission) await finishIntakePushActivation(pushPermission, leadId, payload.role)
 
       form.reset()
 
@@ -3061,6 +3072,7 @@ export default function PageDePrueba() {
 
   return (
     <main className="test-root">
+      {DIRECT_CONTACT_ENABLED && <div style={{background:"#fff1c7",color:"#201600",padding:"12px 20px",fontWeight:700,textAlign:"center"}}>VERLO-QA · Solo datos ficticios (correo @example.com). Fotos de prueba, sin notificaciones ni cobros reales.</div>}
       <style>
         {styles}
       </style>
@@ -4653,6 +4665,7 @@ export default function PageDePrueba() {
               )}
 
               <IntakePushActions
+                contactRole={path === "owner" ? "owner" : path === "tenant" ? "tenant" : undefined}
                 action={path === "owner" ? "Publicar mi propiedad" : path === "renewal" ? "Solicitar renovación" : "Cargar mi búsqueda"}
                 loading={loading}
                 loadingLabel={submitLabel}

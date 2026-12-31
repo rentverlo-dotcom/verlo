@@ -1,3 +1,4 @@
+import { DIRECT_CONTACT_ENABLED } from "@/lib/direct-contact/flow"
 import { NextRequest, NextResponse } from "next/server"
 import type { SupabaseClient } from "@supabase/supabase-js"
 import { requireSignaturaTenant, getSignaturaBearer } from "@/lib/signatura/tenant-auth"
@@ -21,10 +22,11 @@ async function presentVerifiedTenant(db: SupabaseClient, email: string, verified
   if (leadError) throw leadError
   const ids = (leads || []).map((lead) => lead.id as string)
   if (!ids.length) return
-  const { data: matches, error: matchesError } = await db.from("lead_matches")
+  const matchQuery = db.from("lead_matches")
     .select("id,tenant_lead_id,owner_lead_id,tenant_verified_at")
-    .in("tenant_lead_id", ids).not("tenant_interest_at", "is", null)
+    .in("tenant_lead_id", ids)
     .in("status", ["new", "reviewed", "contacted"])
+  const {data:matches,error:matchesError}=await (DIRECT_CONTACT_ENABLED ? matchQuery : matchQuery.not("tenant_interest_at","is",null))
   if (matchesError) throw matchesError
   for (const match of matches || []) {
     if (!match.tenant_verified_at) {
@@ -34,6 +36,7 @@ async function presentVerifiedTenant(db: SupabaseClient, email: string, verified
         .is("tenant_verified_at", null)
       if (updateError) throw updateError
     }
+    if (DIRECT_CONTACT_ENABLED && process.env.VERLO_DIRECT_CONTACT_QA_NOTIFY !== "true") continue
     try {
       await notifyLeadOnce({
         eventKey: "signatura_tenant_verified:owner:" + match.id,
@@ -41,7 +44,7 @@ async function presentVerifiedTenant(db: SupabaseClient, email: string, verified
         leadId: match.owner_lead_id,
         entityType: "match", entityId: match.id,
         title: "VERLO · Tenés un candidato validado",
-        body: "Un inquilino manifestó interés y validó su identidad con Signatura. Entrá a Mi VERLO para responder.",
+        body: DIRECT_CONTACT_ENABLED ? "Un inquilino compatible validó su identidad. Entrá a Mi VERLO para ver el estado del contacto por WhatsApp." : "Un inquilino manifestó interés y validó su identidad con Signatura. Entrá a Mi VERLO para responder.",
         url: "https://verlo.lat/mi-verlo",
       })
     } catch (error) {
