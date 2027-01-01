@@ -163,7 +163,7 @@ test("tenant's review contract action has a visible document target before other
   expect(page).toContain('void load(false).then(')
 })
 
-test("all caucion applicants bypass personal guarantor and follow PowerMarket steps", () => {
+test("all caucion applicants bypass personal guarantor and follow caucion approval steps", () => {
   const caucion = {status:"prequalified"}
   const ownerPending=resolveClosingGuidance({...base,caucion})
   expect(ownerPending.action).toBe("Completar condiciones")
@@ -178,7 +178,7 @@ test("all caucion applicants bypass personal guarantor and follow PowerMarket st
   const ready=resolveClosingGuidance({...base,caucion,
     ownerLegalComplete:true,ownerEconomicComplete:true,tenantLegalComplete:true})
   expect(ready.action).toBe("Generar contrato")
-  expect(ready.message).toContain("PowerMarket")
+  expect(ready.message).toContain("VERLO")
 
   const tenant=resolveClosingGuidance({...base,role:"tenant",caucion,
     ownerLegalComplete:true,ownerEconomicComplete:true,tenantLegalComplete:false})
@@ -188,7 +188,7 @@ test("all caucion applicants bypass personal guarantor and follow PowerMarket st
   const tenantReady=resolveClosingGuidance({...base,role:"tenant",caucion,
     ownerLegalComplete:true,ownerEconomicComplete:true,tenantLegalComplete:true})
   expect(tenantReady.action).toBeNull()
-  expect(tenantReady.message).toContain("PowerMarket")
+  expect(tenantReady.message).toContain("VERLO")
 })
 
 test("non-prequalified caucion never unlocks contract, generated contract keeps its stage", () => {
@@ -243,7 +243,7 @@ test("caucion contract acceptance and partner approval are independent in every 
             }
           } else {
             expect(state.action).toBe(approvedByPartner ? "Revisar contrato" : null)
-            expect(state.message).toContain(approvedByPartner ? "aprobada" : "PowerMarket")
+            expect(state.message).toContain(approvedByPartner ? "aprobada" : "caución VERLO")
           }
         }
       }

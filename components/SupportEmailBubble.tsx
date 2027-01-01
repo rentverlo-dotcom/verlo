@@ -1,6 +1,10 @@
 "use client"
 import {useState, type FormEvent} from "react"
+import {usePathname} from "next/navigation"
+import {DIRECT_CONTACT_ENABLED} from "@/lib/direct-contact/flow"
 export default function SupportEmailBubble(){
+ const pathname=usePathname()
+ const inFlow=DIRECT_CONTACT_ENABLED&&(pathname==="/mi-verlo"||pathname==="/demo"||pathname.startsWith("/cierre/"))
  const [open,setOpen]=useState(false)
  const [name,setName]=useState("")
  const [email,setEmail]=useState("")
@@ -20,7 +24,7 @@ export default function SupportEmailBubble(){
   finally{setBusy(false)}
  }
  const field:React.CSSProperties={width:"100%",boxSizing:"border-box",padding:10,border:"1px solid #c9c1c3",borderRadius:8,background:"#fff",color:"#050002"}
- return <>
+ return <div style={inFlow?{display:"flex",justifyContent:"center",padding:"16px 20px 28px",background:"#f5f1ee"}:undefined}>
   {open&&<section role="dialog" aria-label="Soporte VERLO" style={{position:"fixed",right:16,bottom:84,zIndex:1001,width:"min(360px,calc(100vw - 32px))",maxHeight:"calc(100dvh - 110px)",overflowY:"auto",boxSizing:"border-box",padding:20,background:"#fff",color:"#050002",borderRadius:16,boxShadow:"0 12px 45px #0004"}}>
    <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:12}}><strong>Soporte VERLO</strong><button aria-label="Cerrar" onClick={()=>setOpen(false)} type="button" style={{border:0,background:"transparent",fontSize:24,cursor:"pointer"}}>×</button></div>
    {sent?<p role="status">{notice}</p>:<form onSubmit={submit} style={{display:"grid",gap:12}}>
@@ -32,6 +36,6 @@ export default function SupportEmailBubble(){
     <button disabled={busy} type="submit" style={{background:"#050002",color:"white",padding:12,borderRadius:99,border:0,cursor:"pointer"}}>{busy?"Enviando...":"Enviar consulta"}</button>
    </form>}
   </section>}
-  <button type="button" aria-expanded={open} onClick={()=>{setOpen(!open);setNotice("");if(!open)setSent(false)}} style={{position:"fixed",right:20,bottom:22,zIndex:1002,padding:"15px 19px",border:0,borderRadius:999,background:"#050002",color:"#fff",fontWeight:850,cursor:"pointer",boxShadow:"0 10px 30px #0003"}}>✉ ¿Necesitás ayuda?</button>
- </>
+  <button type="button" aria-expanded={open} onClick={()=>{setOpen(!open);setNotice("");if(!open)setSent(false)}} style={{position:inFlow?"static":"fixed",right:20,bottom:22,zIndex:1002,padding:"15px 19px",border:0,borderRadius:999,background:"#050002",color:"#fff",fontWeight:850,cursor:"pointer",boxShadow:"0 10px 30px #0003"}}>✉ ¿Necesitás ayuda?</button>
+ </div>
 }

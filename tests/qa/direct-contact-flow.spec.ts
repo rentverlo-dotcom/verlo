@@ -84,7 +84,12 @@ test.describe('direct flow isolation',()=>{
   expect(actions).not.toContain('Pedir cotización de seguros')
   expect(api).not.toContain('insurance_lead')
   expect(api).not.toContain('"help","insurance"')
-  expect(actions).toContain('Seguro de caución VERLO')
+  const closure=readFileSync('components/DirectClosingStart.tsx','utf8')
+  expect(actions).not.toContain('Seguro de caución VERLO')
+  expect(actions).not.toContain('Actualizar estado')
+  expect(actions).toContain('/cierre/iniciar?match=')
+  expect(closure).toContain('Seguro de caución VERLO')
+  expect(closure).toContain('agreed_to_start:true')
  })
 
 })

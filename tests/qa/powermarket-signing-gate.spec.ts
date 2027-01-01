@@ -16,6 +16,7 @@ const event: Row = {id:"event-A",application_id:"application-A",
 const params = {contractId:"contract-A",tenantLeadId:"tenant-A",contractContent:content}
 const check = (applications: Row[], reviews: Row[] = [], events: Row[] = [], fail?: string) =>
  checkPowerMarketSigningApproval(mockSigningDb({
+  lead_contracts:[{id:params.contractId,tenant_lead_id:params.tenantLeadId,direct_guarantee_mode:null,direct_caucion_application_id:null}],
   caucion_applications:applications,caucion_contract_reviews:reviews,caucion_events:events,
  },fail),params)
 

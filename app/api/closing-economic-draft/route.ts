@@ -134,7 +134,7 @@ export async function POST(request: NextRequest) {
                 entityType: "contract", entityId: contract.id,
                 title: "VERLO · El propietario completó sus condiciones",
                 body: hasCaucion
-                  ? "El propietario completó las condiciones. Tu garantía se gestiona con PowerMarket; entrá a Mi VERLO para completar tus datos legales y seguir la preparación del contrato. No necesitás invitar un garante."
+                  ? "El propietario completó las condiciones. Tu garantía es caución VERLO; entrá a Mi VERLO para completar tus datos legales y seguir la preparación del contrato. No necesitás invitar un garante."
                   : "Tu alquiler está avanzando. Invitá a tu garante desde Mi VERLO para continuar.",
                 url: "/mi-verlo",
               })

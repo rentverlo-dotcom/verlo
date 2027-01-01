@@ -39,8 +39,8 @@ export async function checkPowerMarketCaucionEligibility(
 
 /**
  * Stage 2 - BEFORE creating or exposing a signature, require PowerMarket's
- * actual, recorded payment confirmation for THIS tenant's THIS contract.
- * Prequalification alone must NEVER unlock a signature.
+ * authenticated approval of the exact contract version for THIS tenant.
+ * Prequalification alone must NEVER unlock a signature. Partner payment is tracked separately.
  * A contract without any caucion keeps its ordinary signing requirements.
  */
 export async function checkPowerMarketSigningApproval(

@@ -211,8 +211,8 @@ export default function DemoPage() {
             </>}
             {step === 5 && DIRECT_CONTACT_ENABLED && <>
               <p>Martina validó su identidad. Ambos autorizaron compartir sus números.</p>
-              <div className="demo-panel"><Verified/><div className="ready-box"><strong>Contacto habilitado</strong><span>Conversen y coordinen la visita por WhatsApp.</span></div><button type="button" className="accept-button" onClick={()=>setDemoContact(true)}>Contactar por WhatsApp</button>{demoContact && <p role="status">En el VERLO real se abre WhatsApp. Esta demo no comparte números ni envía mensajes.</p>}<button type="button" className="mv-action" onClick={()=>go(6)}>Ya conversamos · Formalizar alquiler</button></div>
-              <Notice title="Sin doble OK comercial" text="Cuando acuerden el alquiler, cualquiera de las partes puede iniciar la formalización. Ambos deberán aceptar y firmar el contrato."/>
+              <div className="demo-panel"><Verified/><div className="ready-box"><strong>Contacto habilitado</strong><span>Conversen y coordinen la visita por WhatsApp.</span></div><button type="button" className="accept-button" onClick={()=>setDemoContact(true)}>Contactar por WhatsApp</button>{demoContact && <p role="status">Así podés coordinar la visita por WhatsApp.</p>}<button type="button" className="mv-action" onClick={()=>go(6)}>Formalizar alquiler</button></div>
+              <Notice title="Contacto directo" text="Cuando acuerden el alquiler, cualquiera de las partes puede iniciar la formalización. Ambos deberán aceptar y firmar el contrato."/>
             </>}
             {step === 5 && !DIRECT_CONTACT_ENABLED && <>
               <p>Martina quiere avanzar y vos diste OK. Ahora pueden ponerse en contacto y coordinar la visita.</p>
@@ -241,7 +241,7 @@ export default function DemoPage() {
                 {guarantee === "personal" ? <div className="demo-rows"><Row label="Documentación del garante" value="Para revisión"/><Row label="Tu aprobación" value="Requerida" state="pending"/></div> :
                 <div className="demo-rows"><Row label="Caución VERLO" value="Evaluación de la solicitud"/><Row label="Aprobación y pago" value="Pendientes" state="pending"/></div>}
               </div>
-              <Notice title="Los requisitos deben estar resueltos." text="El ejemplo muestra las dos modalidades posibles. VERLO no emite una garantía ni habilita la firma antes de los controles correspondientes."/>
+              <Notice title="Los requisitos deben estar resueltos." text="La garantía debe estar resuelta antes de firmar el contrato."/>
               <button type="button" className="mv-action" onClick={()=>go(7)}>Ver cómo se completa el cierre</button>
             </>}
             {step === 7 && <>

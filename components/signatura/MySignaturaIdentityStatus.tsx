@@ -21,7 +21,7 @@ function validatedSignaturaUrl(value: unknown): string {
   return url.toString()
 }
 
-export default function MySignaturaIdentityStatus({matchId,statusOnly=false}:{matchId?:string;statusOnly?:boolean}={}) {
+export default function MySignaturaIdentityStatus({matchId,statusOnly=false,onVerified}:{matchId?:string;statusOnly?:boolean;onVerified?:()=>void}={}) {
   const [status, setStatus] = useState<Status | null>(null)
   const [opening, setOpening] = useState(false)
   const [openError, setOpenError] = useState<string | null>(null)
@@ -75,6 +75,16 @@ export default function MySignaturaIdentityStatus({matchId,statusOnly=false}:{ma
   }, [])
 
   useEffect(() => { void checkVerification() }, [checkVerification])
+  const verifiedCallback = useRef(onVerified)
+  verifiedCallback.current = onVerified
+  useEffect(() => { if (status === "verified") verifiedCallback.current?.() }, [status])
+  useEffect(() => {
+    if (!matchId || status !== "pending") return
+    const onReturn = () => { if (document.visibilityState === "visible") void checkVerification() }
+    window.addEventListener("focus",onReturn)
+    document.addEventListener("visibilitychange",onReturn)
+    return () => { window.removeEventListener("focus",onReturn); document.removeEventListener("visibilitychange",onReturn) }
+  }, [matchId,status,checkVerification])
 
   function openSigningSession(value: unknown) {
     // Signatura hosts this protected session on its own origin.
@@ -155,7 +165,7 @@ export default function MySignaturaIdentityStatus({matchId,statusOnly=false}:{ma
     }
   }
 
-  if (!status) return matchId ? <div><p style={{fontSize:13}}>Consultando tu identidad… Si no aparece la validación, actualizá el estado.</p><button type="button" className="mv-action" onClick={()=>void checkVerification()}>Reintentar consulta</button></div> : null
+  if (!status) return matchId ? <div><p style={{fontSize:13}}>Consultando tu identidad…</p></div> : null
   if (statusOnly && status === "not_started") return null
   const verified = status === "verified"
 
@@ -178,14 +188,16 @@ export default function MySignaturaIdentityStatus({matchId,statusOnly=false}:{ma
       </p>
       {status === "not_started" && !statusOnly && (
         <button type="button" onClick={beginIdentityDeclaration} disabled={opening}
-          style={{ marginTop: 10, padding: "10px 14px", borderRadius: 9,
+          className={matchId ? "mv-action" : undefined}
+          style={matchId ? {marginTop:10} : { marginTop: 10, padding: "10px 14px", borderRadius: 9,
             border: "none", background: "#1d4ed8", color: "#fff" }}>
           {opening ? "Preparando validación..." : matchId ? "Validar identidad y continuar" : "Validar mi identidad"}
         </button>
       )}
       {status === "pending" && (
         <button type="button" onClick={openOwnInvitation} disabled={opening}
-          style={{ marginTop: 10, padding: "10px 14px", borderRadius: 9,
+          className={matchId ? "mv-action" : undefined}
+          style={matchId ? {marginTop:10} : { marginTop: 10, padding: "10px 14px", borderRadius: 9,
             border: "none", background: "#1d4ed8", color: "#fff",
             cursor: opening ? "wait" : "pointer" }}>
           {opening ? "Abriendo validación..." : "Retomar validación"}

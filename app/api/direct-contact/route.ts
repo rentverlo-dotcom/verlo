@@ -16,7 +16,7 @@ export async function POST(request: NextRequest) {
   const secret = process.env.SUPABASE_SERVICE_ROLE_KEY
   // Release guard: the first implementation is permitted only on VERLO-QA.
   if (url !== "https://anptswspguyotnasoacq.supabase.co" || !anon || !secret)
-    return reply({ok:false,error:"Flujo de prueba no habilitado."},503)
+    return reply({ok:false,error:"Servicio no disponible. Intentá más tarde."},503)
   try {
     const token = request.headers.get("authorization")?.match(/^Bearer (.+)$/i)?.[1]
     if (!token) return reply({ok:false,error:"Ingresá a Mi VERLO."},401)

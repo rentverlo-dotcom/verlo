@@ -1,0 +1,21 @@
+.root{min-height:calc(100dvh - 80px);background:linear-gradient(145deg,#f9eeef,#f5f1ee 72%);color:#050002;padding:0 20px 48px}
+.header{position:static;background:transparent;box-shadow:none;border:0;color:#050002;display:flex;gap:12px;justify-content:space-between;align-items:center;max-width:1040px;margin:auto;padding:24px 0;flex-wrap:wrap}
+.back{color:#050002;font-size:13px;font-weight:800;text-decoration:underline}
+.panel{max-width:540px;margin:36px auto 0;padding:32px;background:#fff;border-radius:24px;border:1px solid #e6d8dc;box-shadow:0 12px 40px #0500020a;box-sizing:border-box}
+.panel h1{font-size:clamp(30px,6vw,44px);font-weight:950;letter-spacing:-.055em;line-height:1.05;margin:0 0 14px}
+.panel p{margin:0 0 20px;font-size:15px;line-height:1.5;color:#51464a}
+.form{display:grid;gap:20px}
+.options{border:0;margin:0;padding:0;min-width:0;display:grid;gap:12px}
+.options legend{font-size:14px;font-weight:800;margin-bottom:12px}
+.option{display:flex;gap:12px;align-items:flex-start;border:1px solid #d9cdd0;border-radius:16px;padding:16px;cursor:pointer}
+.option:has(input:checked){border:2px solid #050002;background:#fdf1f2;padding:15px}
+.option input,.confirm input{accent-color:#050002;flex-shrink:0;margin-top:3px;width:18px;height:18px}
+.option strong,.option small{display:block}
+.option small{font-size:13px;margin-top:5px;color:#51464a;line-height:1.4}
+.confirm{display:flex;gap:10px;align-items:flex-start;font-size:14px;line-height:1.5}
+.cta{width:100%;min-height:54px;padding:12px 20px;background:#F2A8A9;color:#050002;border:2px solid #050002;border-radius:18px;box-shadow:0 6px 0 #050002;font:inherit;font-size:15px;font-weight:900;cursor:pointer}
+.cta:disabled{opacity:.5;box-shadow:none;cursor:not-allowed}
+.cta:active:not(:disabled){transform:translateY(4px);box-shadow:0 2px 0 #050002}
+.panel .note{font-size:13px;margin:0}
+.panel .error{font-size:13px;color:#a21c34;margin:16px 0 0}
+@media(max-width:540px){.root{padding:0 16px 36px}.panel{padding:22px;margin-top:12px}.header{padding:20px 0}}

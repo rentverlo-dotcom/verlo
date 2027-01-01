@@ -114,8 +114,8 @@ export default function ClosingNextStep({
       </div>
       <div className="verlo-caucion-item"><span aria-hidden="true">{progress.tenantAccepted?"✓":"○"}</span><span><b>Inquilino</b> · {progress.tenantAccepted?"Aceptación registrada":"Debe revisar y aceptar el contrato"}</span></div>
       <div className="verlo-caucion-item"><span aria-hidden="true">{progress.ownerAccepted?"✓":"○"}</span><span><b>Propietario</b> · {progress.ownerAccepted?"Aceptación registrada":"Debe revisar y aceptar el contrato"}</span></div>
-      <div className="verlo-caucion-item"><span aria-hidden="true">{progress.partnerApproved?"✓":"◷"}</span><span><b>Caución VERLO</b> · {progress.partnerApproved?"Operación aprobada":"PowerMarket está gestionando la aprobación"}</span></div>
-      <small>Primero debe aprobar PowerMarket. Después, el inquilino realiza el pago bonificado y ambas partes aceptan el contrato. Las aceptaciones pueden ocurrir en cualquier orden. La firma electrónica requiere todos los controles completos.</small>
+      <div className="verlo-caucion-item"><span aria-hidden="true">{progress.partnerApproved?"✓":"◷"}</span><span><b>Caución VERLO</b> · {progress.partnerApproved?"Operación aprobada":"Aprobación en trámite"}</span></div>
+      <small>Una vez aprobada la caución, ambas partes revisan y aceptan el contrato. El inquilino abona el importe bonificado y se habilitan las firmas cuando estén completos los requisitos.</small>
     </section>}
     <section className="verlo-next-step no-print" aria-label="Tu próxima acción">
       <div className="verlo-next-step-icon" aria-hidden="true">✓</div>

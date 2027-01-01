@@ -55,12 +55,12 @@ export function resolveClosingGuidance(s: ClosingGuidanceInput): ClosingGuidance
     if (!approved && !(s.viewerAgreed && s.otherAgreed)) return stage(
       "closing:caucion:waiting_partner",
       "Esperando aprobación de caución",
-      "PowerMarket está revisando la operación. VERLO todavía no permite pagar ni aceptar el contrato. Una vez aprobada, tendrás una bonificación del 50 % en la gestión del contrato. Te avisaremos por email y notificaciones y también podés consultar Mi VERLO.",
+      "Estamos gestionando la aprobación de la caución VERLO. Al aprobarse podrás revisar y aceptar el contrato, con una bonificación del 50 % en la gestión del contrato. Te avisaremos por email y notificaciones y también podés consultar Mi VERLO.",
       "none", null, false)
     if (s.viewerAgreed && s.otherAgreed && !approved)
       return stage("closing:caucion:accepted_waiting_partner",
         "Contrato aceptado. Esperando aprobación de caución",
-        "Estas aceptaciones anteriores quedaron registradas, pero no habilitan el pago ni la firma: primero debe aprobar PowerMarket. VERLO te avisará cuando puedas continuar.",
+        "Estas aceptaciones anteriores quedaron registradas, pero no habilitan el pago ni la firma: primero necesitamos la aprobación de la caución VERLO. VERLO te avisará cuando puedas continuar.",
         "none", null, false)
     if (s.viewerAgreed && s.otherAgreed && approved)
       return stage("closing:caucion:accepted_partner_approved",
@@ -77,7 +77,7 @@ export function resolveClosingGuidance(s: ClosingGuidanceInput): ClosingGuidance
     if (!s.viewerAgreed)
       return stage("closing:caucion:contract_ready",
         "Caución aprobada. Revisá tu contrato",
-        "La caución fue aprobada por PowerMarket. Ahora podés continuar con el pago bonificado y revisar la aceptación del contrato. La aceptación no es una firma electrónica.",
+        "La caución VERLO fue aprobada. Ahora podés continuar con el pago bonificado y revisar la aceptación del contrato. La aceptación no es una firma electrónica.",
         s.role, "Revisar contrato", false)
   }
 
@@ -102,33 +102,33 @@ export function resolveClosingGuidance(s: ClosingGuidanceInput): ClosingGuidance
       if (!ownerDone)
         return stage("closing:caucion:owner_conditions_pending",
           "Completá las condiciones del alquiler",
-          "Podés guardar y finalizar las condiciones. Esta operación utiliza caución VERLO con PowerMarket, no garante personal.",
+          "Podés guardar y finalizar las condiciones. Esta operación utiliza caución VERLO, sin garante personal.",
           "owner", "Completar condiciones", false)
       if (!s.tenantLegalComplete)
         return stage("closing:caucion:owner_waiting_tenant_legal",
           "¡Tu parte está completa!",
-          "Guardamos tus condiciones. El inquilino debe completar los datos legales antes de generar el contrato. La caución se gestiona con PowerMarket.",
+          "Guardamos tus condiciones. El inquilino debe completar los datos legales antes de generar el contrato. La caución se gestiona a través de VERLO.",
           "tenant", null)
       if (!eligible)
         return stage("closing:caucion:owner_waiting_prequalification",
           "Condiciones guardadas",
-          "La caución con PowerMarket todavía necesita precalificación vigente antes de generar el contrato. No hace falta un garante personal.",
+          "La caución VERLO todavía necesita precalificación vigente antes de generar el contrato. No hace falta un garante personal.",
           "tenant", null)
       return stage("closing:caucion:ready_to_generate",
         "¡Ya podés generar el contrato!",
-        "Las condiciones y los datos legales están completos. Generá el contrato para compartirlo con PowerMarket desde el módulo privado; PowerMarket gestiona la póliza y confirma el pago antes de habilitar las firmas.",
+        "Las condiciones y los datos legales están completos. Generá el contrato y VERLO gestionará la aprobación de la operación para continuar con el cierre.",
         "owner", "Generar contrato")
     }
     if (!s.tenantLegalComplete)
       return stage("closing:caucion:tenant_legal_pending",
         "Completá tus datos legales",
-        "Tu garantía es caución VERLO con PowerMarket. Completá tus datos legales para preparar el contrato, sin invitar a un garante personal.",
+        "Tu garantía es caución VERLO. Completá tus datos legales para preparar el contrato, sin invitar a un garante personal.",
         "tenant", "Completar mis datos", ownerDone)
     return stage(ownerDone ? "closing:caucion:tenant_waiting_contract" : "closing:caucion:tenant_waiting_owner",
       ownerDone ? "El propietario completó sus condiciones" : "Tu caución está en trámite",
       ownerDone
-        ? "Tus datos legales están completos. El propietario debe generar el contrato para que PowerMarket lo consulte y gestione la póliza. Te avisaremos cuando corresponda avanzar."
-        : "Tu solicitud de caución se gestiona con PowerMarket. El propietario debe completar las condiciones del alquiler. No necesitás invitar a un garante.",
+        ? "Tus datos legales están completos. El propietario debe generar el contrato para que VERLO gestione la aprobación de la caución. Te avisaremos cuando corresponda avanzar."
+        : "Tu solicitud de caución VERLO está en gestión. El propietario debe completar las condiciones del alquiler. No necesitás invitar a un garante.",
       "owner", null, ownerDone)
   }
 

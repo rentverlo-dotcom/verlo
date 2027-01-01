@@ -25,3 +25,25 @@ export async function notifyDirectReady(db:SupabaseClient,filter:{matchId?:strin
     }
   }
 }
+
+// Called only after the verified signed archive exists AND the rental is active.
+// The same durable event key also makes completed-record recovery safe to retry.
+export async function notifyDirectContractCompleted(participants:{
+  contract:{id:string;owner_lead_id:string;tenant_lead_id:string};
+  ownerEmail:string;tenantEmail:string
+}) {
+  if(!DIRECT_CONTACT_ENABLED || process.env.VERLO_DIRECT_CONTACT_QA_NOTIFY!=="true")return
+  if(![participants.ownerEmail,participants.tenantEmail].every(e=>e.toLowerCase().endsWith("@example.com")))return
+  for(const role of ["tenant","owner"] as const){
+    const leadId=role==="tenant"?participants.contract.tenant_lead_id:participants.contract.owner_lead_id
+    try{
+      await notifyLeadOnce({
+        eventKey:"direct_contract_completed:"+participants.contract.id+":"+leadId,
+        eventType:"rental_confirmed",leadId,entityType:"contract",entityId:participants.contract.id,
+        title:"VERLO · ¡Contrato firmado! Alquiler activo",
+        body:"Las firmas están completas. Entrá a Mi VERLO para descargar tu contrato firmado y las evidencias.",
+        url:"/mi-verlo",skipWhatsApp:true,
+      })
+    }catch{console.error("direct_contract_completed_notification_failed",participants.contract.id,role)}
+  }
+}

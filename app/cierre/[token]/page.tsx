@@ -3195,7 +3195,7 @@ if (json.both_agreed) {
               <VerloBrand />
 
               <span className="status-pill completed">
-                PENDIENTE DE FIRMA
+                {data.signing_completed ? "ALQUILER ACTIVO" : "PENDIENTE DE FIRMA"}
               </span>
             </div>
           </header>
@@ -3392,7 +3392,7 @@ if (json.both_agreed) {
               }
             >
               {bothAgreed
-                ? "ALQUILER CERRADO"
+                ? (data.match.direct_closing_started_at ? "CONTRATO ACEPTADO" : "ALQUILER CERRADO")
                 : "MATCH CONFIRMADO"}
             </span>
           </div>
@@ -3401,7 +3401,7 @@ if (json.both_agreed) {
         <section className="closing-hero no-print">
           <span className="eyebrow">CIERRE DEL ALQUILER</span>
           <h1>{data.match.direct_closing_started_at ? "Formalizá tu alquiler." : secondDoubleOk ? "Los dos quieren avanzar." : "Coordiná el siguiente paso."}</h1>
-          <p>{data.match.direct_closing_started_at ? "Completá las condiciones, elegí la garantía y firmá el contrato." : secondDoubleOk
+          <p>{data.match.direct_closing_started_at ? "Completá las condiciones del alquiler y avanzá hasta la firma del contrato." : secondDoubleOk
             ? "La visita quedó confirmada por ambas partes."
             : "Después de la visita, confirmá si querés continuar con esta operación."}</p>
           {secondDoubleOk && (

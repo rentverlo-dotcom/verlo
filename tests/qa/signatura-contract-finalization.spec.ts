@@ -201,15 +201,14 @@ test("personal guarantee requires 3 different Signatura signers and approved dos
    {email:"garante@verlo.lat",dni:"23456789"})).toBeNull()
 })
 
-test("caucion without personal guarantor has exactly 2 signers and requires partner payment",()=>{
+test("caucion without personal guarantor has exactly 2 signers and requires authenticated approval of exact contract version",()=>{
  const preflight=source("lib/identik/traditional-signing-preflight.ts")
  const policy=source("lib/powermarket/signing-approval.ts")
  const sign=source("app/api/signatura/contract-signing/route.ts")
  expect(preflight).toContain("checkPowerMarketSigningApproval")
- expect(policy).toContain('"payment_confirmed", "issued"')
- expect(policy).toContain("payment_confirmed_at")
- expect(policy).toContain("payment_confirmed_by")
- expect(policy).toContain('.eq("lead_contract_id", params.contractId)')
+ expect(policy).toContain("getPowerMarketOperationApproval")
+ expect(source("lib/powermarket/operation-approval.ts")).toContain("contract_content_sha256")
+ expect(source("lib/powermarket/operation-approval.ts")).toContain("actor_user_id")
  expect(sign).toContain("guarantor?ids[2]:null")
  const signers=expectedSigners("owner@verlo.lat","tenant@verlo.lat",
    {owner_dni:"12345678",tenant_dni:"23456789"})

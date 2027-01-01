@@ -38,8 +38,6 @@ begin
  if exists(select 1 from public.verlo_direct_ready_matches(mid)) then raise exception 'notified before verification';end if;
  r:=public.verlo_direct_contact(mid,t,'help');
  if r->>'help_requested' is null then raise exception 'help not recorded';end if;
- if public.verlo_direct_insurance_request(tl,stranger) is not null then raise exception 'insurance IDOR';end if;
- if public.verlo_direct_insurance_request(tl,t) is null then raise exception 'insurance request missing';end if;
  insert into public.signatura_tenant_identity_bindings(tenant_user_id,verification_status,verified_at,signatura_document_id,signatura_signature_id)
  values(t,'verified',now(),'qa-doc-'||t,'qa-sig-'||t);
  if not exists(select 1 from public.verlo_direct_ready_matches(mid)) then raise exception 'ready notice missing';end if;

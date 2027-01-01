@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server"
+import { notifyDirectContractCompleted } from "@/lib/direct-contact/notify-ready"
 import { createHash } from "node:crypto"
 import {loadApprovedAnnexes,annexManifest,manifestMatches} from "@/lib/contracts/guarantor-annexes"
 import { after } from "next/server"
@@ -39,6 +40,7 @@ export async function reconcileSignaturaContractById(db:any,id:string,participan
         .eq("id",rental.id).eq("lead_contract_id",id).eq("status","pending_signature")
       if(activateError)return reply({ok:false,error:"Rental activation unavailable"},503)
     }
+    if(rental.status==="active"||rental.status==="pending_signature")await notifyDirectContractCompleted(participants)
     return reply({ok:true,status:"completed"})
   }
   if(record.status!=="pending"||!record.document_id)
@@ -238,5 +240,6 @@ export async function reconcileSignaturaContractById(db:any,id:string,participan
   } else if (rental.status !== "active") {
     return reply({ok:false,error:"Unexpected rental state after signature verification"},409)
   }
+  await notifyDirectContractCompleted(participants)
   return reply({ok:true,status:updated?"completed":"already_processed"})
 }

@@ -66,8 +66,8 @@ test("generated contract identifies the accepted guarantor but cannot imply sign
   const route=source("app/api/closing-generate/route.ts")
   expect(route).toContain("guarantorText")
   expect(route).toContain("signer.status !== \"accepted\"")
-  expect(route).toContain("firma individual sobre el texto definitivo")
-  expect(route).toContain("La aceptación digital de participar no sustituye esa firma")
+  expect(route).toContain("El garante debe firmar personalmente esta versión")
+  expect(route).toContain("su aceptación previa de participar no sustituye la firma")
 })
 
 test("Mi VERLO separates guarantor from matching while preserving account access",()=>{
@@ -100,7 +100,8 @@ test("Signatura creates 2 or 3 signers only after commercial and biometric prefl
 })
 
 test("contract completion requires all independent webhooks and biometric checks",()=>{
-  const reconcile=source("app/api/signatura/contract-reconcile/route.ts")
+  expect(source("app/api/signatura/contract-reconcile/route.ts")).toContain("reconcileSignaturaContractById")
+  const reconcile=source("lib/signatura/contract-reconcile-service.ts")
   expect(reconcile).toContain('notification_action","DS"')
   expect(reconcile).toContain("signerIds.every")
   expect(reconcile).toContain('document.status!=="CO"')
@@ -126,7 +127,8 @@ test("Mi VERLO uses Signatura for agreements and never displays old Identik sign
   const signer=source("components/signatura/MySignaturaContractSigning.tsx")
   expect(dashboard).toContain("<MySignaturaContractSigning")
   expect(dashboard).not.toContain("<MyIdentikSigning")
-  expect(signer).toContain("contract-reconcile")
+  expect(source("app/api/signatura/contract-signing/route.ts")).toContain("reconcileSignaturaContractById")
+  expect(signer).toContain("contract-signing")
   expect(signer).toContain("contract-signed")
   expect(signer).toContain("Validar identidad y firmar")
 })

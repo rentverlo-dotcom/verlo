@@ -2182,10 +2182,11 @@ function getCardTitle(
     : "Inquilino compatible"
 }
 
-function MatchDetails({item}:{item:MatchItem}) {
+function MatchDetails({item,tenantVerified}:{item:MatchItem;tenantVerified?:boolean}) {
   const c=item.counterpart
   if(!c)return null
   const tenant=item.role==="tenant"
+  const verified=tenantVerified ?? c.identity_verified
   const pretty=(xs?:string[]|null)=>xs?.filter(Boolean).map(humanize).join(" · ")||"No informado"
   const range=(v?:string|null)=>{if(!v)return "No informado";const parts=v.match(/^(\d+)-(\d+|plus)$/);return parts?parts[2]==="plus"?"Más de "+money(Number(parts[1])-1):Number(parts[1])===0?"Hasta "+money(Number(parts[2])):money(Number(parts[1]))+" a "+money(Number(parts[2])):v};
   const show=(v?:string|number|null)=>v===null||v===undefined||v===""?"No informado":String(v)
@@ -2199,7 +2200,7 @@ function MatchDetails({item}:{item:MatchItem}) {
     {title:"Perfil económico",facts:[["Presupuesto de alquiler",c.budget_max!=null?money(c.budget_max):show(c.budget_range)],["Rango de ingresos declarado",range(c.income_range)],["Comprobante de ingresos declarado",humanize(c.income_proof_type)],["Garantías disponibles",pretty(c.guarantee_types)]]},
   ]
   return <div className="mv-profile">
-    {!tenant&&<div className={"mv-profile-identity "+(c.identity_verified?"verified":"")}>{c.identity_verified?"✓ Identidad validada":"Identidad pendiente de validación"}</div>}
+    {!tenant&&<div className={"mv-profile-identity "+(verified?"verified":"")}>{verified?"✓ Identidad validada":"Identidad pendiente de validación"}</div>}
     {sections.map(section=><section className="mv-profile-section" key={section.title}>
       <h4>{section.title}</h4><dl>{section.facts.map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value==="—"?"No informado":value}</dd></div>)}</dl>
     </section>)}
@@ -2218,6 +2219,7 @@ function MatchCard({
   ] =
     useState(0)
 
+  const [tenantVerified,setTenantVerified]=useState<boolean|undefined>(undefined)
   const counterpart =
     item.counterpart
 
@@ -2404,7 +2406,7 @@ function MatchCard({
           : "Esta búsqueda coincide con los datos de tu propiedad."}
       </p>
 
-      {item.direct_contact?<MatchDetails item={item}/>:<div className="mv-mini-grid">
+      {item.direct_contact?<MatchDetails item={item} tenantVerified={tenantVerified}/>:<div className="mv-mini-grid">
         <div className="mv-mini">
           <span>
             {isTenant
@@ -2455,7 +2457,7 @@ function MatchCard({
       </div>}
 
       {item.direct_contact && (item.role === "owner" || item.role === "tenant") ? (
-        <DirectContactActions matchId={item.id} role={item.role} />
+        <DirectContactActions matchId={item.id} role={item.role} onTenantVerified={setTenantVerified} />
       ) : item.action_url ? (
         <a
           href={
