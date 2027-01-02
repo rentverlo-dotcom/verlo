@@ -1,3 +1,4 @@
+import { ownerIntakeConsent } from "@/lib/owner-intake-consent"
 import { signCaucionLead } from "@/lib/powermarket/lead-token"
 import { NextRequest, NextResponse } from "next/server"
 import { createClient } from "@supabase/supabase-js"
@@ -3900,6 +3901,14 @@ export async function POST(
       }
     }
 
+    // Record explicit consent on the server, never infer it from old leads.
+    const ownerConsent = role === "owner" && intent === "owner_new_listing"
+      ? ownerIntakeConsent(body)
+      : null
+    if (role === "owner" && intent === "owner_new_listing" && !ownerConsent) {
+      return NextResponse.json({ok:false,error:"Para continuar, aceptá compartir tu WhatsApp con inquilinos compatibles de identidad validada."},{status:400})
+    }
+
     const tags =
       getLeadTags({
         role,
@@ -3944,6 +3953,7 @@ export async function POST(
         accepted_guarantee_types,
 
         match_notifications,
+        ...(ownerConsent || {}),
       }
 
     const supabaseAdmin =

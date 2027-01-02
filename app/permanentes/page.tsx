@@ -6,8 +6,10 @@ import {
   useEffect,
   useMemo,
   useState,
+  useRef,
 } from "react"
 import VerloBrand from "@/components/VerloBrand"
+import { mergeOwnerFiles, selectOwnerFiles, uploadOwnerFilesFast, type OwnerUploadDraft } from "@/lib/owner-media-client"
 import IntakePushActions from "@/components/IntakePushActions"
 import { beginIntakePushPermission, finishIntakePushActivation } from "@/lib/push-intake-client"
 import ArgentinaLocationSelector from "@/components/ArgentinaLocationSelector"
@@ -36,387 +38,6 @@ const CONTACT_HREF =
   "https://mail.zoho.com/zm/#compose?to=hola@verlo.lat&subject=Consulta%20Verlo"
 
 type Path = "tenant" | "owner" | "renewal"
-
-type UploadedOwnerMedia = {
-  key: string
-  publicUrl: string | null
-  filename: string
-  contentType: string
-  size: number
-  mediaType: "photo" | "video"
-}
-
-async function optimizeOwnerUploadFile(
-  file: File
-): Promise<File> {
-  if (
-    !file.type.startsWith(
-      "image/"
-    ) ||
-    file.size <
-      1.5 * 1024 * 1024
-  ) {
-    return file
-  }
-
-  try {
-    const objectUrl =
-      URL.createObjectURL(
-        file
-      )
-
-    try {
-      const image =
-        await new Promise<HTMLImageElement>(
-          (
-            resolve,
-            reject
-          ) => {
-            const img =
-              new Image()
-
-            img.onload =
-              () =>
-                resolve(
-                  img
-                )
-
-            img.onerror =
-              () =>
-                reject(
-                  new Error(
-                    "No pudimos optimizar la imagen"
-                  )
-                )
-
-            img.src =
-              objectUrl
-          }
-        )
-
-      const maxDimension =
-        1920
-
-      const scale =
-        Math.min(
-          1,
-          maxDimension /
-            Math.max(
-              image.naturalWidth,
-              image.naturalHeight
-            )
-        )
-
-      if (
-        scale >=
-          1 &&
-        file.size <
-          2.5 * 1024 * 1024
-      ) {
-        return file
-      }
-
-      const canvas =
-        document.createElement(
-          "canvas"
-        )
-
-      canvas.width =
-        Math.max(
-          1,
-          Math.round(
-            image.naturalWidth *
-              scale
-          )
-        )
-
-      canvas.height =
-        Math.max(
-          1,
-          Math.round(
-            image.naturalHeight *
-              scale
-          )
-        )
-
-      const context =
-        canvas.getContext(
-          "2d"
-        )
-
-      if (
-        !context
-      ) {
-        return file
-      }
-
-      context.drawImage(
-        image,
-        0,
-        0,
-        canvas.width,
-        canvas.height
-      )
-
-      const blob =
-        await new Promise<Blob | null>(
-          (
-            resolve
-          ) => {
-            canvas.toBlob(
-              resolve,
-              "image/webp",
-              0.82
-            )
-          }
-        )
-
-      if (
-        !blob ||
-        blob.size >=
-          file.size
-      ) {
-        return file
-      }
-
-      const baseName =
-        file.name.replace(
-          /\.[^.]+$/,
-          ""
-        ) ||
-        "foto"
-
-      return new File(
-        [
-          blob,
-        ],
-        `${baseName}.webp`,
-        {
-          type:
-            "image/webp",
-
-          lastModified:
-            file.lastModified,
-        }
-      )
-    } finally {
-      URL.revokeObjectURL(
-        objectUrl
-      )
-    }
-  } catch {
-    return file
-  }
-}
-
-async function uploadOwnerFilesFast(
-  files: File[],
-  ownerLeadId: string,
-  onProgress: (
-    completed: number,
-    total: number
-  ) => void
-) {
-  const results:
-    UploadedOwnerMedia[] =
-    new Array(
-      files.length
-    )
-
-  let nextIndex =
-    0
-
-  let completed =
-    0
-
-  const concurrency =
-    Math.min(
-      3,
-      files.length
-    )
-
-  async function worker() {
-    while (
-      true
-    ) {
-      const index =
-        nextIndex++
-
-      if (
-        index >=
-        files.length
-      ) {
-        return
-      }
-
-      const optimizedFile =
-        await optimizeOwnerUploadFile(
-          files[index]
-        )
-
-      results[index] =
-        await uploadOwnerFileToR2(
-          optimizedFile,
-          ownerLeadId
-        )
-
-      completed +=
-        1
-
-      onProgress(
-        completed,
-        files.length
-      )
-    }
-  }
-
-  await Promise.all(
-    Array.from(
-      {
-        length:
-          concurrency,
-      },
-      () =>
-        worker()
-    )
-  )
-
-  return results
-}
-
-async function uploadOwnerFileToR2(
-  file: File,
-  ownerLeadId: string
-): Promise<UploadedOwnerMedia> {
-  const presignResponse =
-    await fetch(
-      "/api/r2/presign",
-      {
-        method: "POST",
-        headers: {
-          "Content-Type":
-            "application/json",
-        },
-        body: JSON.stringify({
-          folder:
-            "owner-media",
-          id:
-            ownerLeadId,
-          filename:
-            file.name,
-          contentType:
-            file.type,
-        }),
-      }
-    )
-
-  const presignData =
-    await presignResponse
-      .json()
-      .catch(
-        () => null
-      )
-
-  if (
-    !presignResponse.ok ||
-    !presignData?.ok ||
-    !presignData?.uploadUrl ||
-    !presignData?.key
-  ) {
-    throw new Error(
-      presignData?.error ||
-        `No pudimos preparar ${file.name}`
-    )
-  }
-
-  let uploadResponse: Response
-
-  try {
-    uploadResponse =
-      await fetch(
-        presignData.uploadUrl,
-        {
-          method: "PUT",
-          body: file,
-        }
-      )
-  } catch (error) {
-    // Same-origin fallback when browsers block a direct cross-origin R2 PUT.
-    // The server validates the owner lead, object key and file size.
-    try {
-      const fallbackResponse = await fetch(
-        `/api/owner-media-upload-fallback?lead_id=${encodeURIComponent(ownerLeadId)}&key=${encodeURIComponent(String(presignData.key))}`,
-        {
-          method: "POST",
-          headers: { "Content-Type": file.type || "application/octet-stream" },
-          body: file,
-        }
-      )
-      if (!fallbackResponse.ok) {
-        const fallbackData = await fallbackResponse.json().catch(() => null)
-        throw new Error(fallbackData?.error || `HTTP ${fallbackResponse.status}`)
-      }
-      uploadResponse = new Response(null, { status: 200 })
-    } catch (fallbackError) {
-      throw new Error(
-        `No pudimos subir ${file.name}. Carga directa: ${
-          error instanceof Error ? error.message : String(error)
-        }. Carga alternativa: ${
-          fallbackError instanceof Error ? fallbackError.message : String(fallbackError)
-        }`
-      )
-    }
-  }
-
-  if (
-    !uploadResponse.ok
-  ) {
-    const raw =
-      await uploadResponse
-        .text()
-        .catch(
-          () => ""
-        )
-
-    throw new Error(
-      `R2 rechazó ${file.name}. HTTP ${uploadResponse.status}${
-        raw
-          ? ` - ${raw}`
-          : ""
-      }`
-    )
-  }
-
-  return {
-    key:
-      String(
-        presignData.key
-      ),
-
-    publicUrl:
-      presignData.publicUrl
-        ? String(
-            presignData.publicUrl
-          )
-        : null,
-
-    filename:
-      file.name,
-
-    contentType:
-      file.type,
-
-    size:
-      file.size,
-
-    mediaType:
-      file.type.startsWith(
-        "video/"
-      )
-        ? "video"
-        : "photo",
-  }
-}
 
 const OWNER_PRICE_RANGES = [
   {
@@ -1323,9 +944,9 @@ const styles = `
     background: rgba(242, 168, 169, 0.06);
   }
 
-  .owner-media-picker input {
-    display: none;
-  }
+  .owner-media-picker { position: relative; }
+  .owner-media-picker input { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; }
+  .owner-media-picker:focus-within { outline: 2px solid var(--pink-dark); outline-offset: 3px; }
 
   .owner-media-plus {
     width: 48px;
@@ -2209,69 +1830,13 @@ export default function PageDePrueba() {
     setOwnerUploadProgress("")
   }
 
-  function handleOwnerFiles(
-    event:
-      ChangeEvent<HTMLInputElement>
-  ) {
-    const selectedFiles =
-      Array.from(
-        event.target.files ||
-          []
-      ).filter(
-        (file) =>
-          file.type.startsWith(
-            "image/"
-          ) ||
-          file.type.startsWith(
-            "video/"
-          )
-      )
+  const ownerUploadDraft = useRef<OwnerUploadDraft | null>(null)
 
-    setOwnerFiles(
-      (
-        currentFiles
-      ) => {
-        const seen =
-          new Set(
-            currentFiles.map(
-              (file) =>
-                `${file.name}::${file.size}::${file.lastModified}`
-            )
-          )
-
-        const newFiles =
-          selectedFiles.filter(
-            (file) => {
-              const key =
-                `${file.name}::${file.size}::${file.lastModified}`
-
-              if (
-                seen.has(
-                  key
-                )
-              ) {
-                return false
-              }
-
-              seen.add(
-                key
-              )
-
-              return true
-            }
-          )
-
-        return [
-          ...currentFiles,
-          ...newFiles,
-        ]
-      }
-    )
-
-    event.target.value =
-      ""
-
-    setError("")
+  function handleOwnerFiles(event: ChangeEvent<HTMLInputElement>) {
+    const {accepted,rejected} = selectOwnerFiles(Array.from(event.target.files || []))
+    setOwnerFiles(current => mergeOwnerFiles(current,accepted))
+    event.target.value = ""
+    setError(rejected.length ? "No pudimos seleccionar: " + rejected.join(", ") + ". Elegí fotos JPG, PNG o WebP, o videos compatibles." : "")
     setSuccess("")
     setOwnerUploadProgress("")
   }
@@ -2319,6 +1884,12 @@ export default function PageDePrueba() {
       new FormData(
         form
       )
+
+    if (path === "owner" && formData.get("direct_contact_consent") !== "on") {
+      setError("Para continuar, aceptá compartir tu WhatsApp con inquilinos compatibles de identidad validada.")
+      setLoading(false)
+      return
+    }
 
     const honeypot = String(formData.get("website") || "").trim()
 
@@ -2552,6 +2123,7 @@ export default function PageDePrueba() {
           : renewalNeighborhood
 
     const payload = {
+      ...(path === "owner" ? {direct_contact_consent: formData.get("direct_contact_consent") === "on", direct_push_requested: formData.get("push_opt_in") === "on"} : {}),
       full_name:
         String(
           formData.get(
@@ -2800,55 +2372,21 @@ export default function PageDePrueba() {
     const pushPermission = beginIntakePushPermission((e.nativeEvent as SubmitEvent).submitter)
 
     try {
-      const res =
-        await fetch(
-         "/api/lead-intake",
-          {
-            method:
-              "POST",
-
-            headers: {
-              "Content-Type":
-                "application/json",
-            },
-
-            body:
-              JSON.stringify(
-                payload
-              ),
-          }
-        )
-
-      const data =
-        await res
-          .json()
-          .catch(
-            () =>
-              null
-          )
-
-      if (
-        !res.ok ||
-        !data?.ok
-      ) {
-        throw new Error(
-          data?.error ||
-            "No pudimos guardar tus datos"
-        )
-      }
-
-      const leadId =
-        String(
-          data?.lead_id ||
-            ""
-        ).trim()
-
-      if (
-        !leadId
-      ) {
-        throw new Error(
-          "El registro se creó pero no recibimos el lead_id."
-        )
+      // Retry the same listing, rather than creating another lead after an upload error.
+      const draftSignature = JSON.stringify({...payload, fbp:undefined, fbc:undefined,event_source_url:undefined,event_id:undefined})
+      const draft = path === "owner" && ownerUploadDraft.current?.signature === draftSignature ? ownerUploadDraft.current : null
+      let leadId = draft?.leadId || ""
+      let data = draft?.response
+      if (!leadId) {
+        const res = await fetch("/api/lead-intake", {
+          method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload),
+        })
+        const fresh = await res.json().catch(()=>null)
+        data = fresh
+        if (!res.ok || !fresh?.ok) throw new Error(fresh?.error || "No pudimos guardar tus datos")
+        leadId = String(fresh.lead_id || "").trim()
+        if (!leadId) throw new Error("No pudimos confirmar el registro.")
+        if (path === "owner") ownerUploadDraft.current = {signature:draftSignature,leadId,media:new Map(),response:fresh}
       }
 
       if (
@@ -2873,7 +2411,8 @@ export default function PageDePrueba() {
               setOwnerUploadProgress(
                 `Subiendo ${completed} de ${total}...`
               )
-            }
+            },
+            ownerUploadDraft.current?.media
           )
 
         setOwnerUploadProgress(
@@ -2924,6 +2463,7 @@ export default function PageDePrueba() {
           )
         }
 
+        ownerUploadDraft.current = null
         setOwnerUploadProgress("")
 
       }
@@ -2979,7 +2519,7 @@ export default function PageDePrueba() {
         }
       }
 
-      if (!data.meta_lead_suppressed && typeof data.event_id === "string") trackMetaLead(
+      if (data && !data.meta_lead_suppressed && typeof data.event_id === "string") trackMetaLead(
         data.event_id,
         {
           path,
@@ -4472,7 +4012,7 @@ export default function PageDePrueba() {
                       <input
                         type="file"
                         multiple
-                        accept="image/*,video/*"
+                        accept="image/*,video/*,.heic,.heif,.jpg,.jpeg,.png,.webp,.mov,.mp4"
                         onChange={
                           handleOwnerFiles
                         }
@@ -4653,6 +4193,7 @@ export default function PageDePrueba() {
               )}
 
               <IntakePushActions
+                ownerConsent={path === "owner"}
                 action={path === "owner" ? "Publicar mi propiedad" : path === "renewal" ? "Solicitar renovación" : "Cargar mi búsqueda"}
                 loading={loading}
                 loadingLabel={submitLabel}

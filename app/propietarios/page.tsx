@@ -5,385 +5,13 @@ import {
   FormEvent,
   useEffect,
   useState,
+  useRef,
 } from "react"
 import VerloBrand from "@/components/VerloBrand"
+import { mergeOwnerFiles, selectOwnerFiles, uploadOwnerFilesFast, type OwnerUploadDraft } from "@/lib/owner-media-client"
 import IntakePushActions from "@/components/IntakePushActions"
 import { beginIntakePushPermission, finishIntakePushActivation } from "@/lib/push-intake-client"
 import ArgentinaLocationSelector from "@/components/ArgentinaLocationSelector"
-
-type UploadedOwnerMedia = {
-  key: string
-  publicUrl: string | null
-  filename: string
-  contentType: string
-  size: number
-  mediaType: "photo" | "video"
-}
-
-async function optimizeOwnerUploadFile(
-  file: File
-): Promise<File> {
-  if (
-    !file.type.startsWith(
-      "image/"
-    ) ||
-    file.size <
-      1.5 * 1024 * 1024
-  ) {
-    return file
-  }
-
-  try {
-    const objectUrl =
-      URL.createObjectURL(
-        file
-      )
-
-    try {
-      const image =
-        await new Promise<HTMLImageElement>(
-          (
-            resolve,
-            reject
-          ) => {
-            const img =
-              new Image()
-
-            img.onload =
-              () =>
-                resolve(
-                  img
-                )
-
-            img.onerror =
-              () =>
-                reject(
-                  new Error(
-                    "No pudimos optimizar la imagen"
-                  )
-                )
-
-            img.src =
-              objectUrl
-          }
-        )
-
-      const maxDimension =
-        1920
-
-      const scale =
-        Math.min(
-          1,
-          maxDimension /
-            Math.max(
-              image.naturalWidth,
-              image.naturalHeight
-            )
-        )
-
-      const canvas =
-        document.createElement(
-          "canvas"
-        )
-
-      canvas.width =
-        Math.max(
-          1,
-          Math.round(
-            image.naturalWidth *
-              scale
-          )
-        )
-
-      canvas.height =
-        Math.max(
-          1,
-          Math.round(
-            image.naturalHeight *
-              scale
-          )
-        )
-
-      const context =
-        canvas.getContext(
-          "2d"
-        )
-
-      if (
-        !context
-      ) {
-        return file
-      }
-
-      context.drawImage(
-        image,
-        0,
-        0,
-        canvas.width,
-        canvas.height
-      )
-
-      const blob =
-        await new Promise<Blob | null>(
-          (
-            resolve
-          ) => {
-            canvas.toBlob(
-              resolve,
-              "image/webp",
-              0.82
-            )
-          }
-        )
-
-      if (
-        !blob ||
-        blob.size >=
-          file.size
-      ) {
-        return file
-      }
-
-      const baseName =
-        file.name.replace(
-          /\.[^.]+$/,
-          ""
-        ) ||
-        "foto"
-
-      return new File(
-        [
-          blob,
-        ],
-        `${baseName}.webp`,
-        {
-          type:
-            "image/webp",
-
-          lastModified:
-            file.lastModified,
-        }
-      )
-    } finally {
-      URL.revokeObjectURL(
-        objectUrl
-      )
-    }
-  } catch {
-    return file
-  }
-}
-
-async function uploadOwnerFilesFast(
-  files: File[],
-  ownerLeadId: string,
-  onProgress: (
-    completed: number,
-    total: number
-  ) => void
-) {
-  const results:
-    UploadedOwnerMedia[] =
-    new Array(
-      files.length
-    )
-
-  let nextIndex =
-    0
-
-  let completed =
-    0
-
-  const concurrency =
-    Math.min(
-      3,
-      files.length
-    )
-
-  async function worker() {
-    while (
-      true
-    ) {
-      const index =
-        nextIndex++
-
-      if (
-        index >=
-        files.length
-      ) {
-        return
-      }
-
-      const optimizedFile =
-        await optimizeOwnerUploadFile(
-          files[index]
-        )
-
-      results[index] =
-        await uploadOwnerFileToR2(
-          optimizedFile,
-          ownerLeadId
-        )
-
-      completed +=
-        1
-
-      onProgress(
-        completed,
-        files.length
-      )
-    }
-  }
-
-  await Promise.all(
-    Array.from(
-      {
-        length:
-          concurrency,
-      },
-      () =>
-        worker()
-    )
-  )
-
-  return results
-}
-
-async function uploadOwnerFileToR2(
-  file: File,
-  ownerLeadId: string
-): Promise<UploadedOwnerMedia> {
-  const presignResponse =
-    await fetch(
-      "/api/r2/presign",
-      {
-        method: "POST",
-        headers: {
-          "Content-Type":
-            "application/json",
-        },
-        body: JSON.stringify({
-          folder:
-            "owner-media",
-          id:
-            ownerLeadId,
-          filename:
-            file.name,
-          contentType:
-            file.type,
-        }),
-      }
-    )
-
-  const presignData =
-    await presignResponse
-      .json()
-      .catch(
-        () => null
-      )
-
-  if (
-    !presignResponse.ok ||
-    !presignData?.ok ||
-    !presignData?.uploadUrl ||
-    !presignData?.key
-  ) {
-    throw new Error(
-      presignData?.error ||
-        `No pudimos preparar ${file.name}`
-    )
-  }
-
-  let uploadResponse: Response
-
-  try {
-    uploadResponse =
-      await fetch(
-        presignData.uploadUrl,
-        {
-          method: "PUT",
-          body: file,
-        }
-      )
-  } catch (
-    error
-  ) {
-    // Algunos navegadores bloquean el PUT directo a R2 (CORS/red).
-    // Reintentamos una sola vez desde el mismo dominio de VERLO.
-    try {
-      const fallbackResponse = await fetch(
-        `/api/owner-media-upload-fallback?lead_id=${encodeURIComponent(ownerLeadId)}&key=${encodeURIComponent(String(presignData.key))}`,
-        {
-          method: "POST",
-          headers: { "Content-Type": file.type || "application/octet-stream" },
-          body: file,
-        }
-      )
-      if (!fallbackResponse.ok) {
-        const fallbackData = await fallbackResponse.json().catch(() => null)
-        throw new Error(fallbackData?.error || `HTTP ${fallbackResponse.status}`)
-      }
-      uploadResponse = new Response(null, { status: 200 })
-    } catch (fallbackError) {
-      throw new Error(
-        `No pudimos subir ${file.name}. Carga directa: ${
-          error instanceof Error ? error.message : String(error)
-        }. Carga alternativa: ${
-          fallbackError instanceof Error ? fallbackError.message : String(fallbackError)
-        }`
-      )
-    }
-  }
-
-  if (
-    !uploadResponse.ok
-  ) {
-    const raw =
-      await uploadResponse
-        .text()
-        .catch(
-          () => ""
-        )
-
-    throw new Error(
-      `R2 rechazó ${file.name}. HTTP ${uploadResponse.status}${
-        raw
-          ? ` - ${raw}`
-          : ""
-      }`
-    )
-  }
-
-  return {
-    key:
-      String(
-        presignData.key
-      ),
-
-    publicUrl:
-      presignData.publicUrl
-        ? String(
-            presignData.publicUrl
-          )
-        : null,
-
-    filename:
-      file.name,
-
-    contentType:
-      file.type,
-
-    size:
-      file.size,
-
-    mediaType:
-      file.type.startsWith(
-        "video/"
-      )
-        ? "video"
-        : "photo",
-  }
-}
 
 const DEMAND = [
   {
@@ -593,79 +221,15 @@ export default function PropietariosPage() {
   ] =
     useState("")
 
-  function handleOwnerFiles(
-    event:
-      ChangeEvent<HTMLInputElement>
-  ) {
-    const selectedFiles =
-      Array.from(
-        event.target.files ||
-          []
-      ).filter(
-        (file) =>
-          file.type.startsWith(
-            "image/"
-          ) ||
-          file.type.startsWith(
-            "video/"
-          )
-      )
+  const ownerUploadDraft = useRef<OwnerUploadDraft | null>(null)
 
-    setOwnerFiles(
-      (
-        currentFiles
-      ) => {
-        const seen =
-          new Set(
-            currentFiles.map(
-              (file) =>
-                `${file.name}::${file.size}::${file.lastModified}`
-            )
-          )
-
-        const newFiles =
-          selectedFiles.filter(
-            (file) => {
-              const key =
-                `${file.name}::${file.size}::${file.lastModified}`
-
-              if (
-                seen.has(
-                  key
-                )
-              ) {
-                return false
-              }
-
-              seen.add(
-                key
-              )
-
-              return true
-            }
-          )
-
-        return [
-          ...currentFiles,
-          ...newFiles,
-        ]
-      }
-    )
-
-    event.target.value =
-      ""
-
-    setStatus(
-      "idle"
-    )
-
-    setMessage(
-      ""
-    )
-
-    setUploadProgress(
-      ""
-    )
+  function handleOwnerFiles(event: ChangeEvent<HTMLInputElement>) {
+    const {accepted,rejected} = selectOwnerFiles(Array.from(event.target.files || []))
+    setOwnerFiles(current => mergeOwnerFiles(current,accepted))
+    event.target.value = ""
+    setStatus(rejected.length ? "error" : "idle")
+    setMessage(rejected.length ? "No pudimos seleccionar: " + rejected.join(", ") + ". Elegí fotos JPG, PNG o WebP, o videos compatibles." : "")
+    setUploadProgress("")
   }
 
   function removeOwnerFile(
@@ -722,6 +286,12 @@ export default function PropietariosPage() {
       new FormData(
         form
       )
+
+    if (formData.get("direct_contact_consent") !== "on") {
+      setStatus("error")
+      setMessage("Para continuar, aceptá compartir tu WhatsApp con inquilinos compatibles de identidad validada.")
+      return
+    }
 
     const website =
       String(
@@ -843,6 +413,8 @@ export default function PropietariosPage() {
       ).trim()
 
     const payload = {
+      direct_contact_consent: formData.get("direct_contact_consent") === "on",
+      direct_push_requested: formData.get("push_opt_in") === "on",
       ...getOwnerAttribution(),
       full_name:
         fullName,
@@ -922,55 +494,19 @@ export default function PropietariosPage() {
     const pushPermission = beginIntakePushPermission((event.nativeEvent as SubmitEvent).submitter)
 
     try {
-      const res =
-        await fetch(
-          "/api/lead-intake",
-          {
-            method:
-              "POST",
-
-            headers: {
-              "Content-Type":
-                "application/json",
-            },
-
-            body:
-              JSON.stringify(
-                payload
-              ),
-          }
-        )
-
-      const data =
-        await res
-          .json()
-          .catch(
-            () =>
-              null
-          )
-
-      if (
-        !res.ok ||
-        !data?.ok
-      ) {
-        throw new Error(
-          data?.error ||
-            "No pudimos guardar tus datos"
-        )
-      }
-
-      const ownerLeadId =
-        String(
-          data?.lead_id ||
-            ""
-        ).trim()
-
-      if (
-        !ownerLeadId
-      ) {
-        throw new Error(
-          "La propiedad se creó pero no recibimos el lead_id del propietario."
-        )
+      // Retry the same listing, rather than creating another lead after an upload error.
+      const draftSignature = JSON.stringify({...payload, fbp:undefined, fbc:undefined,event_source_url:undefined})
+      const draft = ownerUploadDraft.current?.signature === draftSignature ? ownerUploadDraft.current : null
+      let ownerLeadId = draft?.leadId || ""
+      if (!ownerLeadId) {
+        const res = await fetch("/api/lead-intake", {
+          method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload),
+        })
+        const data = await res.json().catch(()=>null)
+        if (!res.ok || !data?.ok) throw new Error(data?.error || "No pudimos guardar tus datos")
+        ownerLeadId = String(data.lead_id || "").trim()
+        if (!ownerLeadId) throw new Error("No pudimos confirmar el registro.")
+        ownerUploadDraft.current = {signature:draftSignature,leadId:ownerLeadId,media:new Map()}
       }
 
       setUploadProgress(
@@ -988,7 +524,8 @@ export default function PropietariosPage() {
             setUploadProgress(
               `Subiendo ${completed} de ${total}...`
             )
-          }
+          },
+          ownerUploadDraft.current?.media
         )
 
       setUploadProgress(
@@ -1040,6 +577,7 @@ export default function PropietariosPage() {
       }
 
 
+      ownerUploadDraft.current = null
       await finishIntakePushActivation(pushPermission, ownerLeadId, "owner")
 
       window.location.href =
@@ -1389,7 +927,7 @@ export default function PropietariosPage() {
                 <input
                   type="file"
                   multiple
-                  accept="image/*,video/*"
+                  accept="image/*,video/*,.heic,.heif,.jpg,.jpeg,.png,.webp,.mov,.mp4"
                   onChange={
                     handleOwnerFiles
                   }
@@ -1454,6 +992,7 @@ export default function PropietariosPage() {
             </div>
 
             <IntakePushActions
+                ownerConsent={true}
               action="Ver si mi propiedad matchea"
               loading={status === "loading"}
               loadingLabel={uploadProgress || "Guardando..."}
@@ -2252,9 +1791,9 @@ const styles = `
     background: rgba(242,168,169,.07);
   }
 
-  .owner-media-picker input {
-    display: none;
-  }
+  .owner-media-picker { position: relative; }
+  .owner-media-picker input { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; }
+  .owner-media-picker:focus-within { outline: 2px solid var(--pink-dark); outline-offset: 3px; }
 
   .owner-media-plus {
     width: 48px;
